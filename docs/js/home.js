@@ -2,7 +2,6 @@
 // Inside Claude, and while testing on this machine, it does nothing. Add ?home to try it locally.
 const local = /^(localhost|127\.|\[::1\])/.test(location.hostname), here = window.top === window && !window.claude && (!local || new URLSearchParams(location.search).has('home'));
 if (here) {
-  document.body.classList.add('athome');        // comments go to Claude, so their button stays there
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator) start().catch(() => {});
 }

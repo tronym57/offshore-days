@@ -31,6 +31,11 @@ This gives the game a new version number. Without it, phones that already have t
 - iPhone: open the address in Safari, Share, Add to Home Screen.
 - Android: open it in Chrome, menu, Add to Home screen.
 
+## Send feedback
+
+Press the speech bubble, tap what you mean and write a note. "Share with Claude" opens the phone's share sheet with a picture
+of that moment and the last nine seconds of the ride, plus a text file with the numbers behind them. Nothing is sent by itself.
+
 ## Made with
 
 - [Three.js](https://threejs.org), MIT licence

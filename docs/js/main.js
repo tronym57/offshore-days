@@ -12,6 +12,7 @@ import { makeRider, SUN, PEOPLE, CUTS, COLOURS, PATTERNS } from './rider.js';
 import { makeScenery } from './scenery.js';
 import { LIGHTS, makeRain } from './light.js';
 import { makeNotes } from './notes.js';
+import { makeTape, screenNow } from './tape.js';
 import { makeInput } from './input.js';
 import { BARS, BOARDS, boardOf, drawing, wax } from './boards.js';
 import { FACE, STYLES } from './face.js';
@@ -23,7 +24,7 @@ const phone = matchMedia('(pointer: coarse)').matches, HEAT = 4;
 if (phone) body.classList.add('touch');
 
 // --- renderer ---
-const canvas = $('view'); let renderer;
+const canvas = $('view'), page = document.documentElement; let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch { $('fail').hidden = false; throw new Error('WebGL is not available'); }
 THREE.ColorManagement.enabled = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -31,8 +32,16 @@ let ratio = Math.min(devicePixelRatio || 1, phone ? 1.6 : 2);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 4200);
 const water = makeWater(phone ? .75 : 1), wake = makeWake(phone ? 60 : 84), spray = makeSpray(phone ? 36 : 44, phone ? 8 : 11); scene.add(spray.mesh); scene.add(water.mesh, wake.mesh);
 const foam = makeFoam(phone ? 150 : 300, phone ? 130 : 260, '#a9dff0'); scene.add(foam.puffs, foam.drops); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = lerp(76, 60, smooth(.5, 1.7, camera.aspect)); camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+// Started from an iPhone's Home Screen, the page is told a height that leaves out the status bar it is drawn behind, which
+// left an empty strip at the bottom. There the screen itself says how high the picture is.
+let viewH = innerHeight; const tape = window.claude ? null : makeTape(canvas);
+function measure() {
+  viewH = innerHeight; const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height), up = innerWidth < innerHeight, full = up ? b : a;
+  const short = navigator.standalone === true && innerWidth === (up ? a : b) && full > viewH && full - viewH < 100; if (short) viewH = full;
+  page.classList.toggle('short', short); page.style.setProperty('--full', viewH + 'px');
+}
+function resize() { measure(); const w = innerWidth, h = viewH; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = lerp(76, 60, smooth(.5, 1.7, camera.aspect)); camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); addEventListener('focusout', () => scrollTo(0, 0)); addEventListener('orientationchange', () => { for (const ms of [120, 500]) setTimeout(resize, ms); }); resize();
 
 // --- game state ---
 const input = makeInput($('stick'), $('knob'), $('act'), $('picks')), audio = makeAudio();
@@ -82,7 +91,7 @@ function newWave() {
 }
 function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); }
 function skipPaddle() { while (ride.state === 'paddle' || ride.state === 'popup') ride.step(1 / 60, bot.input(ride)); }
-function play() { mode = 'play'; paused = false; body.dataset.mode = 'play'; input.active = true; closeCard(); frozen = false; document.activeElement?.blur();
+function play() { mode = 'play'; tape?.clear(); paused = false; body.dataset.mode = 'play'; input.active = true; closeCard(); frozen = false; document.activeElement?.blur();
   if (task?.challenge) task.goal = new Goal(task.challenge);
   newWave(); if (task?.lesson) { task.coach.go(0); if (!task.lesson.paddle) { skipPaddle(); setUp(ride, task.lesson); $('pops').replaceChildren(); } } tasked(); audio.start(); slow = .4; $('waveNo').textContent = task ? (task.challenge ? 'Challenge' : task.demo ? 'Watch and learn' : 'Practice') : `Wave ${heat.length + 1} of ${HEAT}`;
   if (task?.lesson && !task.demo && (!task.told || task.help)) showCard('step'); }
@@ -324,6 +333,7 @@ function onEvent(kind, e) {
   if (kind === 'out') ending = e.how + '.';
   if (kind === 'land') foam.burst(p[0] - .8, p[1], p[2], 5, .3);
   if (!live) return;
+  tape?.event(kind, typeof e === 'string' ? e : [e?.name, e?.why, e?.how, e?.note].filter(v => typeof v === 'string' && v).join(', '));
   task?.coach?.event(kind, e); task?.goal?.event(kind, e);
   if (task?.lesson && (kind === 'move' || kind === 'takeoff') && !(typeof task.lesson.goal !== 'function' && task.lesson.goal.includes(e.name))) return;      // in a lesson only the move you are learning gets called out
   if (kind === 'move') { if (e.name !== 'Bottom turn' || taught < 2) pop(e.name, e.note || (e.combo ? `Link ×${e.combo + 1}` : ''), e.pts > 2.2); audio.chime(e.combo + (e.pts > 3 ? 2 : 0)); if (e.pts > 1.5) audio.whoosh(.5); }
@@ -446,8 +456,8 @@ function moveCamera(dt) {
   // However narrow the screen, the surfer stays in the picture: past a third of the way to the edge, the camera turns with them
   if (!down) { const C = mid.copy(rider.C).lerp(rider.J.head, .55), p = camera.position, ax = look.x - p.x, az = look.z - p.z, a0 = Math.atan2(az, ax), d = Math.atan2(Math.sin(Math.atan2(C.z - p.z, C.x - p.x) - a0), Math.cos(Math.atan2(C.z - p.z, C.x - p.x) - a0)), half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), lim = half * .3, over = Math.sign(d) * Math.max(0, Math.abs(d) - lim) * smooth(1.1, .8, camera.aspect); if (over) { const L = Math.hypot(ax, az), a = a0 + over; seen.set(p.x + Math.cos(a) * L, look.y, p.z + Math.sin(a) * L); } else seen.copy(look); } else seen.copy(look);
   camera.up.set(0, 1, 0); camera.lookAt(seen); camera.rotateZ(film ? 0 : clamp(ride.turn * .012 * T.camTilt, -.05 * T.camTilt, .05 * T.camTilt));
-  const small = innerWidth <= 700, front = mode === 'menu' && !tuning, lift = front ? (small ? .2 : innerHeight < 520 ? .19 : .12) : small && tuning ? .2 : small && card ? .17 : 0, shift = looking() && !small ? $('tune').offsetWidth / innerWidth / 2 * (flip ? -1 : 1) : (idle() && !front && innerWidth > 760 || card && !small) ? (flip ? .16 : -.16) : 0;      // slide the surfer out from behind whatever panel is open
-  if (shift || lift) camera.setViewOffset(innerWidth, innerHeight, innerWidth * shift, innerHeight * lift, innerWidth, innerHeight); else if (camera.view) camera.clearViewOffset();
+  const small = innerWidth <= 700, front = mode === 'menu' && !tuning, lift = front ? (small ? .2 : viewH < 520 ? .19 : .12) : small && tuning ? .2 : small && card ? .17 : 0, shift = looking() && !small ? $('tune').offsetWidth / innerWidth / 2 * (flip ? -1 : 1) : (idle() && !front && innerWidth > 760 || card && !small) ? (flip ? .16 : -.16) : 0;      // slide the surfer out from behind whatever panel is open
+  if (shift || lift) camera.setViewOffset(innerWidth, viewH, innerWidth * shift, viewH * lift, innerWidth, viewH); else if (camera.view) camera.clearViewOffset();
   env.uCam.value.copy(camera.position);
 }
 const railAt = new THREE.Vector3(), railV = new THREE.Vector3();
@@ -483,7 +493,7 @@ function advance(dt, control) {
   while (acc >= 1 / 90) {
     const i = control ? control(ride) : mode === 'play' ? (task?.demo ? task.coach.input(ride) : (k => ({ x: k.x * (flip ? -1 : 1), y: k.y, act: k.act, press: k.press, call: asks(k.call) }))(input.read(1 / 90))) : bot.input(ride);
     lastIn = i;
-    ride.step(1 / 90, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
+    ride.step(1 / 90, i); if (mode === 'play') tape?.step(1 / 90, ride, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
   }
   if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : 1.9)) result(); }
   }
@@ -503,7 +513,7 @@ function frame(now) {
   if (raw < .2) { spent += raw; if (raw > .024) slowFrames++; frames++; }
   if (frames >= 90) { const avg = spent / frames; if (trial) { if (avg > trial.avg * .88) { ratio = trial.ratio; settled = true; resize(); } trial = null; } else if (!settled && slowFrames > 45 && ratio > .9) { trial = { avg, ratio }; ratio = Math.max(.9, ratio * .68); resize(); } frames = slowFrames = spent = 0; }
   if (still) { /* a comment is being placed: nothing moves */ } else if (frozen || paused || posing() && mode !== 'play') { const d = clamp(raw, .001, .05); if (looking()) { env.uTime.value += d; rain.update(scenery.look.rain || 0, d, 0, inside); scenery.update(wave, env.uTime.value, camera.position); } moveCamera(d); rider.update(ride, 0); water.update(wave, d); } else advance(clamp(raw, .001, .05));      // while tuning mid-ride the wave holds still but still shows every change
-  renderer.render(scene, camera); if (reeling()) drawReel();
+  renderer.render(scene, camera); if (reeling()) drawReel(); if (tape && mode === 'play' && !still && !frozen && !paused) tape.look(flip);
 }
 
 // --- wiring ---
@@ -520,25 +530,32 @@ addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.ctrl
 for (const r of document.querySelectorAll('[name=side]')) { r.checked = (r.value === 'right') === flip; r.addEventListener('change', () => { setSide(r.value === 'right'); camInit = true; }); }
 $('who').append(...Object.entries(PEOPLE).map(([id, p]) => { const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'radio', name: 'who', value: id, checked: id === who }), s = document.createElement('span'), pic = Object.assign(new Image(), { src: `img/${id}.webp`, alt: '', id: 'face-' + id }); s.append(pic, Object.assign(document.createElement('b'), { textContent: p.name })); l.append(i, s); i.addEventListener('change', () => setWho(id)); l.addEventListener('click', e => { if (e.target !== i && !spin.moved) { e.preventDefault(); setWho(id); dressUp(); } }); i.addEventListener('keydown', e => { if (e.code === 'Enter') { e.stopPropagation(); dressUp(); } }); return l; })); $('resume').addEventListener('click', () => pause(false)); $('pauseBtn').addEventListener('click', () => pause(true));
 // Full screen, where the browser has it. iPhones only allow it for video, so there the button never shows.
-const page = document.documentElement, fullOn = () => document.fullscreenElement || document.webkitFullscreenElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen;
+const fullOn = () => document.fullscreenElement || document.webkitFullscreenElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen;
 if (goFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) for (const b of document.querySelectorAll('.full')) { b.hidden = false; b.addEventListener('click', async () => { try { await (fullOn() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : goFull.call(page, { navigationUI: 'hide' })); if (fullOn() && phone) await screen.orientation?.lock?.('landscape').catch(() => {}); } catch { b.hidden = true; } }); }
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { for (const b of document.querySelectorAll('.full')) b.textContent = fullOn() ? 'Leave full screen' : 'Full screen'; });
 // --- comments: freeze the moment, name what was tapped, say what was going on ---
 const at3 = new THREE.Vector3();
 function spotAt(px, py) {
-  const x = flip ? innerWidth - px : px, H = wave.H, L = []; const add = (name, a, b, c, w = 1) => { at3.set(a, b, c).project(camera); if (at3.z < 1) L.push([name, Math.hypot((at3.x + 1) / 2 * innerWidth - x, (1 - at3.y) / 2 * innerHeight - py) / w]); };
+  const x = flip ? innerWidth - px : px, H = wave.H, L = []; const add = (name, a, b, c, w = 1) => { at3.set(a, b, c).project(camera); if (at3.z < 1) L.push([name, Math.hypot((at3.x + 1) / 2 * innerWidth - x, (1 - at3.y) / 2 * viewH - py) / w]); };
   if (rider.group.visible) { const J = rider.J, C = rider.C, F = rider.F; for (const [n, k] of [['surfer, head', 'head'], ['surfer, body', 'chest'], ['surfer, hips and legs', 'hip'], ['surfer, front hand', 'hf'], ['surfer, back hand', 'hb'], ['surfer, front knee', 'kf'], ['surfer, back knee', 'kb']]) add(n, J[k].x, J[k].y, J[k].z, 2.4); for (const f of [-.8, -.4, 0, .4, .8]) add(f < -.5 ? 'board, tail' : f > .5 ? 'board, nose' : 'board', C.x + F.x * f, C.y + F.y * f, C.z + F.z * f, 2.2); for (const b of [1.5, 2.5, 3.5]) { const q = ride.point(ride.s - b, clamp(ride.u, -1, 1)); add('spray and track behind the board', ride.s - b, q[1], q[0], 1.4); } }
   for (let s = -8; s <= 9; s += .5) for (const u of [-1, -.5, 0, .25, .5, .75, 1]) { const q = ride.point(s * H, u), h = wave.hollowS(s * H); add(s < lerp(-1, -5, h) ? 'whitewater' : u < 0 ? 'flat water in front of the wave' : s < -.1 && h > .5 ? 'inside of the barrel' : u === 1 ? 'lip of the wave' : 'face of the wave', s * H, q[1], q[0]); }
-  L.sort((a, b) => a[1] - b[1]); const [name, d] = L[0] || ['', 1e9]; return d < 70 ? name : py < innerHeight * .45 ? 'sky and scenery' : 'water';
+  L.sort((a, b) => a[1] - b[1]); const [name, d] = L[0] || ['', 1e9]; return d < 70 ? name : py < viewH * .45 ? 'sky and scenery' : 'water';
 }
 function sceneNow() {
   const l = task?.lesson, c = task?.coach, screen = { menu: 'start screen', learn: `lesson page for ${lesson.name}`, goals: 'challenges list', result: 'result screen', pause: 'pause screen' }[mode === 'play' && paused && !wasLive ? 'pause' : mode];
   const title = screen || (l ? `${l.name} ${task.demo ? 'demo' : 'lesson'}, step ${Math.min(c.i + 1, l.steps.length)} ${l.steps[c.i]?.name || ''}` : task?.challenge ? `challenge ${task.challenge.name}` : `free surf at ${SPOTS[spot].name}`);
   const diff = Object.entries(T).filter(([k, v]) => v !== DEFAULTS[k]).map(([k, v]) => k + '=' + v).join(' ');
-  return { title, detail: `${SPOTS[spot].name}, breaking ${flip ? 'right' : 'left'}, ${who} wearing ${Object.values(wear[who] || {}).join(' ') || 'own'}, light ${light}. ${ride.state}${ride.tubed ? ' in tube' : ''} t=${ride.t.toFixed(1)}s s/H=${(ride.s / wave.H).toFixed(2)} u=${ride.u.toFixed(2)} head=${ride.head.toFixed(2)} turn=${ride.turn.toFixed(1)} v=${ride.v.toFixed(1)} hollow=${wave.hollowS(ride.s).toFixed(2)} input x=${lastIn.x.toFixed(1)} y=${lastIn.y.toFixed(1)} act=${+!!lastIn.act}. Last moves: ${ride.moves.slice(-3).map(m => m.name).join(', ') || 'none'}. ${innerWidth}x${innerHeight} ${body.classList.contains('touch') ? 'touch' : 'keys'}${diff ? '. Settings: ' + diff : ''}` };
+  return { title, detail: `${SPOTS[spot].name}, breaking ${flip ? 'right' : 'left'}, ${who} wearing ${Object.values(wear[who] || {}).join(' ') || 'own'}, light ${light}. ${ride.state}${ride.tubed ? ' in tube' : ''} t=${ride.t.toFixed(1)}s s/H=${(ride.s / wave.H).toFixed(2)} u=${ride.u.toFixed(2)} head=${ride.head.toFixed(2)} turn=${ride.turn.toFixed(1)} v=${ride.v.toFixed(1)} hollow=${wave.hollowS(ride.s).toFixed(2)} input x=${lastIn.x.toFixed(1)} y=${lastIn.y.toFixed(1)} act=${+!!lastIn.act}. Last moves: ${ride.moves.slice(-3).map(m => m.name).join(', ') || 'none'}. ${innerWidth}x${viewH} ${body.classList.contains('touch') ? 'touch' : 'keys'}${diff ? '. Settings: ' + diff : ''}` };
 }
 let wasLive = false;
-const notes = makeNotes({ spotAt, scene: sceneNow, freeze() { still = true; wasLive = mode === 'play' && !paused && !card; if (mode === 'play' && !paused && !tuning) hold(true); }, thaw() { still = false; if (!tuning && mode === 'play' && !paused && !card) { hold(false); if (wasLive) pause(true); } wasLive = false; } });
+// Everything Claude needs to see what the player saw. The game is drawn once more, so that its picture can be copied.
+function report(words, about, at) {
+  const a = sceneNow(), inset = ['t', 'b', 'l', 'r'].map(k => { const e = document.createElement('i'); e.style.cssText = `position:fixed;height:env(safe-area-inset-${{ t: 'top', b: 'bottom', l: 'left', r: 'right' }[k]},0px)`; document.body.append(e); const h = e.offsetHeight; e.remove(); return h; });
+  const o = { words, about, at, detail: `${a.title}. ${a.detail}`, screen: `screen ${screen.width}x${screen.height}, page ${innerWidth}x${innerHeight}, drawn ${viewH}, doc ${page.clientHeight}, edges ${inset.join('/')}, ${navigator.standalone ? 'home screen' : matchMedia('(display-mode: browser)').matches ? 'browser' : 'app'}, pixels ${ratio.toFixed(2)}, ${(navigator.userAgent.match(/OS [\d_]+|Android [\d.]+/) || ['desktop'])[0]}` };
+  const ui = screenNow(viewH); renderer.render(scene, camera); const now = tape.now(flip); if (!tape.fresh) tape.clear();
+  return { image: tape.sheet({ ...o, now, ui }), log: tape.log(o) };
+}
+const notes = makeNotes({ spotAt, scene: sceneNow, report: tape && report, about: () => tape?.fresh && tape.count > 1 ? `Shares a picture of this moment and the last ${Math.round(tape.seconds)} seconds of your ride.` : 'Shares a picture of this moment.', freeze() { still = true; wasLive = mode === 'play' && !paused && !card; if (mode === 'play' && !paused && !tuning) hold(true); }, thaw() { still = false; if (!tuning && mode === 'play' && !paused && !card) { hold(false); if (wasLive) pause(true); } wasLive = false; } });
 const muteText = () => { for (const b of document.querySelectorAll('.mute')) b.textContent = audio.muted ? 'Sound off' : 'Sound on'; }; muteText();
 for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => { audio.mute(!audio.muted); store.set('muted', audio.muted); muteText(); });
 input.on(k => { if (notes.on) return; if (tuning) { if (k === 'pause') tune(false); return; } if (card) { if (k === 'confirm') cardGo(); else if (k === 'pause') menu('learn'); return; } if (k === 'pause') pause(!paused); else if (k === 'blur' && mode === 'play' && !paused) pause(true); else if (k === 'confirm') { if (mode === 'result') next(); else if (mode === 'menu') { heat = []; play(); } else if (paused) pause(false); } });
