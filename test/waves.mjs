@@ -1,0 +1,12 @@
+// How the waves of each break turn out: how long, how they end, and what a decent surfer scores. [n]
+import { Wave, SPOTS } from '../docs/js/wave.js'; import { Ride, Bot } from '../docs/js/ride.js'; import { wax } from '../docs/js/boards.js'; if (process.env.BOARD) wax(process.env.BOARD);
+const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647, dt = 1 / 90, N = +process.argv[2] || 60; let bad = 0;
+// A surfer who sees the close-out coming a second and a half before it lands: goes for the lip, drops down in front of it, or kicks out
+const wise = (r, i, plan) => { const w = r.wave, left = (w.shutAt - w.broke) / w.spot.peel; if (r.state !== 'ride' || left > (r.tubed ? 2.3 : 1.6)) return i; if (r.tubed) return { x: r.s / w.H > -.9 && left < .6 ? 1 : 0, y: 1, act: false }; if (plan === 0) return { x: 1, y: 0, act: false }; if (plan === 1) return { x: r.u > .84 ? 1 : left > .7 && r.u > .4 ? .9 : -1, y: 0, act: r.u < .5 }; return { x: r.head > 1 ? 0 : -1, y: 1, act: false }; };
+for (const id in SPOTS) for (const eyes of SPOTS[id].real ? [0, 1] : [0]) { const o = { t: [], m: [], sc: [], tube: [] }, how = {}; let nan = 0;
+  for (let k = 1; k <= N; k++) { const w = new Wave(SPOTS[id], rng(k * 7919 + 3)), b = new Bot(rng(k * 31 + 5)); let end = ''; const r = new Ride(w, (e, d) => { if (e === 'wipe') end = 'fell: ' + d.why; if (e === 'out') end = d.how; }); let x0 = null, x1 = 0, most = 0;
+    for (let i = 0; i < 90 * 120 && !['wipe', 'out'].includes(r.state); i++) { let q = b.input(r); if (eyes) q = wise(r, q, k % 3); r.step(dt, q); if (r.state === 'ride' && x0 === null) x0 = w.broke + r.s; x1 = w.broke + r.s; most = Math.max(most, r.tubed ? r.tubeT : 0); if (!Number.isFinite(r.s + r.u + r.v + r.head)) { nan++; break; } }
+    for (let i = 0; i < 150; i++) { r.step(dt, { x: 0, y: 0, act: false }); if (!Number.isFinite(r.s + r.u + r.v)) { nan++; break; } } o.t.push(r.rideT); o.m.push(x1 - x0); o.sc.push(r.score); o.tube.push(most); how[end || 'never ended'] = (how[end || 'never ended'] || 0) + 1; }
+  const q = (a, p) => a.sort((x, y) => x - y)[Math.floor(a.length * p)], f = a => `${q(a, .1).toFixed(1)}/${q(a, .5).toFixed(1)}/${q(a, .9).toFixed(1)}`; bad += nan + (how['never ended'] || 0);
+  console.log(`${id.padEnd(9)} ${eyes ? 'sees it ' : 'blind   '} s ${f(o.t).padEnd(15)} m ${f(o.m).padEnd(18)} score ${f(o.sc)} barrel ${f(o.tube)}\n    ${Object.entries(how).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${b} ${a}`).join(' | ')}${nan ? ' NAN ' + nan : ''}`); }
+process.exit(bad ? 1 : 0);

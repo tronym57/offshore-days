@@ -1,0 +1,193 @@
+// Surf school and challenges. No graphics here.
+//
+// A lesson is a list of steps. Each has the words, the keys to show, where on the wave to aim [s in wave heights, u],
+// done(r, c) to move on, and input(r, c) so the same lesson can also be demonstrated. Words in {braces} become the right keys.
+// A lesson is one ride: each step is prompted as you get to it, in slow motion, and the whole move is landed three times.
+// (Coach can also stop after step k, which the tests use to check every step on its own.) after: the lesson it builds on. marks: where each step sits on the drawn path.
+// Once you are riding the whole move, steps only guide: a lesson is won whenever the manoeuvre itself is judged, however you got there.
+import { Wave, clamp } from './wave.js';
+import { Ride } from './ride.js';
+
+const to = (r, h, k = 3) => clamp((r.head - h) * k, -1, 1);          // steer toward a heading
+const beat = r => r.t % .95 < .5, pulse = r => beat(r) ? ['act'] : [];          // the rhythm of pumping: half a second down, half a second up
+const drop = (text = 'Steer {down} and drop down the face') => ({ name: 'Drop in', why: 'The drop gives you the speed for everything that follows.', text, need: ['down'], at: [1.6, .2], done: r => r.u < .34 && r.state === 'ride', input: r => ({ x: to(r, -.95), y: 0, act: r.u < .5 }) });
+const load = (h = .5) => ({ name: 'Get low and turn', why: 'Bent legs store power. The rail turns it up the wave.', text: 'Near the bottom, hold {act} to get low and steer {up}', need: ['act', 'up'], at: [2, .25], done: r => r.head > h, input: () => ({ x: -1, y: 0, act: true }) });
+const wall = [[60, .08], [60, .12], [60, .05]], mixed = [[5, .2], [9, 1], [4, .2], [9, 1], [4, .2], [9, 1], [4, .2], [9, 1], [4, .2], [9, 1]];
+const TOPS = ['Snap', 'Re-entry', 'Layback hack', 'Top turn'], AIRS = ['Straight air', 'Air reverse', 'Full rotation', 'Air 540'];
+
+export const LESSONS = [
+  {
+    id: 'takeoff', level: 'Start here', name: 'Take-off', what: 'Standing up at the moment the wave picks you up.', where: 'Just before the breaking part reaches you.',
+    mistake: 'Standing up too early. The wave has no push yet and you start slow.', path: [[.42, .95], [.5, .7], [.6, .4], [.72, .2]], marks: [0, 2], sections: wall, paddle: true,
+    goal: ['Perfect take-off'], near: { 'Early take-off': 'Too early. Wait until the ring turns yellow.', 'Late drop': 'Too late. Go as soon as the ring turns yellow.' },
+    steps: [
+      { name: 'Stand up', why: 'The ring is full at the moment the wave starts to carry you.', text: 'Watch the ring fill. When it turns yellow, tap {act}', need: ['act'], done: (r, c) => r.state !== 'paddle' && !c.judged && (c.judged = true), pass: (r, c) => c.label !== 'Late drop', miss: 'Too late. Go as soon as the ring turns yellow.', input: r => ({ x: 0, y: 0, act: r.s < 7 }) },
+      { name: 'Find your feet', why: 'Timed right, the wave does the work and you only have to stand.', text: 'Ride down the face and find your feet', need: [], done: () => false, input: () => ({ x: 0, y: 0, act: false }) },
+    ],
+  },
+  {
+    id: 'pump', level: 'Start here', after: 'takeoff', name: 'Pumping', what: 'Making speed with your legs. Only the Legs button: the stick stays still.', where: 'Running along the wall, about half way up.',
+    mistake: 'Tapping too fast. Give your knees time to bend, about half a second down and half a second up.', path: [[.2, .6], [.32, .74], [.44, .55], [.56, .74], [.68, .55], [.8, .74], [.92, .58]], marks: [2, 3, 6], sections: wall,
+    goal: (k, e, c) => { if (k !== 'pump') return false; c.run = e.good ? (c.run || 0) + 1 : 0; if (e.good) c.felt = true; c.note = e.good ? c.whole && c.i ? `Good pump, ${c.run % 4 || 4} of 4` : 'Good pump' : e.late ? 'Let go sooner: the push fades if you wait' : 'Hold it a little longer, until the button is full'; return e.good && c.run % 4 === 0; },
+    steps: [
+      { name: 'Sink', why: 'Bent knees store the power. The board sinks down the wall with you.', text: 'Leave the stick alone. Hold {act}: your knees bend and the board drops', need: ['act'], limit: 99, done: r => r.beat && r.act && r.held > .25, input: r => ({ x: 0, y: 0, act: r.rideT > .4 }) },
+      { name: 'Push', why: 'Letting go stands you up, and that push is your speed.', text: 'Let go: your legs push and the board shoots up the wall', need: [], limit: 99, done: (r, c) => c.felt, input: r => ({ x: 0, y: 0, act: r.act && r.held < .5 }) },
+      { name: 'Keep the beat', why: 'Each good push adds to the last one.', text: 'Hold, let go, hold, let go. Four in a row', keys: ['act'], need: pulse, done: () => false, limit: 99, input: r => ({ x: 0, y: 0, act: beat(r) }) },
+    ],
+  },
+  {
+    id: 'bottom', level: 'Start here', after: 'takeoff', name: 'Bottom turn', what: 'Turning the speed of the drop back up the wave. Every other move starts here.', where: 'At the foot of the wave, one or two board lengths ahead of the foam.',
+    mistake: 'Turning before you reach the bottom. The drop is where the speed comes from.', path: [[.25, .85], [.38, .4], [.52, .14], [.66, .3], [.76, .7]], marks: [1, 2, 4], sections: wall,
+    goal: ['Bottom turn'], steps: [drop(), load(.45), { name: 'Stand tall', why: 'Your legs release the power you stored at the bottom.', text: 'Let go of {act} and stand tall: your legs push you up the wall', need: ['up'], at: [1.6, .8], done: () => false, input: r => ({ x: r.u > .7 ? 1 : 0, y: 0, act: false }) }],
+  },
+  {
+    id: 'snap', level: 'Turns', after: 'bottom', name: 'Snap', what: 'A fast, sharp turn off the top that throws spray over the back.', where: 'High on the wave, right beside the breaking lip.',
+    mistake: 'Going up at a shallow angle. Point the board at the sky first, then turn.', path: [[.2, .75], [.32, .2], [.45, .16], [.5, .6], [.53, .97], [.62, .75], [.7, .35]], marks: [1, 2, 3, 4], sections: wall,
+    goal: TOPS, near: { Carve: 'Too low. Climb all the way to the lip before you turn.' },
+    steps: [{ ...drop('Steer {down} and drop. Far from the foam? Hold {stall} too'), input: r => ({ x: to(r, -.95), y: r.s / r.wave.H > .9 ? -1 : 0, act: r.u < .5 }) }, load(.55),
+      { name: 'Ride up to the lip', why: 'The higher you go, the more the wave throws you back down.', text: 'Let go of {act} and ride up to the lip', need: [], at: [.9, .95], done: r => r.u > .8, input: r => ({ x: to(r, .95), y: 0, act: false }) },
+      { name: 'Throw it', why: 'Head and shoulders turn first. The board follows.', text: 'Now throw it: steer hard {down} and hold {act}', need: ['down', 'act'], at: [1, .9], done: r => r.head < -.9, input: () => ({ x: 1, y: 0, act: true }) }],
+  },
+  {
+    id: 'choose', level: 'Turns', after: 'snap', name: 'Choose your turn', what: 'Asking for the turn you want. The surfer sets it up and draws it the way that move is drawn.', where: 'Anywhere on the open wall. It scores most right beside the foam.',
+    mistake: 'Asking when the foam has already caught you. There is no wall left to turn on.', path: [[.18, .4], [.28, .9], [.38, .4], [.46, .2], [.52, .98], [.6, .4], [.68, .3], [.78, .85], [.92, .35]], marks: [1, 4, 7], sections: wall, patience: 1.5,
+    goal: (k, e, c) => { if (k !== 'move') return false; c.got = e.name; return e.name === 'Carve' && c.i === 2; },
+    steps: [['snap', 'Snap', 'Short and sharp, high beside the foam. The tail lets go and throws spray.'], ['lip', 'Re-entry', 'Straight up, and back down with the falling lip.'], ['carve', 'Carve', 'One long arc on the rail that keeps your speed.']].map(([k, name, why], i) => ({ name, why, text: `For a ${name.toLowerCase()}, {ask${k}} and let the stick go`, need: [k], limit: 9, done: (r, c) => i < 2 && c.got === name && (c.got = '', true), input: (r, c) => ({ x: 0, y: 0, act: false, call: !r.call && c.t % 5 < .2 ? k : '' }) })),
+  },
+  {
+    id: 'cutback', level: 'Turns', after: 'bottom', name: 'Cutback', what: 'A long turn back toward the foam, to return to the powerful part of the wave.', where: 'Out on the open shoulder, when you are too far ahead.',
+    mistake: 'Letting go of the turn too soon. Keep your eyes on the foam and hold it all the way round.', path: [[.38, .4], [.6, .62], [.8, .72], [.88, .5], [.72, .28], [.5, .3], [.37, .6], [.36, .92], [.46, .72], [.6, .3]], marks: [1, 3, 6, 7], sections: wall, patience: .3,
+    goal: ['Cutback', 'Roundhouse cutback'], near: { Carve: 'Nearly. Hold the turn until the board points back at the foam.' },
+    steps: [
+      { name: 'Race ahead', why: 'You need speed and room, or the turn dies halfway.', text: 'Pump with {act} and race ahead onto the open shoulder', need: pulse, at: [3.4, .6], limit: 14, done: (r, c) => r.s / r.wave.H > 2.7 && r.u > .45 && c.weave > .6, input: r => ({ x: 0, y: 0, act: beat(r) }) },
+      { name: 'Lean back round', why: 'A long, patient turn keeps your speed.', text: 'Hold {act} and steer {down}. Keep turning until you face the foam', need: ['down', 'act'], at: [2.2, .4], done: r => r.head < -2.6, input: () => ({ x: 1, y: 0, act: true }) },
+      { name: 'Climb at the curl', why: 'Coming back up the wave is what makes it a roundhouse.', text: 'Do not let go of the stick: stay {down} and the board climbs back up at the curl', need: ['down'], at: [.3, .9], done: r => r.head < -3.2 && (r.u > .82 || r.s / r.wave.H < -.4), input: () => ({ x: 1, y: 0, act: false }) },
+      { name: 'Smack it', why: 'The lip or the foam knocks you down the line again.', text: 'Now steer hard {up}: hit the lip and come back round', need: ['up'], at: [.6, .5], done: r => r.head > -.4, input: () => ({ x: -1, y: 0, act: false }) }],
+  },
+  {
+    id: 'floater', level: 'Riding the lip', after: 'snap', name: 'Floater', what: 'Gliding along the top of the wave as it breaks underneath you.', where: 'On the lip, exactly where it is folding over.',
+    mistake: 'Hitting the lip too steeply. Come at it almost level, with speed.', path: [[.42, .5], [.4, .8], [.36, .99], [.26, .99], [.2, .8], [.24, .4]], marks: [0, 2, 4], sections: wall, patience: .4,
+    goal: ['Floater'],
+    steps: [
+      { name: 'Let it catch you', why: 'You can only float over a part that is just breaking.', text: 'Hold {stall} so the breaking lip catches up with you', need: ['stall'], at: [.5, .8], limit: 14, done: r => r.s / r.wave.H < .45, input: r => ({ x: to(r, clamp((.72 - r.u) * 2, -.5, .5)), y: -1, act: false }) },
+      { name: 'Climb on', why: 'Come at it almost level and the lip carries you.', text: 'Steer {up} onto the lip and level out', need: ['up'], at: [.3, 1], done: r => r.state === 'float', input: r => ({ x: to(r, .6), y: 0, act: false }) },
+      { name: 'Come back in', why: 'Drop with the lip and land with bent knees.', text: 'Stay on top. Steer {down} to come back in', need: ['down'], done: r => r.state !== 'float', input: r => ({ x: r.stateT > .75 ? 1 : 0, y: 0, act: false }) }],
+  },
+  {
+    id: 'tube', level: 'Riding the lip', after: 'pump', name: 'Barrel', what: 'Riding inside the wave while the lip falls over you.', where: 'On a hollow section, tucked close under the lip.',
+    mistake: 'Racing away from it. Slow down and let the wave cover you.', path: [[.8, .42], [.6, .4], [.4, .38], [.25, .36], [.45, .4], [.7, .45]], marks: [1, 3, 5], sections: mixed, spot: 'reef', patience: 1.1,
+    goal: ['Barrel', 'Deep barrel'], near: { 'Cover-up': 'A quick cover-up. Stall a little longer to stay inside.' },
+    steps: [
+      { name: 'Slow down', why: 'The lip has to catch up and pass over you.', text: 'When the wall turns hollow, stay mid-face and hold {stall}', need: ['stall'], at: [.2, .42], limit: 30, done: r => r.tubed, input: (r, c) => { const h = r.wave.hollowS(r.s), sn = r.s / r.wave.H; return { x: clamp((r.head - clamp((.42 - r.u) * 2, -.5, .5)) * 3, -1, 1), y: h > .5 ? -1 : sn > 1.6 ? -.5 : sn < 1 ? 1 : 0, act: false }; } },
+      { name: 'Hold your line', why: 'Any turn in here touches the wall and costs you the ride.', text: 'Inside. Let go and hold your line', need: [], pass: (r, c) => c.tube > .9, miss: 'You came out early. Stall a little longer before it covers you.', done: r => r.tubeT > 1.8 || !r.tubed, input: r => ({ x: 0, y: r.s / r.wave.H < -1.6 ? 1 : 0, act: false }) },
+      { name: 'Drive out', why: 'You have to come out for it to count.', text: 'Hold {pump} to drive out into the light', need: ['pump'], done: r => !r.tubed, input: () => ({ x: 0, y: 1, act: false }) }],
+  },
+  {
+    id: 'air', level: 'In the air', after: 'snap', name: 'Air', what: 'Launching off the lip and landing back on the wave.', where: 'Off the lip just ahead of the foam, with plenty of speed.',
+    mistake: 'Letting go of the button too low. Spring exactly as you reach the lip.', path: [[.2, .7], [.34, .16], [.48, .2], [.54, .75], [.6, 1.2], [.72, 1.12], [.78, .7]], marks: [1, 2, 3, 4, 6], sections: wall,
+    goal: AIRS,
+    steps: [drop(), load(.5),
+      { name: 'Aim at the lip', why: 'Stay low. The spring only works once.', text: 'Aim at the lip. Keep holding {act} all the way up', need: ['act'], at: [1.4, 1], done: r => r.u > .72 && r.act, input: r => ({ x: to(r, .85), y: 0, act: true }) },
+      { name: 'Spring', why: 'Legs and lip push together, and that lifts you.', text: 'Let go of {act} now!', need: [], at: [1.4, 1], done: r => r.state === 'air', limit: 2.5, input: r => ({ x: to(r, .85), y: 0, act: false }) },
+      { name: 'Land it', why: 'Land on the slope, never on the flat.', text: 'Hands off. Let the board come down with the nose first', need: [], done: r => r.state !== 'air', input: () => ({ x: 0, y: 0, act: false }) }],
+  },
+  {
+    id: 'reverse', level: 'In the air', after: 'air', name: 'Air reverse', what: 'An air with a half spin or more, landing back on the face.', where: 'The same launch as an air.',
+    mistake: 'Stopping the spin sideways. Commit, then let go to line up the landing.', path: [[.2, .7], [.34, .16], [.48, .2], [.54, .75], [.62, 1.2], [.75, 1.1], [.8, .7]], marks: [1, 2, 3, 4, 6], sections: wall,
+    goal: AIRS.slice(1), near: { 'Straight air': 'Landed, but no spin. Hold a direction as soon as you leave the lip.' },
+    steps: [drop(), load(.5),
+      { name: 'Aim at the lip', why: 'Stay low. The spring only works once.', text: 'Aim at the lip. Keep holding {act} all the way up', need: ['act'], at: [1.4, 1], done: r => r.u > .72 && r.act, input: r => ({ x: to(r, .85), y: 0, act: true }) },
+      { name: 'Spring and spin', why: 'The spin has to start as you leave the lip.', text: 'Let go of {act} at the lip and steer {down} to spin', need: ['down'], at: [1.4, 1], done: r => r.state === 'air', limit: 2.5, input: r => ({ x: to(r, .85), y: 0, act: false }) },
+      { name: 'Stop the spin', why: 'Letting go lines the board up for the landing.', text: 'Hold the spin, then let go to line up the landing', need: ['down'], done: r => r.state !== 'air', input: r => ({ x: r.stateT < .62 ? 1 : 0, y: 0, act: false }) }],
+  },
+];
+
+// Puts the rider where the first step makes sense: high on the wall for a drop, near the foam for a cutback.
+export function setUp(r, lesson) {
+  if (lesson.paddle) return; const emit = r.emit; r.emit = () => {}; const far = lesson.id === 'cutback' ? 1.4 : lesson.id === 'floater' ? 1.3 : 9, high = lesson.steps[0].name === 'Drop in' ? .72 : .5; let n = 0;
+  while (n++ < 900 && r.state === 'ride' && (r.u < high || r.s / r.wave.H > far)) r.step(1 / 90, { x: to(r, clamp((high + .1 - r.u) * 3, -.6, .8)), y: r.s / r.wave.H > far ? -1 : 0, act: false });
+  while (n++ < 1000 && r.state === 'ride' && Math.abs(r.head) > .12) r.step(1 / 90, { x: to(r, 0), y: 0, act: false });
+  r.arc = null; r.moves.length = 0; r.combo = 0; r.emit = emit;
+}
+
+// The clip on each lesson page. The lesson's own rider surfs the move on a wave that can be repeated exactly; what is kept
+// is every input, and where to cut so that only the move itself is left.
+// [step it starts at, seconds before that, seconds after the move is scored, playback speed, camera: ahead, up, out]
+const CUT = { takeoff: [1, .9, 1, .6, 2.5, 1.2, 6.5], pump: [2, .1, -.1, .6, 1.5, .8, 7], bottom: [1, .3, .55, .5, 1, 1, 7], snap: [3, .4, .6, .45, 1, .9, 7], choose: [0, .1, .5, .7, 1, 1, 7.5], cutback: [1, .25, .3, .55, .5, 1, 7.5], floater: [1, .25, .6, .55, 1, 1, 7.5], tube: [1, .8, .6, .7, 5.5, .3, 4.5], air: [3, .5, .5, .5, 1, 1.2, 8], reverse: [3, .5, .5, .5, 1, 1.2, 8] };
+const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647;
+export function opening(spot, l, seed, emit) {
+  const w = new Wave({ ...spot, sections: l.sections, patience: l.patience ?? 1.4 }, seeded(seed)), r = new Ride(w, emit);
+  if (!l.paddle) { while (r.state === 'paddle' || r.state === 'popup') r.step(1 / 90, { x: 0, y: 0, act: r.s < 7 }); setUp(r, l); } return [w, r];
+}
+export function film(spot, l) {
+  const [from, pre, post, speed, ...cam] = CUT[l.id]; let shot;
+  for (const seed of [3, 14, 25, 36, 47, 58]) {
+    const c = new Coach(l), keys = [], marks = []; let step = -1, won = 0; const [, r] = opening(spot, l, seed, (k, e) => c.event(k, e));
+    for (let k = 0; k < 90 * 40 && !(won && k > won + 150) && r.state !== 'wipe' && r.state !== 'out'; k++) {
+      if (!won && c.i !== step) marks.push([k, step = c.i]);
+      const i = won && l.id !== 'cutback' ? { x: 0, y: 0, act: false } : c.input(r); keys.push(i); r.step(1 / 90, i); if (c.update(r, 1 / 90) === true && !won) won = k;
+    }
+    const start = marks.filter(m => m[1] === from && m[0] <= won).pop(); shot = { seed, keys, marks, speed, cam, from: Math.max(0, Math.round((start?.[0] ?? won - 55) - pre * 90)), to: Math.min(keys.length, Math.round((won || keys.length) + post * 90)), won };
+    if (won && r.state !== 'wipe') break;
+  }
+  return shot;
+}
+
+// Follows one lesson: which step you are on, what went wrong, how many times you have landed it.
+export class Coach {
+  constructor(lesson, stage = lesson.steps.length - 1) { this.lesson = lesson; this.stage = stage; this.fails = 0; this.weave = 0; this.tube = 0; this.i = 0; this.t = 0; this.wins = 0; this.note = ''; this.noteT = 0; this.fresh = 0; this.judge = 0; }
+  get step() { return this.lesson.steps[this.i]; }
+  get whole() { return this.stage >= this.lesson.steps.length - 1; }
+  go(i) { this.i = i; if (!i) this.owed = false; this.t = 0; this.judge = 0; if (!i) this.tube = 0; }
+  say(s) { this.note = s; this.noteT = 2.6; }
+  event(kind, e) {
+    const g = this.lesson.goal, name = e?.name || e?.label; if (kind === 'takeoff') this.label = name;
+    if (typeof g === 'function') { if (g(kind, e, this) && this.whole) this.fresh++; if (kind === 'pump') this.say(this.note); }
+    else if (this.lesson.id === 'cutback' && name === 'Cutback' && this.i > 1) this.owed = true;      // half way through a roundhouse: let it finish
+    else if (kind === 'move' && g.includes(name)) this.fresh += this.whole ? 1 : 0;
+    else if ((kind === 'move' || kind === 'takeoff') && this.lesson.near?.[name]) { this.say(this.lesson.near[name]); if (kind === 'move' && this.whole) this.go(0); }
+  }
+  // Returns true each time the manoeuvre lands, or 'step' when the step being taught is done.
+  update(r, dt, inp) {
+    if (r.state === 'paddle') this.judged = false;
+    if (r.state === 'ride' && (!inp || inp.y > .3 || r.beat)) this.weave += dt; if (r.tubed) this.tube = Math.max(this.tube, r.tubeT);
+    this.t += dt; this.noteT = Math.max(0, this.noteT - dt); if (!this.noteT) this.note = '';
+    if (this.owed && r.head > -1.2 && !this.fresh) this.fresh = 1;
+    if (this.fresh) { this.fresh = 0; this.owed = false; this.wins++; if (!(this.lesson.id === 'cutback' && this.i === 3)) this.go(0); return true; }
+    // The last step is done but the move is still being judged: stay on it, so nothing talks about the next round yet
+    if (this.judge > 0) { if ((this.judge -= dt) <= 0) this.go(0); return false; }
+    const last = this.i === this.lesson.steps.length - 1;
+    if (r.state === 'ride' || r.state === 'air' || r.state === 'float' || r.state === 'paddle') { if (this.step.done(r, this)) { if (this.step.pass && !this.step.pass(r, this) && !this.whole) { this.say(this.step.miss); this.fails++; this.go(0); } else if (!this.whole && this.i === this.stage) return 'step'; else if (last && !this.i) this.go(0); else if (last) this.judge = 1.5; else this.go(this.i + 1); } else if (!this.i && this.t > (this.step.limit || 12) && r.state !== 'paddle') { this.stuck = this.step; this.t = 0; this.fails++; }
+      else if (this.t > (this.step.limit || 6) && this.i > 0) { this.stuck = this.step; this.say('Start again: set it up from the top'); this.fails++; this.go(0); } }
+    return false;
+  }
+  input(r) { return r.state === 'paddle' ? { x: 0, y: 0, act: r.s < 7 } : (this.judge > 0 ? this.lesson.steps[0] : this.step).input(r, this); }
+  need(r) { if (this.judge > 0) return []; const n = this.step.need; return typeof n === 'function' ? n(r) : n; }
+}
+
+// --- challenges -------------------------------------------------------------
+// value(r, log) counts toward goal. log collects what happened on this wave.
+const n = (log, names) => log.moves.filter(m => names.includes(m.name)).length;
+export const CHALLENGES = [
+  { id: 'stand', name: 'Clean entry', text: 'Get a perfect take-off', spot: 'point', goal: 1, value: (r, l) => n(l, ['Perfect take-off']) },
+  { id: 'stay', name: 'Stay with it', text: 'Ride one wave for 30 seconds', spot: 'point', goal: 30, unit: 's', value: r => r.rideT },
+  { id: 'fast', name: 'Down the line', text: 'Reach 45 km/h by pumping', spot: 'reef', goal: 45, unit: 'km/h', learn: 'pump', value: r => r.maxV * 3.6 },
+  { id: 'pocket', name: 'In the pocket', text: 'Land 2 top turns right beside the foam', spot: 'point', goal: 2, learn: 'snap', value: (r, l) => l.moves.filter(m => m.note === 'In the pocket').length },
+  { id: 'round', name: 'Full circle', text: 'Land 2 roundhouse cutbacks', spot: 'point', goal: 2, learn: 'cutback', value: (r, l) => n(l, ['Roundhouse cutback']) },
+  { id: 'over', name: 'Over the top', text: 'Land 2 floaters on one wave', spot: 'point', goal: 2, learn: 'floater', value: (r, l) => n(l, ['Floater']) },
+  { id: 'shade', name: 'Shade', text: 'Spend 3 seconds in one barrel', spot: 'reef', goal: 3, unit: 's', learn: 'tube', value: (r, l) => l.tube },
+  { id: 'fly', name: 'Lift off', text: 'Land an air', spot: 'point', goal: 1, learn: 'air', value: (r, l) => n(l, AIRS) },
+  { id: 'spin', name: 'Come around', text: 'Land 2 airs with a spin', spot: 'point', goal: 2, learn: 'reverse', value: (r, l) => n(l, AIRS.slice(1)) },
+  { id: 'link', name: 'No gaps', text: 'Link 8 manoeuvres without a pause', spot: 'point', goal: 8, value: (r, l) => l.link },
+  { id: 'mix', name: 'Full bag', text: 'Land 6 different manoeuvres on one wave', spot: 'point', goal: 6, value: (r, l) => new Set(l.moves.map(m => m.name)).size },
+  { id: 'days', name: 'Long way in', text: 'Spend 8 seconds in barrels on one wave', spot: 'reef', goal: 8, unit: 's', learn: 'tube', value: (r, l) => l.tubes },
+  { id: 'nine', name: 'Excellent', text: 'Score 9 or better and ride it to the end', spot: 'reef', goal: 9, unit: 'points', value: (r, l) => r.state === 'wipe' ? 0 : r.state === 'out' ? r.score : Math.min(8.99, r.score) },
+];
+export class Goal {
+  constructor(c) { this.c = c; this.done = false; this.best = 0; this.log = { moves: [], tube: 0, tubes: 0, link: 0 }; }
+  event(kind, e) { if (kind === 'move') { this.log.moves.push(e); this.log.link = Math.max(this.log.link, e.combo + 1); } }
+  update(r, dt) {
+    if (r.tubed) { this.log.tubes += dt; this.log.tube = Math.max(this.log.tube, r.tubeT); }
+    this.best = Math.max(this.best, this.c.value(r, this.log)); if (!this.done && this.best >= this.c.goal) return this.done = true; return false;
+  }
+}

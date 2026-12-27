@@ -1,0 +1,6 @@
+// Foam climb: the whitewater has caught up, the player steers up. How often does it work, by speed and depth?
+import { Wave, SPOTS } from '../docs/js/wave.js'; import { Ride, Bot } from '../docs/js/ride.js'; let ok = 0, all = 0; const how = {};
+for (const id of ['jbay', 'trestles', 'uluwatu', 'point']) for (const deep of [-.7, -1.2, -1.8]) for (const v of [6, 8, 10]) for (const hold of [.8, 1.5]) { let q = 5; const w = new Wave({ ...SPOTS[id], real: false, sections: [[60, 'wall']] }, () => (q = q * 16807 % 2147483647) / 2147483647), b = new Bot(() => .5), ev = []; const r = new Ride(w, (e, d) => ev.push(e === 'move' ? d.name : e === 'wipe' ? d.why : '')); while (r.state !== 'ride' || r.rideT < 1.5) r.step(1 / 90, b.input(r));
+  ev.length = 0; r.s = deep * w.H; r.u = .3; r.v = v; r.head = r.course = .1; r.turn = 0; r.arc = null; let t = 0, up = 0; for (; t < 5; t += 1 / 90) { r.step(1 / 90, t < hold ? { x: -1, y: 0, act: false } : t < hold + .5 ? { x: 1, y: 0, act: false } : { x: 0, y: 1, act: false }); if (r.state === 'wipe') break; }
+  all++; const good = ev.includes('Foam climb') && r.state !== 'wipe'; ok += good; if (!good) { const k = `${id} ${deep} v${v} hold${hold}: ${ev.filter(Boolean).join(', ') || r.state}`; how[k] = 1; } }
+console.log(`foam climbs ${ok} of ${all}`); console.log(Object.keys(how).slice(0, 25).join('\n'));

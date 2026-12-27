@@ -1,0 +1,12 @@
+{
+  "name": "offshore-days",
+  "version": "1.0.0",
+  "description": "A hand-painted 3D surfing game for the browser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080 -d docs",
+    "release": "node tools/release.mjs",
+    "check": "node tools/release.mjs --check"
+  }
+}

@@ -1,0 +1,2 @@
+const { SPOTS } = await import('../docs/js/wave.js'), { LESSONS, film } = await import('../docs/js/lessons.js');
+for (const l of LESSONS) { const t = performance.now(), f = film(SPOTS[l.spot || 'point'], l); console.log(l.id.padEnd(8), 'seed', f.seed, 'landed', !!f.won, 'clip', ((f.to - f.from) / 90).toFixed(1) + 's of', (f.keys.length / 90).toFixed(1), 'plays', ((f.to - f.from) / 90 / f.speed).toFixed(1) + 's', (performance.now() - t).toFixed(0) + 'ms', f.marks.map(m => m[1] + '@' + (m[0] / 90).toFixed(1)).join(' ')); }

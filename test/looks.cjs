@@ -1,0 +1,13 @@
+// every light and every outfit, from the settings drawer. OUTDIR land|port|desk
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '../docs'), [, , out, kind = 'land', what = 'all'] = process.argv;
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }, [w, h] = { land: [750, 312], port: [390, 690], desk: [1100, 660] }[kind];
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: kind !== 'desk', isMobile: kind !== 'desk' })).newPage();
+  p.on('pageerror', e => console.log('PAGE ERROR', e.message)); p.on('console', m => /error|warn/i.test(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && console.log('CONSOLE', m.text().slice(0, 900)));
+  await p.goto(`http://localhost:${srv.address().port}/#debug`); await p.waitForSelector('body.ready'); const snap = n => p.screenshot({ path: `${out}/${kind}-${n}.png` }), draw = (n = 6) => p.evaluate(n => { for (let i = 0; i < n; i++) surf.frame(.04); }, n);
+  await p.evaluate(() => { surf.advance(.05, null); surf.render(); }); await snap('menu');
+  if (what !== 'wear') { await p.click('#toLight'); await p.waitForTimeout(300); const names = await p.$$eval('.choice button', l => l.map(b => b.textContent)); console.log(names.join(', '));
+    for (const [i, n] of names.entries()) { await p.click(`.choice button >> nth=${i}`); await p.evaluate(() => { surf.advance(.05, null); surf.render(); }); await snap('light-' + i); } await p.click('#tuneClose'); }
+  if (what !== 'light') { await p.click('#who label >> nth=0'); await p.waitForTimeout(300); await draw(2); await snap('wear-open'); for (const [g, name] of [[0, 'cut'], [1, 'col'], [2, 'pat']]) { const n = await p.locator(`.choice >> nth=${g} >> button`).count(); for (let i = 0; i < n; i++) { await p.click(`.choice >> nth=${g} >> button >> nth=${i}`); await draw(3); await snap(`${name}-${i}`); } if (g < 2) await p.click(`.choice >> nth=${g} >> button >> nth=${g === 0 ? 2 : 1}`); }
+    console.log(await p.evaluate(() => localStorage.getItem('offshore-wear') + ' ' + localStorage.getItem('offshore-light'))); }
+  await b.close(); srv.close(); });

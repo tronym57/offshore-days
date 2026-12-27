@@ -1,0 +1,6 @@
+node_modules/
+old/
+/game
+test/bak/
+*.log
+.DS_Store

@@ -1,0 +1,3 @@
+// The back of the wave must never stand higher than its own crest. node back.mjs [path to wave.js]
+const { buildTables } = await import(process.argv[2] || '../docs/js/wave.js');
+for (const q of [.6, .7, .75, .8, 1, 1.25]) { const M = buildTables(q); let worst = [0, 0]; for (const [n, t] of [['soft', M.a], ['hollow', M.b]]) M.S.forEach((s, i) => { let crest = 0, back = 0; for (let j = 0; j < M.rows; j++) { const y = t.pos[(i * M.rows + j) * 3 + 1]; if (M.band[j] <= 3) crest = Math.max(crest, y); else back = Math.max(back, y); } if (back - crest > worst[0]) worst = [back - crest, s, n]; }); console.log(`quality ${q}: back stands ${worst[0].toFixed(2)} wave heights above the crest`, worst[2] || '', 'at s =', worst[1].toFixed(2)); }

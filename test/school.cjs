@@ -1,0 +1,19 @@
+// A learner's whole path with real clicks: locked list, card, step, next card, skip, learned.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '../docs'), out = process.argv[2], size = process.argv[3];
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), touch = size !== 'desk', v = { phone: { width: 390, height: 760 }, land: { width: 750, height: 312 }, desk: { width: 1100, height: 660 } }[size];
+  const p = await (await b.newContext({ viewport: v, hasTouch: touch, isMobile: touch })).newPage(); let n = 0; p.setDefaultTimeout(4000); p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await p.goto(`http://localhost:${srv.address().port}/#debug`); await p.waitForSelector('body.ready');
+  const say = async t => console.log(size, t, '|', await p.evaluate(() => [document.body.dataset.mode, surf.card || 'riding', surf.frozen ? 'frozen' : '', document.body.classList.contains('carded') ? bKind.textContent + ' / ' + bName.textContent + ' / ' + bGo.textContent + ' / ' + bShow.textContent : tName.textContent + ' ' + tText.textContent].join(' ')));
+  const shot = async t => { await p.evaluate(() => surf.render()); await p.screenshot({ clip: { x: 0, y: 0, width: v.width, height: v.height - 4 }, path: `${out}/${size}${String(n++).padStart(2, '0')}-${t}.png` }); await say(t); };
+  // ride with the lesson's own rider until the next card, as a good learner would
+  const learn = (max = 60) => p.evaluate(max => { let i = 0; for (; i < max * 40 && !surf.card && document.body.dataset.mode === 'play'; i++) surf.advance(1 / 40, r => surf.task.coach.input(r)); return (i / 40).toFixed(1) + 's'; }, max);
+  const flail = (max = 90) => p.evaluate(max => { let i = 0; for (; i < max * 40 && !surf.card && document.body.dataset.mode === 'play'; i++) surf.advance(1 / 40, () => ({ x: 0, y: 0, act: false })); return (i / 40).toFixed(1) + 's'; }, max);
+  await p.click('#toLearn'); await shot('list'); await p.click('#moveList button:has-text("Snap")'); await shot('snap-open'); console.log('no locks', await p.evaluate(() => !document.querySelector('.locked') && !/locked/i.test(learn.textContent))); await p.click('#moveList button:has-text("Take-off")');
+  await p.click('#practise'); await shot('ride1'); console.log(size, 'whole took', await learn()); await shot('learned');
+  await p.click('#bGo'); await say('next lesson'); await p.click('#moveList button:has-text("Bottom")'); await shot('page'); await p.click('#practise'); await say('bottom'); console.log(size, 'flailing', await flail(200)); await shot('help'); await p.click('#bShow'); await p.evaluate(() => { for (let i = 0; i < 20; i++) surf.advance(1 / 40, null); }); await shot('demo'); await p.evaluate(() => { for (let i = 0; i < 1600 && surf.task.demo; i++) surf.advance(1 / 40, null); }); await say('after demo');
+  console.log(size, 'then learns', await learn(90)); await shot('done'); await p.click('#bShow'); await p.click('#moveList button:has-text("Snap")'); await shot('snap-page'); await p.click('#practise'); await shot('snap-ride'); console.log(size, 'snap', await learn(90)); await say('snap'); await p.click('#bShow');
+  if (size === 'desk') { await p.click('#practise'); await p.click('#tuneBtn'); await p.waitForTimeout(350); await p.click('#tuneClose'); await p.waitForTimeout(100); await say('settings and back'); console.log(await learn()); await say('done'); }
+  await b.close(); srv.close();
+});

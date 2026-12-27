@@ -1,0 +1,9 @@
+// Ask for each turn from many places on the wave, thumb off the stick. What gets scored, how long it takes, how it is drawn.
+const d = process.argv[2] || new URL('../docs', import.meta.url).pathname; const { Wave, SPOTS } = await import(d + '/js/wave.js'), { Ride } = await import(d + '/js/ride.js');
+const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
+for (const kind of ['snap', 'lip', 'carve']) { const C = {}; let T = 0, n = 0, turnT = 0, end = 0, hi = 0, vv = 0, foot = 0;
+  for (const spot of ['point', 'reef']) for (const v of [7, 9.5, 12]) for (const sn of [0, .7, 1.5, 2.6]) for (const u of [.15, .4, .65, .85]) for (const x of [0, -.8, .5]) {
+    const w = new Wave({ ...SPOTS[spot], sections: [[60, .1], [60, .1]] }, rng(5)), ev = [], r = new Ride(w, (k, e) => ev.push([k, e])); while (r.state !== 'ride') r.step(1 / 90, { x: 0, y: 0, act: r.s < 7 }); w.amp = 1; r.u = u; r.v = v; r.head = r.course = 0; r.s = sn * w.H; r.place(); ev.length = 0; r.moves.length = 0; r.points = 0; r.lastMoveT = -9;
+    let t = 0, got = '', t0 = 0, top = 0, f0 = 0; r.step(1 / 90, { x, y: 0, act: true, call: kind }); while (t < 5 && !got && !['wipe', 'out'].includes(r.state)) { r.step(1 / 90, { x: r.call ? x : 0, y: 0, act: false }); t += 1 / 90; if (r.call?.turning) { if (!t0) { t0 = t; f0 = r.tail; } top = Math.max(top, r.u); } const m = ev.find(e => e[0] === 'move' && !['Bottom turn'].includes(e[1].name)); if (m) got = m[1].name; }
+    got = got || (r.state === 'ride' ? 'nothing' : ev.find(e => e[0] === 'wipe')?.[1].why || r.state); C[got] = (C[got] || 0) + 1; n++; if (t0) { T += t0; turnT += t - t0; hi += top; vv += r.v; foot += f0; end++; } }
+  console.log(kind, JSON.stringify(C), `climb ${(T / end).toFixed(1)} s, turn ${(turnT / end).toFixed(2)} s, top ${(hi / end).toFixed(2)}, speed after ${(vv / end).toFixed(1)}, back foot back ${(foot / end * 100).toFixed(0)}%`); }

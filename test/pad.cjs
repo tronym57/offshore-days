@@ -1,0 +1,11 @@
+// Each board's tail close up, from above and from the side. OUTDIR
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '../docs'), out = process.argv[2];
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.webp': 'image/webp' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); });
+srv.listen(0, async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 500, height: 320 } }); p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForSelector('body.ready');
+  const urls = await p.evaluate(async () => { const THREE = await import('three'), { BOARDS } = await import('./js/boards.js'), { makeRider } = await import('./js/rider.js'), { env } = await import('./js/toon.js');
+    const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(500, 320); R.setClearColor('#7fb6c4'); const cam = new THREE.PerspectiveCamera(30, 500 / 320, .01, 50), res = [];
+    for (const id in BOARDS) { const r = makeRider('maya', false, { board: id }), sc = new THREE.Scene(); sc.add(r.group); const bd = r.group.children.find(o => o.type === 'Group'); for (const c of r.group.children) if (c !== bd) c.visible = false;
+      bd.position.set(0, 0, 0); bd.quaternion.identity(); const L = BOARDS[id].len, x = -.485 * L; for (const [px, py, pz] of [[x - .15, .9, .01], [x - .5, .25, .45], [x + .16, -.95, .01], [x + .15, -.10, 1]]) { cam.position.set(px, py, pz); cam.lookAt(x + .16, 0, 0); env.uCam.value.copy(cam.position); R.render(sc, cam); res.push([id, R.domElement.toDataURL()]); } } return res; });
+  urls.forEach(([id, u], i) => fs.writeFileSync(`${out}/${String(i).padStart(2, 0)}-${id}.png`, Buffer.from(u.split(',')[1], 'base64'))); await b.close(); srv.close(); });

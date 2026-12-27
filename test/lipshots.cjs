@@ -1,0 +1,11 @@
+// film strip of a player hitting the lip. node lipshots.cjs OUT spot holds|down|air old|new
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '../docs'), [,, out, spot, how, which] = process.argv;
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const srv = http.createServer((q, r) => { const u = q.url.split('?')[0].replace(/\/$/, '/index.html'); let f = path.join(root, u); const o = path.join(__dirname, path.basename(u, '.js') + '.v3.js'); if (which === 'old' && /ride|wave/.test(u) && fs.existsSync(o)) f = o; if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 560, height: 340 } }); p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await p.goto(`http://localhost:${srv.address().port}/#debug`); await p.waitForSelector('body.ready'); await p.addStyleTag({ content: '#hud,#pad,#tuneBtn,#pops,#tip,main{display:none!important}' });
+  await p.evaluate(([spot, how]) => { let s = 11; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; document.getElementById('go-' + spot).click(); let phase = 'go', t = 0;
+    window.P = r => { if (r.state === 'paddle' || r.state === 'popup') return surf.bot().input(r); const i = { x: 0, y: 0, act: false }; if (phase === 'go') { i.x = r.head > -.9 ? .9 : 0; if (r.u < .22) phase = 'up'; } else if (phase === 'up') { i.x = r.head < .95 ? -.9 : 0; i.act = how === 'air'; if (r.u > .8) { phase = 'lip'; window.LIP = 1; } } else { t += 1 / 90; if (how === 'holds') i.x = -1; if (how === 'down') i.x = 1; } return i; };
+    for (let i = 0; i < 2000 && !window.LIP; i++) surf.advance(1 / 90, window.P); }, [spot, how]);
+  for (let k = 0; k < 6; k++) { await p.evaluate(() => { surf.render(); }); await p.screenshot({ path: `${out}/${spot}-${how}-${which}-${k}.png` }); await p.evaluate(() => { for (let i = 0; i < 14; i++) surf.advance(1 / 90, window.P); }); }
+  await b.close(); srv.close(); });

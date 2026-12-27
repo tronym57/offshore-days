@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Offshore days</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="claude:search" content="A 3D surfing game with soft, hand-painted looking graphics. Ride a hollow tropical reef barrel or a long peeling point break, link bottom turns, snaps, cutbacks, floaters, airs and tube rides, and get scored out of ten over a four-wave heat. Four surfers with outfits to choose, seven kinds of light and weather, left and right waves, a calm start screen, step-by-step lessons, challenges and a full settings drawer. Plays with keyboard, gamepad or touch. Similar in spirit to classic pro surfing video games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Offshore days">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2f7080">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
+</head>
+<body data-mode="menu">
+<canvas id="view" aria-label="Surfing game view"></canvas>
+<div id="pad" aria-hidden="true"><div id="stick"><div id="knob"></div></div><button id="act" type="button" tabindex="-1"><svg viewBox="0 0 60 60" width="58" height="58"><path id="legShape" d="M24 10L36 27L27 46L38 46" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 54H50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span id="actSay">Legs</span></button><div id="picks"><button type="button" tabindex="-1" data-go="l">Carve</button><button type="button" tabindex="-1" data-go="u">Re-entry</button><button type="button" tabindex="-1" data-go="r">Snap</button></div></div>
+
+<button id="tuneBtn" type="button" aria-controls="tune" aria-expanded="false">Settings</button>
+
+<button id="note" type="button" aria-label="Comment on something"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor"/></svg></button>
+<div id="pick"><p id="pickHint">Tap what you want to comment on</p><button id="pickStop" type="button">Cancel</button><i id="pickRing" hidden></i>
+  <form id="noteForm" hidden><p id="noteAbout"></p><textarea id="noteText" rows="3" aria-label="Your comment" placeholder="What should change?" required></textarea><button id="noteCopy" type="submit">Copy note</button></form></div>
+
+<main id="menu">
+  <h1>Offshore days</h1>
+  <button id="fresh" type="button" hidden>New version, tap to update</button>
+  <p id="loading">Checking the surf…</p>
+  <div class="row foot"><button id="toLight" class="plain" type="button">Light</button><button class="mute plain" type="button">Sound on</button><button class="full plain" type="button" hidden>Full screen</button></div>
+  <div class="dock">
+    <div><div class="spots" id="spots" role="group" aria-label="Choose a wave"></div>
+      <fieldset id="side"><legend>Wave breaks</legend><div class="two"><label><input type="radio" name="side" value="left"><span>← Left</span></label><label><input type="radio" name="side" value="right"><span>Right →</span></label></div></fieldset></div>
+    <div><fieldset id="who"><legend>Tap a surfer to see and dress them</legend></fieldset>
+      <div class="row more"><button id="toLearn" type="button">Learn the moves</button><button id="toGoals" type="button">Challenges</button></div></div>
+  </div>
+</main>
+
+<section id="learn" class="panel wide" aria-label="Learn the moves">
+  <header><h2>Learn the moves</h2><button class="back second" type="button">Back</button></header>
+  <div class="split"><div id="moveList" class="list"></div>
+    <article id="move"><h3 id="mName"></h3><p id="mWhat"></p><canvas id="mClip" role="img"></canvas><svg id="mArt" viewBox="0 0 320 132" role="img"></svg><ol id="mSteps"></ol><p id="mHint"></p><p id="mWhere"></p><p id="mMiss"></p>
+      <div class="row cta"><button id="practise" type="button">Practise it</button><button id="showMe" class="second" type="button">Show me</button></div></article></div>
+</section>
+
+<section id="goals" class="panel wide" aria-label="Challenges">
+  <header><h2>Challenges</h2><b id="gCount"></b><button class="back second" type="button">Back</button></header>
+  <div id="goalList"></div>
+</section>
+
+<p id="turnHint">Drag to turn the camera</p>
+<aside id="tune" aria-label="Settings" inert>
+  <header><h2 id="tuneName">Settings</h2><button id="tuneClose" class="plain" type="button">Done</button></header>
+  <div id="tabs" role="tablist"></div>
+  <div id="knobs"></div>
+  <footer><fieldset id="presets"><legend>Start from</legend></fieldset>
+    <label id="liveRow" class="switch"><span>Keep surfing while this is open</span><input id="live" type="checkbox"></label>
+    <div class="row"><button id="copy" class="plain" type="button">Copy my settings</button><button id="resetAll" class="plain" type="button">Reset everything</button></div><textarea id="code" readonly rows="2" aria-label="Your settings as text" hidden></textarea></footer>
+</aside>
+
+<section id="hud" aria-live="off">
+  <div class="left"><b id="score">0.00</b><small id="waveNo">Wave 1 of 4</small></div>
+  <div class="right"><span id="speed">0 km/h</span><div class="bar"><i id="meter"></i></div><span class="keysOnly">Legs</span><div class="bar keysOnly" id="legs"><i id="legsIn"></i></div><button id="pauseBtn" type="button">Pause</button></div>
+  <div id="pops"></div>
+  <div id="tube"><small>In the barrel</small><b id="tubeT">0.0 s</b></div>
+  <div id="ring"><div id="ringIn"></div></div>
+  <p id="tip"></p>
+  <div id="task"><small id="tKind"></small><strong id="tName"></strong><p id="tText"></p><p id="tNote"></p><div id="tDots"></div></div>
+  <div id="caps" aria-hidden="true"><kbd data-k="left">←</kbd><kbd data-k="right">→</kbd><kbd data-k="pump">↑</kbd><kbd data-k="stall">↓</kbd><kbd data-k="snap">Z</kbd><kbd data-k="lip">X</kbd><kbd data-k="carve">C</kbd><kbd data-k="act" class="wide">Space</kbd></div>
+</section>
+
+<section id="brief" class="panel" aria-live="polite"><small id="bKind"></small><ol id="bTrail" aria-label="Order of the steps"></ol><h2 id="bName"></h2><p id="bText"></p><p id="bWhy"></p>
+  <div class="row cta"><button id="bGo" type="button">Try again</button><button id="bShow" class="second" type="button">Show me</button></div></section>
+
+<section id="pause" class="panel"><h2>Paused</h2><div class="row cta"><button id="resume" type="button">Keep surfing</button><button id="quit" class="second" type="button">Leave</button></div></section>
+
+<section id="result" class="panel">
+  <div class="big"><b id="rScore">0.00</b><div><h2 id="rWord">Solid</h2><p id="rHow"></p></div></div>
+  <ul id="rMoves"></ul>
+  <div id="rHeat"></div><p id="rTotal"></p>
+  <div class="row cta"><button id="next" type="button">Next wave</button><button id="toMenu" class="second" type="button">Change spot</button></div>
+</section>
+<p id="fail" hidden>This game needs WebGL 2, which this browser has turned off. Try another browser or turn on hardware acceleration.</p>
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

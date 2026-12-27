@@ -1,0 +1,8 @@
+// the soft wave at phone quality, seen from the game camera. OUTDIR tag [gamedir]
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), [, , out, tag, dir] = process.argv, root = dir || path.join(__dirname, '../docs');
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await (await b.newContext({ ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 })).newPage(); await p.setViewportSize({ width: 750, height: 312 }); p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await p.goto(`http://localhost:${srv.address().port}/#debug`); await p.waitForSelector('body.ready'); await p.addStyleTag({ content: '#hud,#pad,#tuneBtn,#note,#pops,#tip,main,section,#ring{display:none!important}' }); console.log(tag, 'coarse pointer:', await p.evaluate(() => matchMedia('(pointer: coarse)').matches));
+  await p.evaluate(() => { let s = 5; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; document.getElementById('go-point').click(); for (let i = 0; i < 5000 && document.body.dataset.mode === 'play'; i++) surf.advance(1 / 40, r => r.t > 9 ? { x: -1, y: -1, act: false } : surf.bot().input(r)); surf.render(); }); await p.screenshot({ path: `${out}/ph-${tag}.png` });
+  await b.close(); srv.close(); });

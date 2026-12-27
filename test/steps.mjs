@@ -1,0 +1,7 @@
+// Every single step must be reachable by the "show me" rider from a fresh wave, and must not pass by doing nothing.
+import { Wave } from '../docs/js/wave.js'; import { Ride, Bot } from '../docs/js/ride.js'; import { LESSONS, Coach, setUp } from '../docs/js/lessons.js'; import { SPOTS } from '../docs/js/wave.js';
+const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, dt = 1 / 90;
+for (const l of LESSONS) { const out = []; if (l.marks.length !== l.steps.length || l.steps.some(s => !s.name || !s.why)) out.push('BAD DATA');
+  for (let st = 0; st < l.steps.length; st++) { let ok = 0, idle = 0, t = 0; for (const lazy of [0, 1]) for (let k = 1; k <= 8; k++) { const c = new Coach(l, st); let w = 0, q = 0, r; const mk = () => { r = new Ride(new Wave({ ...SPOTS[l.spot || 'point'], sections: l.sections, patience: l.patience ?? 1.4 }, rng(k * 7919 + q))); r.emit = (a, e) => c.event(a, e); c.go(0); if (!l.paddle) { const b = new Bot(); while (r.state === 'paddle' || r.state === 'popup') r.step(1 / 60, b.input(r)); setUp(r, l); } }; mk();
+      while (!w && q++ < 90 * (lazy ? 15 : 45)) { const i = lazy ? { x: 0, y: 0, act: false } : c.input(r); r.step(dt, i); w = c.update(r, dt, i); if (['wipe', 'out'].includes(r.state) || l.paddle && r.state === 'ride' && r.stateT > 2.6) mk(); } if (w) lazy ? idle++ : (ok++, t += q * dt); } out.push(`${st + 1}:${ok}/8 ${(t / (ok || 1)).toFixed(1)}s idle ${idle}`); }
+  console.log(l.id.padEnd(9), out.join(' | ')); }
