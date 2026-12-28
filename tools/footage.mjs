@@ -3,7 +3,7 @@
 // npm run footage -- look <video> <from> <to> [--fps 12]    a closer contact sheet of a few seconds
 // npm run footage -- sort <video>                           read its moments.json, fill maneuvers/<move>/
 // npm run footage -- list                                   videos, and how many of each maneuver
-// npm run footage -- learn                                  how long each maneuver takes and how far it turns
+// npm run footage -- learn                                  each maneuver in the footage beside the same one in the game
 // npm run footage -- app                                    all of this in a page in your browser
 // Needs ffmpeg, and yt-dlp for links.
 import { spawnSync } from 'node:child_process';
@@ -19,6 +19,13 @@ export const MOVES = {
   cutback: 'Cutback', roundhouse: 'Roundhouse cutback', 'snap-reverse': 'Snap reverse', 'carving-360': 'Carving 360', floater: 'Floater', barrel: 'Barrel',
   air: 'Air', 'air-reverse': 'Air reverse', 'alley-oop': 'Alley-oop', backflip: 'Backflip', wipeout: 'Wipeout', unsure: 'Not sure yet',
 };
+
+// Seconds between the pictures of a maneuver, in real time. Measured with test/spacing.mjs: closer together, the error of reading an angle by eye
+// swamps the motion; further apart, the fastest part falls between two pictures. Quick moves need about 1/6 s, long turns 1/4 s; gliding changes slowly.
+const GAP = { cutback: .25, roundhouse: .25, carve: .25, 'bottom-turn': .25, pump: .25, 'carving-360': .25, floater: .33, barrel: .33, wipeout: .25 }; export const gap = move => GAP[move] ?? .17;
+export function times(m) {      // from the peak outward, so that the peak itself is always one of them
+  const g = gap(m.move) / (m.speed || .5), t = [m.peak]; for (let x = m.peak - g; x > m.start + g * .4; x -= g) t.unshift(x); for (let x = m.peak + g; x < m.end - g * .4; x += g) t.push(x); return [m.start, ...t, m.end].map(x => round(x));
+}
 
 class Stop extends Error {}
 const stop = m => { throw new Stop(m); };
@@ -126,6 +133,10 @@ export function check(list, long, cuts = []) {
     if (!(m.start >= 0 && m.start < m.peak && m.peak < m.end && m.end <= long)) return say(`start, peak and end have to follow each other, within the ${long} seconds of the video`);
     if (m.speed !== undefined && m.speed !== null && !(num(m.speed) && m.speed > 0)) say('speed is 1 for real time, 0.5 for half speed, null if you cannot tell');
     if (m.degrees !== undefined && m.degrees !== null && !(num(m.degrees) && m.degrees >= 0)) say('degrees is a number, or null');
+    if (m.track !== undefined) {
+      if (!Array.isArray(m.track)) return say('track is a list');
+      m.track.forEach((p, j) => { const no = (k, a, b) => p[k] != null && !(num(p[k]) && p[k] >= a && p[k] <= b); if (!num(p?.t) || p.t < m.start - .1 || p.t > m.end + .1 || (j && p.t <= m.track[j - 1]?.t)) say(`track ${j + 1}: t has to rise, from start to end`); else if (no('head', -1100, 1100) || no('high', -.5, 3) || no('low', 0, 1)) say(`track ${j + 1}: head is degrees, high is 0 to 1 (above the lip more), low is 0 to 1, or null`); });
+    }
     const c = cuts.find(c => c > m.start + .05 && c < m.end - .05); if (c !== undefined && !m.cutOk) say(`the film cuts at ${c}, in the middle of it. If that is not a real cut (a splash can look like one), add "cutOk": true`);
   });
   const seen = new Set(); if (!bad.length) for (const m of list) { const k = `${m.move} at ${m.start.toFixed(2)}`; if (seen.has(k)) bad.push(`There are two: ${k}`); seen.add(k); }
@@ -138,8 +149,8 @@ function sort(name) {
   for (const m of dirs(sorted)) for (const d of dirs(join(sorted, m))) if (d.startsWith(v.name + '@')) rmSync(join(sorted, m, d), { recursive: true });      // a moment may have moved to another folder
   for (const m of list) {
     const d = join(sorted, m.move, `${v.name}@${m.start.toFixed(2)}`); mkdirSync(d, { recursive: true });
-    const times = [0, 1, 2, 3, 4].map(i => m.start + (m.peak - m.start) * i / 5).concat([0, 1, 2, 3, 4, 5].map(i => m.peak + (m.end - m.peak) * i / 5));
-    times.forEach((t, i) => ffmpeg(['-ss', Math.max(0, Math.min(t, v.seconds - 1.5 / (v.fps || 25))).toFixed(3), '-i', v.file, '-frames:v', '1', '-q:v', '2', join(d, `${pad(i + 1, 2)}${{ 0: '-start', 5: '-peak', 10: '-end' }[i] || ''}-${t.toFixed(2)}s.jpg`)]));
+    const ts = times(m), top = ts.indexOf(round(m.peak));
+    ts.forEach((t, i) => ffmpeg(['-ss', Math.max(0, Math.min(t, v.seconds - 1.5 / (v.fps || 25))).toFixed(3), '-i', v.file, '-frames:v', '1', '-q:v', '2', join(d, `${pad(i + 1, 2)}${i === 0 ? '-start' : i === top ? '-peak' : i === ts.length - 1 ? '-end' : ''}-${t.toFixed(2)}s.jpg`)]));
     sheet(v, m.start, m.end, Math.min(60, 20 / (m.end - m.start)), join(d, 'strip.jpg'));
     save(join(d, 'moment.json'), { ...m, name: MOVES[m.move], video: v.name, folder: `${m.move}/${v.name}@${m.start.toFixed(2)}`, title: v.title, by: v.by, link: v.link && `${v.link}${v.link.includes('?') ? '&' : '?'}t=${Math.floor(m.start)}s` });
   }
@@ -154,26 +165,44 @@ function list() {
 }
 
 const middle = a => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+const span = a => Math.max(...a) - Math.min(...a), PARTS = [0, .25, .5, .75, 1];
+// One maneuver as numbers: how long, how far and how fast it turns, and its shape at five points from start to end. t in real seconds
+export function shape(track, from, to) {
+  const of = k => track.filter(p => typeof p[k] === 'number').map(p => [p.t, p[k]]), heads = of('head'), at = (l, t) => { const i = l.findIndex(p => p[0] >= t - 1e-6); if (i < 0) return l.at(-1)[1]; if (!i) return l[0][1]; const [a, x] = l[i - 1], [b, y] = l[i]; return x + (y - x) * (t - a) / (b - a); };
+  const curve = {}; for (const k of ['head', 'high', 'low']) { const l = of(k); if (l.length >= 3) curve[k] = PARTS.map(p => at(l, from + (to - from) * p)); }
+  return { degrees: heads.length >= 3 ? span(heads.map(p => p[1])) : null, fastest: heads.length >= 3 ? Math.max(...heads.slice(1).map((p, i) => Math.abs(p[1] - heads[i][1]) / Math.max(.02, p[0] - heads[i][0]))) : null, curve };
+}
+const of = (a, n = 2) => a.length ? { middle: round(middle(a), n), from: round(Math.min(...a), n), to: round(Math.max(...a), n), n: a.length } : null;
+const curves = l => { const out = {}; for (const k of ['head', 'high', 'low']) { const c = l.map(x => x.curve[k]).filter(Boolean); if (c.length) out[k] = PARTS.map((_, i) => round(middle(c.map(x => x[i])), k === 'head' ? 0 : 2)); } return out; };
 export function sums(all) {
   const out = {}; for (const k in MOVES) {
-    const m = all.filter(x => x.move === k && k !== 'unsure'), real = m.filter(x => x.speed), deg = m.filter(x => typeof x.degrees === 'number').map(x => x.degrees); if (!m.length) continue;      // slow motion of unknown speed says nothing about time
-    const of = a => a.length ? { middle: round(middle(a)), from: round(Math.min(...a)), to: round(Math.max(...a)), n: a.length } : null;
-    out[k] = { count: m.length, videos: new Set(m.map(x => x.video)).size, seconds: of(real.map(x => (x.end - x.start) * x.speed)), toPeak: of(real.map(x => (x.peak - x.start) * x.speed)), degrees: of(deg) };
+    const m = all.filter(x => x.move === k && k !== 'unsure' && x.real !== false), real = m.filter(x => x.speed); if (!m.length) continue;      // slow motion of unknown speed says nothing about time
+    const s = m.map(x => ({ x, ...shape((x.track || []).map(p => ({ ...p, t: p.t * (x.speed || 1) })), x.start * (x.speed || 1), x.end * (x.speed || 1)) }));
+    out[k] = { count: m.length, videos: new Set(m.map(x => x.video)).size, seconds: of(real.map(x => (x.end - x.start) * x.speed)), toPeak: of(real.map(x => (x.peak - x.start) * x.speed)), degrees: of(s.map(x => x.degrees ?? x.x.degrees).filter(x => typeof x === 'number'), 0), fastest: of(s.filter(x => x.x.speed && x.fastest != null).map(x => x.fastest), 0), curve: curves(s) };
   } return out;
 }
-function learn() {
-  const s = sums(moments()); if (!Object.keys(s).length) stop('Nothing is sorted yet.');
-  const cell = o => (o ? `${o.middle} (${o.from}-${o.to}, n=${o.n})` : '-').padEnd(26);
-  console.log('maneuver'.padEnd(15) + 'seen'.padEnd(6) + 'seconds'.padEnd(26) + 'seconds to the peak'.padEnd(26) + 'degrees turned');
-  for (const k in s) console.log(k.padEnd(15) + String(s[k].count).padEnd(6) + cell(s[k].seconds) + cell(s[k].toPeak) + cell(s[k].degrees).trimEnd());
-  save(join(sorted, 'learned.json'), s);
+// The same numbers for the game, looked at through equally spaced pictures, so that both miss equally much
+export async function gameSums() {
+  const { dt, gameMoves } = await import('./gamemoves.mjs'), out = {};
+  for (const [k, all] of Object.entries(gameMoves())) { const step = Math.round(gap(k) / dt), l = all.slice(0, 200).map(t => ({ t, ...shape(t.filter((_, i) => i % step === 0 || i === t.length - 1), 0, t.at(-1).t) })); out[k] = { count: all.length, seconds: of(l.map(x => x.t.at(-1).t)), degrees: of(l.map(x => x.degrees).filter(x => x != null), 0), fastest: of(l.map(x => x.fastest).filter(x => x != null), 0), curve: curves(l) }; }
+  return out;
+}
+async function learn() {
+  const s = sums(moments()); if (!Object.keys(s).length) stop('Nothing is sorted yet.'); const game = await gameSums();
+  const cell = o => o ? `${o.middle} (${o.from} to ${o.to}, n=${o.n})` : '-';
+  for (const k in s) {
+    const r = s[k], g = game[k]; console.log(`\n${MOVES[k]}: ${r.count} seen in ${r.videos} video${r.videos > 1 ? 's' : ''}${r.count < 5 || r.videos < 2 ? '  (too few to change the game by)' : ''}`);
+    for (const [q, t] of [['seconds', 'seconds'], ['degrees', 'degrees turned'], ['fastest', 'fastest, deg/s']]) console.log(`  ${t.padEnd(17)}real ${cell(r[q]).padEnd(34)}game ${cell(g?.[q])}`);
+    for (const [q, t] of [['head', 'heading'], ['high', 'height on wave'], ['low', 'crouch']]) if (r.curve[q]) console.log(`  ${t.padEnd(17)}real ${r.curve[q].join(' › ').padEnd(34)}game ${g?.curve[q]?.join(' › ') || '-'}`);
+  }
+  save(join(sorted, 'learned.json'), { real: s, game });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const o = {}, a = []; for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i]; if (/^--(from|to|fps)$/.test(k)) o[k.slice(2)] = process.argv[++i]; else a.push(k); }
   try {
     const [cmd, ...r] = a;
-    if (cmd === 'add') add(r[0], o); else if (cmd === 'look' && r.length === 3) look(...r, o); else if (cmd === 'sort') sort(r[0]); else if (cmd === 'list') list(); else if (cmd === 'learn') learn(); else if (cmd === 'app') import('./footage-app.mjs').then(m => m.serve(+(process.env.PORT || 8090)));      // no await: that file imports this one
+    if (cmd === 'add') add(r[0], o); else if (cmd === 'look' && r.length === 3) look(...r, o); else if (cmd === 'sort') sort(r[0]); else if (cmd === 'list') list(); else if (cmd === 'learn') await learn(); else if (cmd === 'game') console.log(JSON.stringify(await gameSums())); else if (cmd === 'app') import('./footage-app.mjs').then(m => m.serve(+(process.env.PORT || 8090)));      // no await: that file imports this one
     else stop('Use: add <link or file>, look <video> <from> <to>, sort <video>, list, learn, app');
   } catch (e) { if (!(e instanceof Stop)) throw e; console.error(e.message); process.exit(1); }
 }

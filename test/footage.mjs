@@ -14,10 +14,11 @@ try {
   assert.match(ok('look', 'my-film', '0:01', '2.5'), /1\.00-2\.50\.jpg/);
   const m = x => writeFileSync(join(v, 'moments.json'), JSON.stringify(x)), base = { start: 1, peak: 2, end: 3, speed: 1, degrees: 120 };
   m([{ ...base, move: 'snap' }, { ...base, move: 'cutback', start: 3, peak: 4, end: 5.5 }]); ok('sort', 'my-film');
-  const d = join(dir, 'footage/maneuvers/snap/my-film@1.00'), pics = readdirSync(d); assert.equal(pics.length, 13); assert.ok(Math.abs(grey(join(d, '06-peak-2.00s.jpg')) - at(2)) <= 2); assert.ok(pics.includes('strip.jpg'));
+  const d = join(dir, 'footage/maneuvers/snap/my-film@1.00'), pics = readdirSync(d); assert.equal(pics.length, 15, pics.join()); const peak = pics.find(f => f.includes('-peak-2.00s')); assert.ok(Math.abs(grey(join(d, peak)) - at(2)) <= 2); assert.ok(pics.includes('strip.jpg'));
   m([{ ...base, move: 'carve' }]); ok('sort', 'my-film'); assert.ok(!existsSync(d), 'a renamed moment leaves its old folder'); assert.ok(existsSync(d.replace('snap', 'carve')));
   m([{ ...base, move: '../x' }]); assert.equal(go('sort', 'my-film').status, 1); assert.ok(existsSync(d.replace('snap', 'carve')), 'a bad list changes nothing');
-  assert.match(ok('learn'), /carve +1 +2 \(2-2, n=1\)/); assert.match(go('add', join(dir, 'none.mp4')).stderr, /No such file/);
+  assert.match(ok('learn'), /Carve: 1 seen[^]*seconds +real 2 \(2 to 2, n=1\) +game 1/);
+  const track = [[1, 50], [1.5, 0], [2, -60]].map(([t, head]) => ({ t, head, high: .8, low: null })), t = sums([{ ...base, move: 'snap', speed: .5, track }]).snap; assert.equal(t.degrees.middle, 110); assert.equal(t.fastest.middle, 240, 'half speed film turns twice as fast in truth'); assert.ok(!t.curve.low); assert.equal(check([{ ...base, move: 'snap', track: [{ t: 9 }] }], 8).length, 1); assert.match(go('add', join(dir, 'none.mp4')).stderr, /No such file/);
   const broken = join(dir, 'broken.mp4'); writeFileSync(broken, 'not a film'); assert.equal(go('add', broken).status, 1); assert.ok(!existsSync(join(dir, 'footage/videos/broken')), 'a broken file is not stored');
   assert.equal(check([{ ...base, move: 'snap', end: 9 }], 8).length, 1); assert.equal(check([{ ...base, move: 'snap' }], 8, [1.5]).length, 1);
   const r = sums([{ ...base, move: 'snap', speed: .5 }, { ...base, move: 'snap', speed: null }]).snap; assert.equal(r.seconds.middle, 1); assert.equal(r.seconds.n, 1);

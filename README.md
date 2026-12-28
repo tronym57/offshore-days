@@ -55,9 +55,9 @@ Open the app, on your own computer:
 npm run footage -- app
 ```
 
-Paste a link or drop a video file, mark the start, peak and end of each maneuver, and press "Sort into folders".
-
-To have Claude find and name them, type `/footage <link>` in Claude Code in this folder. The same without the app:
+Paste a link or drop a video file. Claude then finds the maneuvers, names them, sorts the pictures into folders and reads the
+board's heading and height off each one; "Learned" shows them beside the same moves in the game. This uses your own Claude Code
+and takes some minutes. You can correct anything by hand. The same in Claude Code: `/footage <link>`. Without either:
 
 ```bash
 npm run footage -- add "<YouTube link or video file>"

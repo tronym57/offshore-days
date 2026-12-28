@@ -32,17 +32,17 @@ const it = () => S.videos.find(v => v.name === open);
 async function load() { S = await ask('/api/state'); if (!it()) { open = S.videos[0]?.name; draft = {}; } }
 async function poll() {
   const had = S; try { await load(); } catch { $('jobs').replaceChildren(h('p', { className: 'job failed' }, 'The app has stopped. Start it again: npm run footage -- app')); return setTimeout(poll, 3000); }
-  jobs(); const key = s => JSON.stringify([s.videos.map(v => [v.name, v.was]), s.found]); if (!had || key(had) !== key(S)) draw();
+  jobs(); const key = s => JSON.stringify([s.videos.map(v => [v.name, v.was]), s.found, !!s.game]); if (!had || key(had) !== key(S)) draw();
   clearTimeout(stamp); stamp = setTimeout(poll, S.jobs.some(j => /wait|work/.test(j.state)) ? 1000 : 4000);
 }
-function jobs() { $('jobs').replaceChildren(...S.jobs.filter(j => !gone.has(j.id) && j.state !== 'done').map(j => h('div', { className: 'job ' + j.state }, `${j.what}: ${{ waiting: 'waiting', working: 'working…', failed: 'did not work' }[j.state]}${j.why ? '\n' + j.why : ''} `, j.state === 'failed' && h('button', { onclick: () => { gone.add(j.id); jobs(); } }, 'Close')))); }
+function jobs() { $('jobs').replaceChildren(...S.jobs.filter(j => !gone.has(j.id) && (j.state !== 'done' || j.why)).map(j => h('div', { className: 'job ' + j.state }, `${j.what}: ${{ waiting: 'waiting', working: 'working…', failed: 'did not work', done: 'finished' }[j.state]}${j.why ? '\n' + j.why : ''} `, /failed|done/.test(j.state) && h('button', { onclick: () => { gone.add(j.id); jobs(); } }, 'Close')))); }
 
 function draw() {
   $('tabs').replaceChildren(...Object.entries(TABS).map(([k, t]) => h('button', { 'aria-current': String(tab === k), onclick: () => { tab = k; draw(); } }, t)));
   if (tab === 'mark') return mark(); player = null;
   if (tab === 'find') { const b = Object.keys(S.moves).filter(k => S.found.some(m => m.move === k)); return main.replaceChildren(...b.length ? b.map(k => { const all = S.found.filter(m => m.move === k); return h('section', { className: 'find' }, h('h2', {}, `${S.moves[k]} (${all.length})`), h('div', { className: 'grid' }, all.map(m => h('figure', {}, h('img', { src: url('maneuvers', m.folder, 'strip.jpg') + `?${m.start}-${m.peak}-${m.end}`, loading: 'lazy', alt: `${S.moves[k]} from start to end` }), h('figcaption', { className: 'soft' }, `${m.title}, ${clock(m.start)}${m.note ? '. ' + m.note : ''}`))))); }) : [h('p', {}, 'No maneuvers yet. Mark some, then press "Sort into folders".')]); }
-  const cell = o => h('td', {}, o ? `${o.middle}  (${o.from} to ${o.to})` : 'not known'), L = Object.entries(S.learned);
-  main.replaceChildren(L.length ? h('div', { className: 'wide' }, h('table', {}, h('tr', {}, ['Maneuver', 'Seen', 'Videos', 'Seconds', 'Seconds to the peak', 'Degrees turned'].map(t => h('th', {}, t))), L.map(([k, l]) => h('tr', {}, h('td', {}, S.moves[k]), h('td', {}, String(l.count)), h('td', {}, String(l.videos)), cell(l.seconds), cell(l.toPeak), cell(l.degrees))))) : h('p', {}, 'Nothing is sorted yet.'), h('p', { className: 'soft' }, 'The middle value, with the lowest and highest. Several examples from different videos make it worth using.'));
+  const L = Object.entries(S.learned), cell = (o, late) => o ? `${o.middle} (${o.from} to ${o.to})` : late ? 'measuring…' : 'not known', PARTS = [['seconds', 'Seconds'], ['degrees', 'Degrees turned'], ['fastest', 'Fastest turning, degrees a second']], CURVES = [['head', 'Heading, degrees'], ['high', 'Height on the wave'], ['low', 'Crouch']];
+  main.replaceChildren(...L.length ? L.map(([k, l]) => { const g = S.game?.[k]; return h('section', { className: 'find wide' }, h('h2', {}, `${S.moves[k]}: ${l.count} seen, ${l.videos} video${l.videos > 1 ? 's' : ''}`), h('table', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Real'), h('th', {}, 'Game')), PARTS.map(([q, t]) => h('tr', {}, h('td', {}, t), h('td', {}, cell(l[q])), h('td', {}, cell(g?.[q], !S.game)))), CURVES.filter(([q]) => l.curve[q]).map(([q, t]) => h('tr', {}, h('td', {}, t), h('td', {}, l.curve[q].join(' › ')), h('td', {}, g?.curve[q]?.join(' › ') ?? 'not known'))))); }) : [h('p', {}, 'Nothing is sorted yet.')], h('p', { className: 'soft' }, 'The middle value, with the lowest and highest. The last rows show the move at its start, a quarter, half, three quarters and end. Five examples from two videos or more make it worth changing the game.'));
 }
 
 function mark() {
@@ -54,7 +54,7 @@ function mark() {
     h('div', {}, player, h('div', { id: 'bar', onpointerdown: e => { e.currentTarget.setPointerCapture(e.pointerId); slide(e); }, onpointermove: e => { if (e.buttons) slide(e); } }),
       h('div', { className: 'row' }, h('button', { onclick: play }, 'Play / pause'), step(-2), step(-1), step(1), step(2), h('select', { 'aria-label': 'Playing speed', onchange: e => player.playbackRate = +e.target.value }, [1, .5, .25, .1].map(r => h('option', { value: r, selected: player.playbackRate === r }, `Play at ${r}×`))), h('time', { id: 'time' })),
       h('p', { className: 'soft' }, h('kbd', {}, 'space'), ' play  ', h('kbd', {}, '←'), ' ', h('kbd', {}, '→'), ' one picture, with ', h('kbd', {}, 'shift'), ' a second  ', h('kbd', {}, '1'), ' start  ', h('kbd', {}, '2'), ' peak  ', h('kbd', {}, '3'), ' end'),
-      h('p', { className: 'soft' }, 'Rather have Claude find them? In Claude Code, in this folder: ', h('code', {}, `/footage ${v.name}`))),
+      h('p', {}, h('button', { className: 'main', onclick: async () => { await ask('/api/find', { name: v.name }); poll(); } }, v.moments.length ? 'Let Claude look again' : 'Let Claude find the maneuvers'))),
     h('div', { id: 'side' }))); panel(); now();
 }
 function panel() {
@@ -71,7 +71,7 @@ function panel() {
 }
 async function put(list) { const v = it(); if (v.broken) { said = 'Repair or remove moments.json first.'; return panel(); } try { await ask('/api/moments', { name: v.name, list, was: v.was }); draft = {}; said = ''; } catch (e) { said = e.message; } await load(); draw(); }
 function keep() {
-  const { edit, ...d } = draft, v = it(), m = { ...d, speed: d.speed === '' ? null : +(d.speed ?? 1), degrees: d.degrees == null || d.degrees === '' ? null : +d.degrees };
+  const { edit, ...d } = draft, v = it(); if (d.track && edit != null && ['start', 'end'].some(k => d[k] !== v.moments[edit][k])) d.track = d.track.filter(p => p.t >= d.start - .1 && p.t <= d.end + .1); const m = { ...d, speed: d.speed === '' ? null : +(d.speed ?? 1), degrees: d.degrees == null || d.degrees === '' ? null : +d.degrees };
   if (!d.move || [d.start, d.peak, d.end].some(x => x == null)) { said = 'Set the start, peak and end, and choose a maneuver.'; return panel(); }
   if (!m.note) delete m.note; if (!m.cutOk) delete m.cutOk; put(edit != null ? v.moments.map((x, i) => i === edit ? m : x) : [...v.moments, m]);
 }

@@ -1,0 +1,10 @@
+// How far apart should pictures of a maneuver be? The game's own moves have known motion: look at them only every so often, and see what is lost.
+// Reading a board's angle off a picture is taken to be wrong by about 10 degrees (or the number you give). Too far apart misses the peak, too close drowns it in that error.
+import { dt, gameMoves } from '../tools/gamemoves.mjs';
+const READ = +(process.argv[2] || 10), gaps = [33, 50, 67, 83, 100, 125, 167, 200, 250, 333, 500], got = gameMoves(40); let seed = 99; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const mid = a => [...a].sort((x, y) => x - y)[a.length >> 1], gauss = () => Math.sqrt(-2 * Math.log(R() || 1e-9)) * Math.cos(6.2832 * R()), at = (l, t) => { const x = Math.min(l.length - 1, Math.max(0, t / dt)), i = Math.floor(x); return l[i] + ((l[i + 1] ?? l[i]) - l[i]) * (x - i); };
+const rate = (l, g) => { let m = 0; for (let t = 0; t + g <= (l.length - 1) * dt + 1e-9; t += dt) m = Math.max(m, Math.abs(at(l, t + g) - at(l, t)) / g); return m; };
+console.log(`Angles read ${READ} degrees wrong.  How far off the fastest turning is, in %, with a picture every … ms\n${'maneuver'.padEnd(14)}   n  seconds  deg/s ${gaps.map(g => String(g).padStart(5)).join('')}   best`);
+for (const [name, all] of Object.entries(got).sort()) { if (all.length < 8 || ['floater', 'barrel'].includes(name)) continue; const heads = all.slice(0, 200).map(l => l.map(p => p.head));
+  const wrong = gaps.map(ms => { const g = ms / 1000, e = []; for (const l of heads) { const len = (l.length - 1) * dt, real = rate(l, .05); for (let k = 0; k < 8; k++) { const p = []; for (let t = R() * g - g; t < len + g; t += g) p.push(at(l, t) + gauss() * READ); let m = 0; for (let i = 1; i < p.length; i++) m = Math.max(m, Math.abs(p[i] - p[i - 1]) / g); e.push(Math.abs(m - real) / real * 100); } } return mid(e); }), low = Math.min(...wrong);
+  console.log(`${name.padEnd(14)}${String(all.length).padStart(4)}${mid(all.map(l => l.length * dt)).toFixed(2).padStart(9)}${mid(heads.map(l => rate(l, .05))).toFixed(0).padStart(7)} ${wrong.map(v => v.toFixed(0).padStart(5)).join('')}   ${gaps[wrong.indexOf(low)]}`); }
