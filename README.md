@@ -42,7 +42,8 @@ The key stays on the phone. A secret gist is not listed anywhere, but anyone wit
 To fetch the reports into `feedback/`:
 
 ```bash
-npm run feedback -- <gist link>
+npm run feedback                   # where the gh command is logged in to your GitHub
+npm run feedback -- <gist link>    # anywhere
 ```
 
 ## Made with
