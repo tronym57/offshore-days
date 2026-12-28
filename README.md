@@ -3,7 +3,7 @@
 A hand-painted 3D surfing game for phone and desktop. It runs in the browser, with no build step.
 
 - `docs/` is the whole game, and what GitHub Pages serves.
-- `tools/` has the release script and the scripts that made the surfers.
+- `tools/` has the release script, the surf footage app and the scripts that made the surfers.
 - `test/` has checks and picture scripts. Those ending in `.cjs` need [Playwright](https://playwright.dev).
 
 ## Play it locally
@@ -49,7 +49,15 @@ npm run feedback
 
 Turns a surf video into pictures of single maneuvers, in one folder for each kind. It needs [ffmpeg](https://ffmpeg.org) and, for YouTube links, [yt-dlp](https://github.com/yt-dlp/yt-dlp). On a Mac: `brew install ffmpeg yt-dlp`.
 
-In Claude Code, in this folder on your own computer: `/footage <link>`. Claude looks through the video, names each maneuver and sorts it. By hand, it is these steps:
+Open the app, on your own computer:
+
+```bash
+npm run footage -- app
+```
+
+Paste a link or drop a video file, mark the start, peak and end of each maneuver, and press "Sort into folders".
+
+To have Claude find and name them, type `/footage <link>` in Claude Code in this folder. The same without the app:
 
 ```bash
 npm run footage -- add "<YouTube link or video file>"

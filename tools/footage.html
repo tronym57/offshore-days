@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Surf footage</title>
+<style>
+:root { --bg: #f4f6f5; --card: #fff; --ink: #16302f; --soft: #5b706f; --line: #d5dedc; --key: #0b6b6b; --keyink: #fff; --peak: #c2451e; --bad: #a32a12; color-scheme: light }
+@media (prefers-color-scheme: dark) { :root { --bg: #0e1a1b; --card: #162627; --ink: #e6efee; --soft: #9ab0ae; --line: #2b4142; --key: #58c0b8; --keyink: #06211f; --peak: #ff9166; --bad: #ff9c85; color-scheme: dark } }
+* { box-sizing: border-box } body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif }
+header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line) } h1 { font-size: 18px; margin: 0 } h2 { font-size: 16px; margin: 0 0 10px }
+nav { display: flex; gap: 4px } #add { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; flex: 1 1 300px; min-width: 0; max-width: 620px } #add #link { flex: 1 1 180px; min-width: 0 }
+button, input, select, .file { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px } button, .file { cursor: pointer } button:hover, .file:hover { border-color: var(--key) } button:disabled { opacity: .45; cursor: default }
+:focus-visible, .file:focus-within { outline: 2px solid var(--key); outline-offset: 2px } .main, [aria-pressed=true], [aria-current=true] { background: var(--key); color: var(--keyink); border-color: var(--key) } .file { position: relative; overflow: hidden } .file input { position: absolute; left: 0; opacity: 0; width: 1px }
+main { padding: 20px; max-width: 1500px; margin: auto } #jobs { padding: 0 20px } .job { margin-top: 10px; padding: 9px 12px; background: var(--card); border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere } .failed, .bad { color: var(--bad) }
+.mark { display: grid; grid-template-columns: 210px minmax(0, 1fr) 320px; gap: 20px } @media (max-width: 1050px) { .mark { grid-template-columns: minmax(0, 1fr) } }
+.vids button { display: block; width: 100%; text-align: left; margin-bottom: 6px; overflow-wrap: anywhere } small, .soft { color: var(--soft) } button small { color: inherit; opacity: .8; display: block }
+video { width: 100%; max-height: 62vh; background: #000; border-radius: 7px; display: block } #bar { position: relative; height: 34px; margin: 10px 0; background: var(--card); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; overflow: hidden; touch-action: none }
+#bar i { position: absolute; top: 0; bottom: 0 } .cut { width: 1px; background: var(--soft); opacity: .6 } .span { background: var(--key); opacity: .35; min-width: 3px } .new { background: var(--peak); opacity: .5; min-width: 2px } .now { width: 2px; background: var(--ink) }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px } time, td, .num { font-variant-numeric: tabular-nums } .card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 14px; margin-bottom: 14px } .card label { display: block; margin-bottom: 10px } .card label > input:not([type=checkbox]), .card select { width: 100%; background: var(--bg); margin-top: 3px }
+.points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px } .points button { padding: 7px 4px } .item { display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--line); padding: 7px 0 } .item > button:first-child { flex: 1; text-align: left; border: 0; padding: 3px } 
+.find { margin-bottom: 26px } .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px } figure { margin: 0 } figure img { width: 100%; border-radius: 7px; display: block } .wide { overflow-x: auto } table { border-collapse: collapse } th, td { text-align: left; padding: 7px 18px 7px 0; border-bottom: 1px solid var(--line); white-space: nowrap }
+kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: 12px ui-monospace, monospace } code { background: var(--bg); padding: 2px 5px; border-radius: 4px; overflow-wrap: anywhere }
+</style></head><body>
+<header><h1>Surf footage</h1><nav id="tabs"></nav><form id="add"><input id="link" type="url" required placeholder="Paste a YouTube link" aria-label="YouTube link"><button class="main">Get video</button><label class="file">Open a file<input id="file" type="file" accept="video/*"></label></form></header>
+<div id="jobs" role="status"></div><main id="main"></main>
+<script>
+const $ = id => document.getElementById(id), main = $('main');
+const h = (tag, o = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) k.startsWith('on') ? e[k] = v : k in e && k !== 'list' ? e[k] = v : e.setAttribute(k, v); e.append(...kids.flat().filter(k => k != null && k !== false)); return e; };
+const clock = t => `${Math.floor(t / 60)}:${(Math.floor(t % 60 * 100) / 100).toFixed(2).padStart(5, '0')}`, url = (...p) => '/files/' + p.join('/').split('/').map(encodeURIComponent).join('/');
+const SPEEDS = [['1', 'Real time'], ['0.5', 'Half speed'], ['0.25', 'Quarter speed'], ['', 'Slow motion, speed unknown']], TABS = { mark: 'Mark', find: 'Maneuvers', learn: 'Learned' };
+let S, tab = 'mark', open = null, player, draft = {}, said = '', gone = new Set(), stamp = 0;
+async function ask(path, o, raw) { const r = await fetch(path, o === undefined ? {} : { method: 'POST', body: raw ? o : JSON.stringify(o) }), j = await r.json(); if (!r.ok) throw Error(j.error); return j; }
+const it = () => S.videos.find(v => v.name === open);
+
+async function load() { S = await ask('/api/state'); if (!it()) { open = S.videos[0]?.name; draft = {}; } }
+async function poll() {
+  const had = S; try { await load(); } catch { $('jobs').replaceChildren(h('p', { className: 'job failed' }, 'The app has stopped. Start it again: npm run footage -- app')); return setTimeout(poll, 3000); }
+  jobs(); const key = s => JSON.stringify([s.videos.map(v => [v.name, v.was]), s.found]); if (!had || key(had) !== key(S)) draw();
+  clearTimeout(stamp); stamp = setTimeout(poll, S.jobs.some(j => /wait|work/.test(j.state)) ? 1000 : 4000);
+}
+function jobs() { $('jobs').replaceChildren(...S.jobs.filter(j => !gone.has(j.id) && j.state !== 'done').map(j => h('div', { className: 'job ' + j.state }, `${j.what}: ${{ waiting: 'waiting', working: 'working…', failed: 'did not work' }[j.state]}${j.why ? '\n' + j.why : ''} `, j.state === 'failed' && h('button', { onclick: () => { gone.add(j.id); jobs(); } }, 'Close')))); }
+
+function draw() {
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([k, t]) => h('button', { 'aria-current': String(tab === k), onclick: () => { tab = k; draw(); } }, t)));
+  if (tab === 'mark') return mark(); player = null;
+  if (tab === 'find') { const b = Object.keys(S.moves).filter(k => S.found.some(m => m.move === k)); return main.replaceChildren(...b.length ? b.map(k => { const all = S.found.filter(m => m.move === k); return h('section', { className: 'find' }, h('h2', {}, `${S.moves[k]} (${all.length})`), h('div', { className: 'grid' }, all.map(m => h('figure', {}, h('img', { src: url('maneuvers', m.folder, 'strip.jpg') + `?${m.start}-${m.peak}-${m.end}`, loading: 'lazy', alt: `${S.moves[k]} from start to end` }), h('figcaption', { className: 'soft' }, `${m.title}, ${clock(m.start)}${m.note ? '. ' + m.note : ''}`))))); }) : [h('p', {}, 'No maneuvers yet. Mark some, then press "Sort into folders".')]); }
+  const cell = o => h('td', {}, o ? `${o.middle}  (${o.from} to ${o.to})` : 'not known'), L = Object.entries(S.learned);
+  main.replaceChildren(L.length ? h('div', { className: 'wide' }, h('table', {}, h('tr', {}, ['Maneuver', 'Seen', 'Videos', 'Seconds', 'Seconds to the peak', 'Degrees turned'].map(t => h('th', {}, t))), L.map(([k, l]) => h('tr', {}, h('td', {}, S.moves[k]), h('td', {}, String(l.count)), h('td', {}, String(l.videos)), cell(l.seconds), cell(l.toPeak), cell(l.degrees))))) : h('p', {}, 'Nothing is sorted yet.'), h('p', { className: 'soft' }, 'The middle value, with the lowest and highest. Several examples from different videos make it worth using.'));
+}
+
+function mark() {
+  const v = it(); if (!v) { player = null; return main.replaceChildren(h('p', {}, 'Paste a link or open a video file to begin. Use videos you made or may use.')); }
+  if (player?.dataset.of !== v.name) { player = h('video', { src: url('videos', v.name, v.src), muted: true, playsInline: true, controls: false, ontimeupdate: now, onseeked: now, onloadeddata: now, onerror: () => { said = 'This browser cannot play this video. Try Chrome, or an mp4 file.'; panel(); } }); player.dataset.of = v.name; }
+  const step = n => h('button', { onclick: () => go(n) }, `${n > 0 ? '+' : '−'}${Math.abs(n) === 1 ? '1 picture' : '1 s'}`);
+  main.replaceChildren(h('div', { className: 'mark' },
+    h('div', { className: 'vids' }, h('h2', {}, 'Videos'), S.videos.map(x => h('button', { 'aria-current': String(x.name === open), onclick: () => { if (x.name !== open) { open = x.name; draft = {}; said = ''; draw(); } } }, x.title, h('small', {}, `${x.moments.length} marked`)))),
+    h('div', {}, player, h('div', { id: 'bar', onpointerdown: e => { e.currentTarget.setPointerCapture(e.pointerId); slide(e); }, onpointermove: e => { if (e.buttons) slide(e); } }),
+      h('div', { className: 'row' }, h('button', { onclick: play }, 'Play / pause'), step(-2), step(-1), step(1), step(2), h('select', { 'aria-label': 'Playing speed', onchange: e => player.playbackRate = +e.target.value }, [1, .5, .25, .1].map(r => h('option', { value: r, selected: player.playbackRate === r }, `Play at ${r}×`))), h('time', { id: 'time' })),
+      h('p', { className: 'soft' }, h('kbd', {}, 'space'), ' play  ', h('kbd', {}, '←'), ' ', h('kbd', {}, '→'), ' one picture, with ', h('kbd', {}, 'shift'), ' a second  ', h('kbd', {}, '1'), ' start  ', h('kbd', {}, '2'), ' peak  ', h('kbd', {}, '3'), ' end'),
+      h('p', { className: 'soft' }, 'Rather have Claude find them? In Claude Code, in this folder: ', h('code', {}, `/footage ${v.name}`))),
+    h('div', { id: 'side' }))); panel(); now();
+}
+function panel() {
+  const v = it(), d = draft, side = $('side'); if (!side || !v) return; const point = (k, t) => h('button', { 'aria-pressed': String(d[k] != null), onclick: () => set(k) }, t, h('small', { className: 'num' }, d[k] != null ? clock(d[k]) : 'not set'));
+  const inside = v.cuts.some(c => c > d.start + .05 && c < d.end - .05), field = (t, e) => h('label', {}, t, e);
+  side.replaceChildren(h('div', { className: 'card' }, h('h2', {}, d.edit != null ? 'Change maneuver' : 'New maneuver'), h('div', { className: 'points' }, point('start', 'Start'), point('peak', 'Peak'), point('end', 'End')),
+    field('Maneuver', h('select', { onchange: e => d.move = e.target.value }, h('option', { value: '' }, 'Choose…'), Object.entries(S.moves).map(([k, t]) => h('option', { value: k, selected: d.move === k }, t)))),
+    field('The video here is in', h('select', { onchange: e => d.speed = e.target.value }, SPEEDS.concat(d.speed && !SPEEDS.some(s => s[0] === d.speed) ? [[d.speed, d.speed + '× speed']] : []).map(([k, t]) => h('option', { value: k, selected: (d.speed ?? '1') === k }, t)))),
+    field('Degrees the board turns, if you can tell', h('input', { type: 'number', min: 0, max: 1080, value: d.degrees ?? '', oninput: e => d.degrees = e.target.value })), field('Note', h('input', { value: d.note ?? '', oninput: e => d.note = e.target.value })),
+    inside && h('label', {}, h('input', { type: 'checkbox', checked: !!d.cutOk, onchange: e => d.cutOk = e.target.checked }), ' The cut found in here is only a splash'),
+    said && h('p', { className: 'bad', role: 'alert', style: 'white-space:pre-wrap' }, said), h('div', { className: 'row' }, h('button', { className: 'main', onclick: keep }, 'Save maneuver'), (d.edit != null || d.start != null) && h('button', { onclick: () => { draft = {}; said = ''; panel(); now(); } }, 'Cancel'))),
+    h('div', { className: 'card' }, h('h2', {}, `Marked (${v.moments.length})`), v.broken && h('p', { className: 'bad' }, `moments.json cannot be read: ${v.broken}`), v.moments.map((m, i) => h('div', { className: 'item' }, h('button', { onclick: () => { draft = { ...m, speed: String(m.speed ?? ''), edit: i }; said = ''; player.currentTime = m.start; panel(); now(); } }, S.moves[m.move] ?? m.move, h('small', { className: 'num' }, `${clock(m.start)} to ${clock(m.end)}`)), h('button', { 'aria-label': `Remove ${S.moves[m.move]} at ${clock(m.start)}`, onclick: () => put(v.moments.filter(x => x !== m)) }, 'Remove'))),
+      h('button', { className: 'main', disabled: !v.was || !!v.broken, onclick: async () => { try { await ask('/api/sort', { name: v.name }); said = ''; } catch (e) { said = e.message; } panel(); poll(); } }, 'Sort into folders')));
+}
+async function put(list) { const v = it(); if (v.broken) { said = 'Repair or remove moments.json first.'; return panel(); } try { await ask('/api/moments', { name: v.name, list, was: v.was }); draft = {}; said = ''; } catch (e) { said = e.message; } await load(); draw(); }
+function keep() {
+  const { edit, ...d } = draft, v = it(), m = { ...d, speed: d.speed === '' ? null : +(d.speed ?? 1), degrees: d.degrees == null || d.degrees === '' ? null : +d.degrees };
+  if (!d.move || [d.start, d.peak, d.end].some(x => x == null)) { said = 'Set the start, peak and end, and choose a maneuver.'; return panel(); }
+  if (!m.note) delete m.note; if (!m.cutOk) delete m.cutOk; put(edit != null ? v.moments.map((x, i) => i === edit ? m : x) : [...v.moments, m]);
+}
+const set = k => { draft[k] = +Math.min(player.currentTime, it().seconds).toFixed(2); said = ''; panel(); now(); }, play = () => player.paused ? player.play() : player.pause();
+function go(n) { player.pause(); const f = it().fps || 25, one = Math.abs(n) === 1; player.currentTime = Math.max(0, Math.min(it().seconds, one ? (Math.floor(player.currentTime * f + .01) + n + .5) / f : player.currentTime + n / 2)); }      // to the middle of a picture, so rounding never shows its neighbour
+function slide(e) { const b = $('bar').getBoundingClientRect(); player.currentTime = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * it().seconds; }
+function now() {
+  const v = it(), bar = $('bar'); if (!bar || !player || !v) return; const x = t => t / v.seconds * 100 + '%', box = (c, a, b) => { const i = h('i', { className: c }); i.style.left = x(a); if (b != null) i.style.width = x(b - a); return i; }, d = draft;
+  bar.replaceChildren(...v.moments.map(m => box('span', m.start, m.end)), ...v.cuts.map(c => box('cut', c)), ...d.start != null ? [box('new', d.start, Math.max(d.start, d.end ?? d.peak ?? player.currentTime))] : [], box('now', player.currentTime)); $('time').textContent = `${clock(player.currentTime)} of ${clock(v.seconds)}`;
+}
+onkeydown = e => { if (!player || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT/.test(e.target.tagName)) return; const f = { ' ': play, ArrowLeft: () => go(e.shiftKey ? -2 : -1), ArrowRight: () => go(e.shiftKey ? 2 : 1), 1: () => set('start'), 2: () => set('peak'), 3: () => set('end') }[e.key]; if (f && !(e.key === ' ' && e.target.tagName === 'BUTTON')) { e.preventDefault(); f(); } };
+const fail = e => { S.jobs.push({ id: 'x' + Date.now(), what: 'Adding', state: 'failed', why: e.message }); jobs(); };
+$('add').onsubmit = async e => { e.preventDefault(); try { await ask('/api/add', { link: $('link').value.trim() }); $('link').value = ''; poll(); } catch (e) { fail(e); } };
+const upload = async f => { if (!f) return; try { await ask('/api/upload?name=' + encodeURIComponent(f.name), f, true); poll(); } catch (e) { fail(e); } };
+$('file').onchange = e => { upload(e.target.files[0]); e.target.value = ''; }; ondragover = e => e.preventDefault(); ondrop = e => { e.preventDefault(); upload(e.dataTransfer.files[0]); };
+poll();
+</script></body></html>

@@ -9,11 +9,13 @@ description: Turn a real surf video (YouTube link or file) into pictures of sing
 
 ## 1. Get the video
 
-`npm run footage -- add <link or file>`, with `--from 1:20 --to 3:00` for a part of a long one. It needs ffmpeg, and yt-dlp for links. In a cloud session YouTube is normally out of reach: ask for the video file, or have the player run this step on their own computer. Do not look for ways around a refusal by YouTube.
+If you were given the name of a folder in `footage/videos/`, the video is there: go to step 2. Else `npm run footage -- add <link or file>`, with `--from 1:20 --to 3:00` for a part of a long one. It needs ffmpeg, and yt-dlp for links. In a cloud session YouTube is normally out of reach: ask for the video file, or have the player run this step on their own computer. Do not look for ways around a refusal by YouTube.
 
 ## 2. Look, and name the maneuvers
 
-Read every sheet in `footage/videos/<video>/sheets/`. Each picture has its time; a red time is the first one after a cut. For every maneuver get closer with `npm run footage -- look <video> <from> <to>` (12 pictures a second) and read off the times there, not from the first sheets. Then write `footage/videos/<video>/moments.json`:
+Read every sheet in `footage/videos/<video>/sheets/`. Each picture has its time; a red time is the first one after a cut. For every maneuver get closer with `npm run footage -- look <video> <from> <to>` (12 pictures a second) and read off the times there, not from the first sheets.
+
+Then write `footage/videos/<video>/moments.json`. If it exists already, the player marked those in the app (`npm run footage -- app`): keep them and add yours.
 
 ```json
 [{ "move": "snap", "start": 12.25, "peak": 12.92, "end": 13.58, "speed": 1, "degrees": 140, "way": "right", "stance": "backside", "sure": "high", "note": "Tail slides, spray over the back" }]

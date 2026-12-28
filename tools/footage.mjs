@@ -4,13 +4,14 @@
 // npm run footage -- sort <video>                           read its moments.json, fill maneuvers/<move>/
 // npm run footage -- list                                   videos, and how many of each maneuver
 // npm run footage -- learn                                  how long each maneuver takes and how far it turns
+// npm run footage -- app                                    all of this in a page in your browser
 // Needs ffmpeg, and yt-dlp for links.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = process.env.FOOTAGE_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', 'footage'), videos = join(root, 'videos'), sorted = join(root, 'maneuvers');
+export const root = process.env.FOOTAGE_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', 'footage'), videos = join(root, 'videos'), sorted = join(root, 'maneuvers');
 
 // The folders. Names follow what the game awards in ride.js, so a folder can be held against the move it should improve.
 export const MOVES = {
@@ -24,7 +25,7 @@ const stop = m => { throw new Stop(m); };
 const round = (x, n = 2) => +x.toFixed(n), pad = (x, n) => String(x).padStart(n, '0');
 const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const seconds = v => { const s = String(v); if (!/^(\d+:){0,2}\d+(\.\d+)?$/.test(s)) stop(`"${s}" is not a time. Use seconds (83.5) or 1:23.5`); return s.split(':').reduce((a, b) => a * 60 + +b, 0); };
-const dirs = d => existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort() : [];
+export const dirs = d => existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort() : [];
 const json = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { stop(`${f}: ${e.message}`); } };
 const save = (f, o) => writeFileSync(f, JSON.stringify(o, null, 2) + '\n');
 
@@ -34,6 +35,7 @@ function run(cmd, args, opt = {}) {
   if (r.error || r.status) stop(`${cmd} failed:\n${String(r.stderr || r.error).trim().split('\n').slice(-6).join('\n')}`);
   return r;
 }
+const ytdlp = args => run('yt-dlp', ['--no-playlist', '--js-runtimes', 'node', ...args]);      // YouTube needs a script engine, and Node is already here. Needs a recent yt-dlp
 const ffmpeg = (args, opt) => run('ffmpeg', ['-hide_banner', '-y', ...args], opt);
 
 function probe(file) {
@@ -77,14 +79,14 @@ function find(name) {
   if (!file) stop(`The video file is missing in ${dir}`);
   return { ...json(join(dir, 'info.json')), name: hit[0], dir, file: join(dir, file) };
 }
-const video = d => readdirSync(d).find(f => /^video\.\w+$/.test(f) && !f.endsWith('.part'));      // yt-dlp's unfinished files have longer names
-const slug = s => s.normalize('NFKD').replace(/[^\w]+/g, '-').replace(/_/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 40).replace(/-+$/, '');
+export const video = d => readdirSync(d).find(f => /^video\.\w+$/.test(f) && !f.endsWith('.part'));      // yt-dlp's unfinished files have longer names
+export const slug = s => s.normalize('NFKD').replace(/[^\w]+/g, '-').replace(/_/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 40).replace(/-+$/, '');
 
 function add(from, o) {
   if (!from) stop('Give a YouTube link or a video file.');
   let name, info, file; const link = /^https?:\/\//.test(from);
   if (link) {
-    const m = JSON.parse(run('yt-dlp', ['--no-playlist', '--skip-download', '--dump-json', '--', from]).stdout);
+    const m = JSON.parse(ytdlp(['--skip-download', '--dump-json', '--', from]).stdout);
     name = `${slug(m.title || 'video')}-${m.id}`; info = { title: m.title, by: m.channel || m.uploader, link: m.webpage_url, license: m.license || 'Not stated: assume all rights are with the maker' };
   } else {
     if (!existsSync(from) || !statSync(from).isFile()) stop('No such file: ' + from);
@@ -95,8 +97,8 @@ function add(from, o) {
   const dir = join(videos, name); mkdirSync(dir, { recursive: true });
   file = video(dir);
   if (file && link) console.log('Already here, drawing the sheets again.');
-  else if (link) {      // no sound; many frames a second matter more than many pixels, as a snap is over in under a second
-    console.log('Getting ' + info.title); run('yt-dlp', ['--no-playlist', '-f', 'bv*/b', '-S', 'res:1080,fps,vcodec:h264', '-o', join(dir.replaceAll('%', '%%'), 'video.%(ext)s'), '--', from]);
+  else if (link) {      // no sound; h264 as every browser plays it; many frames a second matter more than many pixels, as a snap is over in under a second
+    console.log('Getting ' + info.title); ytdlp(['-f', 'bv*/b', '-S', 'vcodec:h264,res:1080,fps', '-o', join(dir.replaceAll('%', '%%'), 'video.%(ext)s'), '--', from]);
     file = video(dir);
   } else copyFileSync(from, join(dir, file = 'video' + (extname(from).toLowerCase() || '.mp4')));
   file = join(dir, file); const p = probe(file); console.log('Looking for cuts');
@@ -126,6 +128,7 @@ export function check(list, long, cuts = []) {
     if (m.degrees !== undefined && m.degrees !== null && !(num(m.degrees) && m.degrees >= 0)) say('degrees is a number, or null');
     const c = cuts.find(c => c > m.start + .05 && c < m.end - .05); if (c !== undefined && !m.cutOk) say(`the film cuts at ${c}, in the middle of it. If that is not a real cut (a splash can look like one), add "cutOk": true`);
   });
+  const seen = new Set(); if (!bad.length) for (const m of list) { const k = `${m.move} at ${m.start.toFixed(2)}`; if (seen.has(k)) bad.push(`There are two: ${k}`); seen.add(k); }
   return bad;
 }
 
@@ -138,12 +141,12 @@ function sort(name) {
     const times = [0, 1, 2, 3, 4].map(i => m.start + (m.peak - m.start) * i / 5).concat([0, 1, 2, 3, 4, 5].map(i => m.peak + (m.end - m.peak) * i / 5));
     times.forEach((t, i) => ffmpeg(['-ss', Math.max(0, Math.min(t, v.seconds - 1.5 / (v.fps || 25))).toFixed(3), '-i', v.file, '-frames:v', '1', '-q:v', '2', join(d, `${pad(i + 1, 2)}${{ 0: '-start', 5: '-peak', 10: '-end' }[i] || ''}-${t.toFixed(2)}s.jpg`)]));
     sheet(v, m.start, m.end, Math.min(60, 20 / (m.end - m.start)), join(d, 'strip.jpg'));
-    save(join(d, 'moment.json'), { ...m, name: MOVES[m.move], video: v.name, title: v.title, by: v.by, link: v.link && `${v.link}${v.link.includes('?') ? '&' : '?'}t=${Math.floor(m.start)}s` });
+    save(join(d, 'moment.json'), { ...m, name: MOVES[m.move], video: v.name, folder: `${m.move}/${v.name}@${m.start.toFixed(2)}`, title: v.title, by: v.by, link: v.link && `${v.link}${v.link.includes('?') ? '&' : '?'}t=${Math.floor(m.start)}s` });
   }
   console.log(`${list.length} moments sorted into ${sorted}`); counts();
 }
 
-const moments = () => dirs(sorted).flatMap(m => dirs(join(sorted, m)).map(d => join(sorted, m, d, 'moment.json')).filter(existsSync).map(json));
+export const moments = () => dirs(sorted).flatMap(m => dirs(join(sorted, m)).map(d => join(sorted, m, d, 'moment.json')).filter(existsSync).map(json));
 function counts() { const all = moments(); for (const k in MOVES) { const n = all.filter(m => m.move === k).length; if (n) console.log(`${String(n).padStart(4)}  ${k}`); } }
 function list() {
   for (const d of dirs(videos)) { const f = join(videos, d, 'moments.json'); console.log(`${d}  ${existsSync(f) ? json(f).length + ' moments' : 'not looked at yet'}`); }
@@ -170,7 +173,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const o = {}, a = []; for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i]; if (/^--(from|to|fps)$/.test(k)) o[k.slice(2)] = process.argv[++i]; else a.push(k); }
   try {
     const [cmd, ...r] = a;
-    if (cmd === 'add') add(r[0], o); else if (cmd === 'look' && r.length === 3) look(...r, o); else if (cmd === 'sort') sort(r[0]); else if (cmd === 'list') list(); else if (cmd === 'learn') learn();
-    else stop('Use: add <link or file>, look <video> <from> <to>, sort <video>, list, learn');
+    if (cmd === 'add') add(r[0], o); else if (cmd === 'look' && r.length === 3) look(...r, o); else if (cmd === 'sort') sort(r[0]); else if (cmd === 'list') list(); else if (cmd === 'learn') learn(); else if (cmd === 'app') import('./footage-app.mjs').then(m => m.serve(+(process.env.PORT || 8090)));      // no await: that file imports this one
+    else stop('Use: add <link or file>, look <video> <from> <to>, sort <video>, list, learn, app');
   } catch (e) { if (!(e instanceof Stop)) throw e; console.error(e.message); process.exit(1); }
 }
