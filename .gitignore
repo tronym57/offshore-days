@@ -5,3 +5,4 @@ test/bak/
 *.log
 .DS_Store
 /feedback/
+/footage/

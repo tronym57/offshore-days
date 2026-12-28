@@ -45,6 +45,29 @@ To fetch the reports into `feedback/`:
 npm run feedback
 ```
 
+## Learn from real surfing
+
+Turns a surf video into pictures of single maneuvers, in one folder for each kind. It needs [ffmpeg](https://ffmpeg.org) and, for YouTube links, [yt-dlp](https://github.com/yt-dlp/yt-dlp). On a Mac: `brew install ffmpeg yt-dlp`.
+
+In Claude Code, in this folder on your own computer: `/footage <link>`. Claude looks through the video, names each maneuver and sorts it. By hand, it is these steps:
+
+```bash
+npm run footage -- add "<YouTube link or video file>"
+```
+
+Write the maneuvers you see to `footage/videos/<video>/moments.json` (the format is in `.claude/skills/footage/SKILL.md`), then:
+
+```bash
+npm run footage -- sort <video>
+```
+
+```bash
+npm run footage -- learn
+```
+
+Everything stays in `footage/` on your computer and is never committed. The videos belong to their makers, and YouTube's terms
+do not allow downloads without its or the maker's permission: use your own films, or ones you have permission for.
+
 ## Made with
 
 - [Three.js](https://threejs.org), MIT licence
