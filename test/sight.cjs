@@ -1,0 +1,22 @@
+// Can you see the surfer? Rides whole waves, stalling back toward the foam now and then as people do, and counts the pixels the
+// figure covers against what it would cover with nothing in the way. Also how far round from straight behind the camera stands.
+// OUTDIR W H [spots] [seeds]
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.resolve(process.env.ROOT || path.join(__dirname, '../docs')), [, , out, W = 195, H = 422, spots = 'jbay,pipeline,reef', N = 3] = process.argv;
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.webp': 'image/webp' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await p.goto(`http://localhost:${srv.address().port}/#debug`); await p.waitForSelector('body.ready'); await p.addStyleTag({ content: 'body>*:not(#view){display:none!important}' });
+  for (const spot of spots.split(',')) { const all = [], pics = []; for (let seed = 1; seed <= +N; seed++) { const r = await p.evaluate(async ([spot, seed]) => {
+      let s = seed * 7919; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; if (!document.getElementById('go-' + spot)) return null; surf.setSpot(spot); surf.play();
+      const cv = document.getElementById('view'), g = cv.getContext('webgl2'), w = cv.width, h = cv.height, A = new Uint8Array(w * h * 4), B = new Uint8Array(w * h * 4);
+      const seen = () => { const G = surf.rider().group; surf.render(); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, A); G.visible = false; surf.render(); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, B); G.visible = true; let n = 0; for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 24) n++; return n; };
+      const log = [], pics = []; let last = -9; for (let i = 0; i < 1800 && document.body.dataset.mode === 'play'; i++) {
+        surf.advance(1 / 60, r => { const q = surf.bot().input(r), t = r.rideT % 9; if (r.state === 'ride' && t > 4 && t < 8.3 && !r.wave.closing) return { ...q, x: 0, y: -1, act: false, call: '' }; return q; });
+        const r = surf.ride; if (!['ride', 'air', 'float'].includes(r.state) || i % 9) continue;
+        const c = surf.camera.position, C = surf.rider().C, d = Math.hypot(c.x - C.x, c.y - C.y, c.z - C.z), n = seen() / (h * h / d / d), W = surf.wave; const bad = n < .055;
+        log.push([r.tubed ? 'tube' : r.state, n, Math.atan2(c.z - C.z, C.x - c.x) * 180 / Math.PI, W.sn(r.s), W.hollowS(r.s), i / 60, seed, r.u, surf.eye ? ['swung', 'blind', 'inside', 'tucked', 'leaving'].map(k => +surf.eye()[k].toFixed(2)).join('/') : '']); if (bad && i - last > 40 || i % 270 === 0) { if (bad) last = i; surf.render(); pics.push([bad ? 'bad' : 'ok', seed, (i / 60).toFixed(1), cv.toDataURL('image/jpeg', .8)]); } }
+      return { log, pics }; }, [spot, seed]); if (!r) { console.log('no spot', spot); break; } all.push(...r.log); pics.push(...r.pics); }
+    for (const [k, s, t, u] of pics) fs.writeFileSync(`${out}/${spot}-${k}-${s}-${t}.jpg`, Buffer.from(u.split(',')[1], 'base64'));
+    if (process.env.LOG) for (const l of all) if (l[1] < .15) console.log(spot, l[6], l[5].toFixed(2), l[0], 'size', l[1].toFixed(3), 'sn', l[3].toFixed(2), 'hollow', l[4].toFixed(2), 'u', l[7].toFixed(2), l[8]);
+    for (const st of ['ride', 'tube', 'air', 'float']) { const L = all.filter(l => l[0] === st); if (L.length) { const a = L.map(l => l[2]).sort((x, y) => x - y); console.log(spot.padEnd(9), st.padEnd(5), `n ${L.length}`.padEnd(7), `hidden ${(L.filter(l => l[1] < .055).length / L.length * 100).toFixed(1)}%, partly ${(L.filter(l => l[1] < .16).length / L.length * 100).toFixed(1)}%`.padEnd(27), `angle median ${a[a.length >> 1].toFixed(0)}, 90% ${a[Math.floor(a.length * .9)].toFixed(0)}`, `size ${(L.reduce((n, l) => n + l[1], 0) / L.length).toFixed(3)}`); } } }
+  await b.close(); srv.close(); });

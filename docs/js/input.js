@@ -2,9 +2,11 @@
 export function makeInput(stick, knob, button, picks) {
   const keys = new Set(), touch = { x: 0, y: 0, act: false, press: 0 }, listeners = [];
   const map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'a', ShiftLeft: 'a', ShiftRight: 'a' }, ask = { KeyZ: 'r', KeyX: 'u', KeyC: 'l', KeyJ: 'r', KeyK: 'u', KeyL: 'l' };      // ask for a turn: r snap, u re-entry, l carve
-  let held = null; const heldKeys = new Set(); let call = '', padFlick = false; let active = false, padWas = {}, smoothX = 0;
+  let held = null; const heldKeys = new Set(); let call = '', padFlick = false, tapped = false;      // tapped: a press shorter than one frame still counts
+  let active = false, padWas = {}, smoothX = 0;
   addEventListener('keydown', e => {
-    if (active && map[e.code] && !e.target.closest?.('textarea')) { keys.add(map[e.code]); e.preventDefault(); }
+    if (e.target.closest?.('input[type=text],input[type=password],input:not([type]),textarea')) return;      // typing is not playing
+    if (active && map[e.code] && !e.target.closest?.('textarea')) { keys.add(map[e.code]); if (map[e.code] === 'a' && !e.repeat) tapped = true; e.preventDefault(); }
     if (active && !e.repeat && ask[e.code] && !e.ctrlKey && !e.metaKey && !e.target.closest?.('textarea')) { call = 'key ' + ask[e.code]; heldKeys.add(e.code); }
     if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) fire('pause');
   });
@@ -34,7 +36,7 @@ export function makeInput(stick, knob, button, picks) {
   let trail = [], flicked = 0; const flick = e => { trail.push([e.timeStamp, e.clientX, e.clientY]); while (trail.length > 2 && e.timeStamp - trail[0][0] > 110) trail.shift(); const [t, x, y] = trail[0], dx = e.clientX - x, dy = e.clientY - y; if (e.timeStamp - flicked < 450 || e.timeStamp - t > 190 || Math.hypot(dx, dy) < 24) return false; if (Math.abs(dx) > Math.abs(dy) * .9) call = dx > 0 ? 'r' : 'l'; else if (dy < 0) call = 'u'; else return false; flicked = e.timeStamp; return true; };
   for (const b of picks.querySelectorAll('button')) b.addEventListener('pointerdown', e => { call = b.dataset.go; held = e.pointerId; e.preventDefault(); });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === held) held = null; });
-  button.addEventListener('pointerdown', e => { if (leg !== null) return; leg = e.pointerId; ly = e.clientY; from = touch.press = START; slid = false; hard = 0; flicked = -999; trail = [[e.timeStamp, e.clientX, e.clientY]]; button.setPointerCapture?.(leg); button.classList.add('on'); e.preventDefault(); });
+  button.addEventListener('pointerdown', e => { if (leg !== null) return; leg = e.pointerId; ly = e.clientY; from = touch.press = START; slid = false; hard = 0; tapped = true; flicked = -999; trail = [[e.timeStamp, e.clientX, e.clientY]]; button.setPointerCapture?.(leg); button.classList.add('on'); e.preventDefault(); });
   button.addEventListener('pointermove', e => {
     if (e.pointerId !== leg) return; flick(e); const dy = e.clientY - ly; if (!slid && Math.abs(dy) > 7) { slid = true; from = touch.press - dy / SLIDE; }
     if (e.pressure > 0 && e.pressure < 1 && e.pressure !== .5 && e.pointerType === 'touch') hard = Math.max(hard, 1);
@@ -47,12 +49,13 @@ export function makeInput(stick, knob, button, picks) {
 
   return {
     on: f => listeners.push(f),
-    set active(v) { active = v; call = ''; keys.clear(); heldKeys.clear(); held = null; touch.press = 0; leg = null; button.classList.remove('on'); smoothX = 0; },
+    set active(v) { active = v; call = ''; tapped = false; keys.clear(); heldKeys.clear(); held = null; touch.press = 0; leg = null; button.classList.remove('on'); smoothX = 0; },
     read(dt) {
       let x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), y = (keys.has('u') ? 1 : 0) - (keys.has('d') ? 1 : 0), act = keys.has('a');
       smoothX += (x - smoothX) * Math.min(1, dt * (x ? 9 : 16)); x = Math.abs(smoothX) < .05 ? 0 : smoothX;   // keys ease in like a rail
       if (Math.abs(touch.x) > Math.abs(x)) x = touch.x; if (touch.y) y = touch.y; let press = act ? 1 : 0;
       if (leg !== null) { if (!slid && !hard) touch.press = Math.min(1, touch.press + dt * 1.1); touch.act = touch.press > (touch.act ? .2 : .32); if (touch.act) { act = true; press = Math.max(press, touch.press); } } else touch.act = false;
+      if (tapped && !act) { act = true; press = Math.max(press, START); } tapped = false;
       const pad = [...(navigator.getGamepads?.() || [])].find(Boolean);
       if (pad) {
         const dz = v => Math.abs(v) < .16 ? 0 : v, b = i => pad.buttons[i]?.pressed;
