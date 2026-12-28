@@ -34,16 +34,15 @@ This gives the game a new version number. Without it, phones that already have t
 ## Send feedback
 
 Press the speech bubble, tap what you mean, write a note and send it. The game adds the note, a picture of the moment and the
-last twenty seconds of the ride to one secret gist on your own GitHub account. The newest 20 reports are kept.
+last twenty seconds of the ride to a private repository called `offshore-days-feedback` on your own GitHub account.
 
-The first time, it asks for a GitHub key: a fine-grained token with only the account permission "Gists: Read and write".
-The key stays on the phone. A secret gist is not listed anywhere, but anyone with its link can read it.
+The first time, it asks for a GitHub key: a fine-grained token for that one repository, with "Contents: Read and write".
+The key stays on the phone. The game refuses to send anything if the repository is public.
 
 To fetch the reports into `feedback/`:
 
 ```bash
-npm run feedback                   # where the gh command is logged in to your GitHub
-npm run feedback -- <gist link>    # anywhere
+npm run feedback
 ```
 
 ## Made with

@@ -1,18 +1,17 @@
-// Fetches the feedback the game put in a gist and unpacks it into feedback/ (never committed).
-// npm run feedback finds the gist by itself where gh is logged in; npm run feedback -- <gist link or id> works anywhere. The link is private: do not write it into this repository.
-import { execFileSync } from 'node:child_process'; import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { join, dirname } from 'node:path'; import { tmpdir } from 'node:os'; import { fileURLToPath } from 'node:url';
-// Without a link: the newest gist with the game's title, on the account the gh command is logged in to (as falar does it)
-function search() {
-  const page = n => JSON.parse(execFileSync('gh', ['api', `/gists?per_page=100&page=${n}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }));
-  try { for (let n = 1; n <= 5; n++) { const l = page(n), g = l.find(g => g.description === 'Offshore days feedback'); if (g) return g.id; if (l.length < 100) break; } }
-  catch (e) { console.log(e.code === 'ENOENT' ? 'The gh command is not installed here.' : 'GitHub would not list your gists here. ' + String(e.stderr || e.message).trim().split('\n').at(-1).slice(0, 200)); console.log('Log in with: gh auth login -s gist\nOr pass the link (in the game: comment, Copy link for Claude): npm run feedback -- <gist link>\nA Claude session in the cloud cannot list gists, so there it always needs the link.'); process.exit(1); }
-  console.log('No feedback yet: this GitHub account has no gist called "Offshore days feedback".'); process.exit(0);
+// Fetches the feedback the game put in the private repository <owner>/offshore-days-feedback, into feedback/ (never committed here).
+// npm run feedback                                   get and list what is open
+// npm run feedback -- done <name> "<what changed>"   file one as done, for every later session
+import { execFileSync } from 'node:child_process'; import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+const home = join(dirname(fileURLToPath(import.meta.url)), '..'), out = join(home, 'feedback'), git = (...a) => execFileSync('git', a, { encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const from = process.env.FEEDBACK_FROM || git('-C', home, 'remote', 'get-url', 'origin').replace(/offshore-days(\.git)?$/, 'offshore-days-feedback$1');
+try { existsSync(join(out, '.git')) ? git('-C', out, 'pull', '-q', '--rebase') : git('clone', '-q', from, out); }
+catch (e) { console.log(`Could not get ${from.replace(/\/\/.*@/, '//')}\n${String(e.stderr || e.message).trim()}\nIt is private: in a Claude cloud session, add it to the session first (add_repo).`); process.exit(1); }
+const dir = join(out, 'reports'), [cmd, name, ...what] = process.argv.slice(2);
+if (cmd === 'done') {
+  if (!/^\d{4}-[\d-]+$/.test(name || '') || !existsSync(join(dir, name + '.txt'))) { console.log('No open report called ' + name); process.exit(1); }
+  const to = join(out, 'done'); mkdirSync(to, { recursive: true }); appendFileSync(join(dir, name + '.txt'), `\n\nDone: ${what.join(' ')}\n`); for (const e of ['.txt', '.jpg']) if (existsSync(join(dir, name + e))) renameSync(join(dir, name + e), join(to, name + e));
+  git('-C', out, 'add', '-A'); git('-C', out, 'commit', '-qm', `Done ${name}`); git('-C', out, 'push', '-q', 'origin', 'HEAD'); console.log('Done: ' + name);
+} else {
+  const names = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.txt')).sort() : []; for (const f of names) console.log(`${f.slice(0, -4)}  ${readFileSync(join(dir, f), 'utf8').split('\n')[0].slice(0, 100)}`);
+  console.log(names.length ? `${names.length} open, in ${dir}` : 'No open feedback.');
 }
-const given = process.argv[2], id = given ? given.match(/[0-9a-f]{20,}/)?.[0] : search(); if (!id) { console.log('That is not a gist link. npm run feedback -- <gist link>'); process.exit(1); }
-const out = join(dirname(fileURLToPath(import.meta.url)), '../feedback'), tmp = mkdtempSync(join(tmpdir(), 'feedback-')); mkdirSync(out, { recursive: true });
-try {
-  execFileSync('git', ['clone', '-q', '--depth', '1', process.env.GIST_FROM || `https://gist.github.com/${id}.git`, join(tmp, 'g')], { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, stdio: ['ignore', 'inherit', 'inherit'] });
-  const names = readdirSync(join(tmp, 'g')).filter(f => /^\d{4}-\d\d-\d\d-\d{6}\.txt$/.test(f)).sort(); let fresh = 0;
-  for (const f of names) { const base = f.slice(0, -4), isNew = !existsSync(join(out, f)); fresh += isNew; const text = readFileSync(join(tmp, 'g', f), 'utf8'); writeFileSync(join(out, f), text); const pic = join(tmp, 'g', base + '.jpg.b64'); if (existsSync(pic)) writeFileSync(join(out, base + '.jpg'), Buffer.from(readFileSync(pic, 'utf8'), 'base64')); console.log(`${isNew ? 'NEW ' : '    '}${base}  ${text.split('\n')[0].slice(0, 100)}`); }
-  console.log(`${names.length} reports, ${fresh} not fetched here before, in ${out}`);
-} finally { rmSync(tmp, { recursive: true, force: true }); }
