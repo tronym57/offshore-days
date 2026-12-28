@@ -31,7 +31,7 @@
   <h1>Offshore days</h1>
   <button id="fresh" type="button" hidden>New version, tap to update</button>
   <p id="loading">Checking the surf…</p>
-  <div class="row foot"><button id="toLight" class="plain" type="button">Light</button><button class="mute plain" type="button">Sound on</button><button class="full plain" type="button" hidden>Full screen</button></div>
+  <div class="row foot"><button id="toPlayers" class="plain" type="button" aria-label="Players"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5" fill="currentColor"/><path d="M3 21a9 7.5 0 0 1 18 0z" fill="currentColor"/></svg><span id="pName">Player 1</span></button><button id="toLight" class="plain" type="button">Light</button><button class="mute plain" type="button">Sound on</button><button class="full plain" data-icon="1" type="button" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   <div class="dock">
     <div><div class="spots" id="spots" role="group" aria-label="Choose a wave"></div>
       <fieldset id="side"><legend>Wave breaks</legend><div class="two"><label><input type="radio" name="side" value="left"><span>← Left</span></label><label><input type="radio" name="side" value="right"><span>Right →</span></label></div></fieldset></div>
@@ -50,6 +50,14 @@
 <section id="goals" class="panel wide" aria-label="Challenges">
   <header><h2>Challenges</h2><b id="gCount"></b><button class="back second" type="button">Back</button></header>
   <div id="goalList"></div>
+</section>
+
+<section id="players" class="panel wide" aria-label="Players">
+  <header><h2>Players</h2><button class="back second" type="button">Back</button></header>
+  <div id="playerList"></div>
+  <label id="pRow">Name <input id="pEdit" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+  <dl id="pStats"></dl>
+  <button id="pGone" class="plain" type="button" hidden></button>
 </section>
 
 <p id="turnHint">Drag to turn the camera</p>

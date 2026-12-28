@@ -1,0 +1,3 @@
+// Lets node run the files that ask for 'three' by name, as the page's import map does. Use: node --import ./test/three.mjs …
+import { registerHooks } from 'node:module'; const at = new URL('../docs/vendor/three.min.js', import.meta.url).href;
+registerHooks({ resolve: (s, c, next) => s === 'three' ? { url: at, shortCircuit: true } : next(s, c) });

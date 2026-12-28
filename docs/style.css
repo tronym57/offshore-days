@@ -13,7 +13,7 @@ button:focus-visible{outline:4px solid var(--coral);outline-offset:3px}
 p{margin:0}
 
 main,#hud,.panel{position:fixed;visibility:hidden;opacity:0}
-[data-mode=menu] main,[data-mode=play] #hud,[data-mode=pause] #pause,[data-mode=result] #result,[data-mode=learn] #learn,[data-mode=goals] #goals{visibility:visible;opacity:1}
+[data-mode=menu] main,[data-mode=play] #hud,[data-mode=pause] #pause,[data-mode=result] #result,[data-mode=learn] #learn,[data-mode=goals] #goals,[data-mode=players] #players{visibility:visible;opacity:1}
 
 
 
@@ -132,7 +132,7 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 
 
 .panel.wide,#result.panel{top:calc(6px + var(--t));transform:translateX(-50%);width:min(900px,calc(100% - 16px));height:calc(100% - 18px - var(--t) - var(--b));max-height:none;padding:10px 14px}
-.wide header{margin:0;padding-right:118px;min-height:44px}[data-mode=learn] #tuneBtn,[data-mode=goals] #tuneBtn,[data-mode=result] #tuneBtn{top:calc(16px + var(--t));right:26px;min-height:40px}
+.wide header{margin:0;padding-right:118px;min-height:44px}[data-mode=learn] #tuneBtn,[data-mode=goals] #tuneBtn,[data-mode=players] #tuneBtn,[data-mode=result] #tuneBtn{top:calc(16px + var(--t));right:26px;min-height:40px}
 #learn{grid-template-rows:auto minmax(0,1fr);overflow:hidden}#learn .split{grid-template-columns:170px minmax(0,1fr);min-height:0;gap:16px}#moveList,#move{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0}
 #move{grid-template-columns:minmax(0,1fr) 210px;gap:4px 14px;align-content:start}#move>*{grid-column:1}#move h3{font-size:21px}#mArt{grid-column:2!important;grid-row:1/6;max-height:none;align-self:start}#move .row{grid-column:1/-1;position:sticky;bottom:0;background:var(--paper);padding:6px 0 2px}#move .row button{min-height:44px;font-size:16px}#mSteps,#mWhere,#mMiss{font-size:15px}
 #goals{align-content:start}#goals header{position:sticky;top:-10px;background:var(--paper);z-index:1;margin:-10px 0 0;padding-top:10px}
@@ -254,3 +254,16 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 @media(max-height:520px){#gistSetup b{display:none}#noteForm{gap:5px;padding:10px 14px;max-height:calc(100% - 20px);overflow-y:auto}}
 /* Home Screen on an iPhone: everything hangs on a page as high as the screen, not on the shorter one the phone reports */
 .short,.short body{height:var(--full)}.short body{position:absolute;top:0;left:0;width:100%;contain:layout}
+.airing #picks button{font-size:13.5px;letter-spacing:-.01em}
+
+/* players */
+#players{align-content:start;gap:12px}
+#toPlayers{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:170px}#toPlayers svg{flex:none}#pName{overflow:hidden;text-overflow:ellipsis}
+#menu .foot .full{width:46px;padding:0;display:inline-grid;place-items:center}#menu .foot .full[hidden]{display:none}
+#playerList{display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:9px}.panel #playerList button{background:#f4eed9;color:var(--ink);border-width:2px;border-radius:14px;padding:0 0 8px;min-height:136px;display:grid;justify-items:center;align-content:start;overflow:hidden;font-size:15px;line-height:1.2}
+.panel #playerList img{width:100%;height:84px;object-fit:cover;object-position:50% 12%;background:linear-gradient(#a9cfdc,#dfe9d8);margin-bottom:6px}.panel #playerList strong{max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panel #playerList small{font-weight:500}.panel #playerList button:hover{background:var(--sun)}.panel #playerList [aria-current]{background:var(--ink);color:var(--paper)}
+.panel #playerList #pAdd{align-content:center;padding:0;border-style:dashed;background:none}.panel #playerList #pAdd:hover{background:var(--sun)}
+#pRow{display:flex;align-items:center;gap:12px;font-weight:700}#pEdit{flex:1;max-width:280px;min-width:0;min-height:44px;border:var(--edge);border-radius:12px;padding:0 12px;font-family:inherit;font-size:17px;font-weight:700;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}
+#pStats{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 22px}#pStats div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #22363d33;font-size:15px}#pStats dd{margin:0;font-weight:700;white-space:nowrap}#pGone{justify-self:start;font-size:14px;padding:0}
+@media(min-width:640px){#players.panel{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto auto 1fr;gap:12px 26px}#players header{grid-column:1/-1}#playerList{grid-row:2/5}#pStats{grid-template-columns:1fr 1fr}}
+@media(max-height:520px) and (min-width:640px){#players.panel{gap:6px 22px}.panel #playerList button{min-height:112px}.panel #playerList img{height:62px;margin-bottom:4px}#pStats div{padding:3px 0;font-size:14px}#toPlayers{max-width:128px}#menu h1{font-size:35px}#pGone{min-height:40px}}

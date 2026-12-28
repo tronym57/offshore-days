@@ -13,7 +13,11 @@ const beat = r => r.t % .95 < .5, pulse = r => beat(r) ? ['act'] : [];          
 const drop = (text = 'Steer {down} and drop down the face') => ({ name: 'Drop in', why: 'The drop gives you the speed for everything that follows.', text, need: ['down'], at: [1.6, .2], done: r => r.u < .34 && r.state === 'ride', input: r => ({ x: to(r, -.95), y: 0, act: r.u < .5 }) });
 const load = (h = .5) => ({ name: 'Get low and turn', why: 'Bent legs store power. The rail turns it up the wave.', text: 'Near the bottom, hold {act} to get low and steer {up}', need: ['act', 'up'], at: [2, .25], done: r => r.head > h, input: () => ({ x: -1, y: 0, act: true }) });
 const wall = [[60, .08], [60, .12], [60, .05]], mixed = [[5, .2], [9, 1], [4, .2], [9, 1], [4, .2], [9, 1], [4, .2], [9, 1], [4, .2], [9, 1]];
-const TOPS = ['Snap', 'Re-entry', 'Layback hack', 'Top turn'], AIRS = ['Straight air', 'Air reverse', 'Full rotation', 'Air 540'];
+const TOPS = ['Snap', 'Re-entry', 'Layback hack', 'Top turn'], AIRS = ['Straight air', 'Air reverse', 'Full rotation', 'Air 540', 'Alley-oop', 'Full alley-oop', 'Backflip', 'Rodeo flip', 'Superman'];
+const fly = (name, why, text, need, x = .85) => [drop(), load(.5),
+  { name: 'Aim at the lip', why: 'Stay low. The spring only works once.', text: 'Aim at the lip. Keep holding {act} all the way up', need: ['act'], at: [1.4, 1], done: r => r.u > .72 && r.act, input: r => ({ x: to(r, .85), y: 0, act: true }) },
+  { name, why, text, need, at: [1.4, 1], done: r => r.state === 'air', limit: 2.5, input: r => ({ x: to(r, x), y: 0, act: false }) }];
+const liftoff = [.2, .7, .34, .16, .48, .2, .54, .75, .62, 1.2, .75, 1.1, .8, .7].reduce((a, v, i) => (i % 2 ? a.at(-1).push(v) : a.push([v]), a), []);
 
 export const LESSONS = [
   {
@@ -94,11 +98,32 @@ export const LESSONS = [
   {
     id: 'reverse', level: 'In the air', after: 'air', name: 'Air reverse', what: 'An air with a half spin or more, landing back on the face.', where: 'The same launch as an air.',
     mistake: 'Stopping the spin sideways. Commit, then let go to line up the landing.', path: [[.2, .7], [.34, .16], [.48, .2], [.54, .75], [.62, 1.2], [.75, 1.1], [.8, .7]], marks: [1, 2, 3, 4, 6], sections: wall,
-    goal: AIRS.slice(1), near: { 'Straight air': 'Landed, but no spin. Hold a direction as soon as you leave the lip.' },
+    goal: AIRS.slice(1).filter(a => a !== 'Superman' && a !== 'Backflip'), near: { 'Straight air': 'Landed, but no spin. Hold a direction as soon as you leave the lip.' },
     steps: [drop(), load(.5),
       { name: 'Aim at the lip', why: 'Stay low. The spring only works once.', text: 'Aim at the lip. Keep holding {act} all the way up', need: ['act'], at: [1.4, 1], done: r => r.u > .72 && r.act, input: r => ({ x: to(r, .85), y: 0, act: true }) },
       { name: 'Spring and spin', why: 'The spin has to start as you leave the lip.', text: 'Let go of {act} at the lip and steer {down} to spin', need: ['down'], at: [1.4, 1], done: r => r.state === 'air', limit: 2.5, input: r => ({ x: to(r, .85), y: 0, act: false }) },
       { name: 'Stop the spin', why: 'Letting go lines the board up for the landing.', text: 'Hold the spin, then let go to line up the landing', need: ['down'], done: r => r.state !== 'air', input: r => ({ x: r.stateT < .62 ? 1 : 0, y: 0, act: false }) }],
+  },
+  {
+    id: 'grab', level: 'In the air', after: 'air', name: 'Grabs', what: 'Holding a rail in the air. Four to choose from: mute, indy, method and stalefish.', where: 'At the top of any air.',
+    mistake: 'Grabbing late. Reach for the rail as soon as you are up, and let go before you land.', path: liftoff, marks: [1, 2, 3, 4, 6], sections: wall,
+    goal: (kind, e) => kind === 'move' && !!e.grab, near: { 'Straight air': 'Landed, but no grab. Hold Legs, or a grab name, as soon as you are up.' },
+    steps: [...fly('Spring', 'Height gives you time to reach the rail.', 'Let go of {act} now!', []),
+      { name: 'Grab the rail', why: 'Holding on keeps the board under your feet.', text: 'Hold {act} for a mute, or {asksnap}, {asklip} or {askcarve} for the others', need: ['act'], done: r => r.state !== 'air', input: r => ({ x: 0, y: 0, act: r.stateT > .1 }) }],
+  },
+  {
+    id: 'oop', level: 'In the air', after: 'reverse', name: 'Alley-oop', what: 'An air that spins the other way: back over the wave instead of toward the beach.', where: 'The same launch as an air.',
+    mistake: 'Spinning toward the beach. That is a reverse. Steer the way you came up.', path: liftoff, marks: [1, 2, 3, 4, 6], sections: wall,
+    goal: ['Alley-oop', 'Full alley-oop'], near: { 'Straight air': 'Landed, but no spin. Keep steering up the wave as you take off.', 'Air reverse': 'That was a reverse. Steer the other way to spin.' },
+    steps: [...fly('Spring and spin', 'You are already turning up the wave. Keep it going.', 'Let go of {act} at the lip and keep steering {up}', ['up']),
+      { name: 'Stop the spin', why: 'Letting go lines the board up for the landing.', text: 'Hold the spin, then let go to line up the landing', need: ['up'], done: r => r.state !== 'air', input: r => ({ x: r.stateT < .62 ? -1 : 0, y: 0, act: false }) }],
+  },
+  {
+    id: 'flip', level: 'In the air', after: 'grab', name: 'Backflip', what: 'Nose up, over your head and back onto your feet. Add a spin and it is a rodeo flip.', where: 'A steep part of the lip, with all the speed you have.',
+    mistake: 'Starting late. Pull back as soon as you leave the lip, or there is no time to come round.', path: liftoff, marks: [1, 2, 3, 4, 6], sections: wall,
+    goal: ['Backflip', 'Rodeo flip'], near: { 'Straight air': 'Landed, but no flip. Pull back as soon as you leave the lip.' },
+    steps: [...fly('Spring', 'A flip needs height.', 'Let go of {act} now!', []),
+      { name: 'Pull back', why: 'The nose goes up first and the rest follows.', text: 'Pull {stall} at once', need: ['stall'], done: r => r.state !== 'air', input: r => ({ x: 0, y: r.stateT > .04 && r.stateT < .35 ? -1 : 0, act: false }) }],
   },
 ];
 
@@ -113,7 +138,7 @@ export function setUp(r, lesson) {
 // The clip on each lesson page. The lesson's own rider surfs the move on a wave that can be repeated exactly; what is kept
 // is every input, and where to cut so that only the move itself is left.
 // [step it starts at, seconds before that, seconds after the move is scored, playback speed, camera: ahead, up, out]
-const CUT = { takeoff: [1, .9, 1, .6, 2.5, 1.2, 6.5], pump: [2, .1, -.1, .6, 1.5, .8, 7], bottom: [1, .3, .55, .5, 1, 1, 7], snap: [3, .4, .6, .45, 1, .9, 7], choose: [0, .1, .5, .7, 1, 1, 7.5], cutback: [1, .25, .3, .55, .5, 1, 7.5], floater: [1, .25, .6, .55, 1, 1, 7.5], tube: [1, .8, .6, .7, 5.5, .3, 4.5], air: [3, .5, .5, .5, 1, 1.2, 8], reverse: [3, .5, .5, .5, 1, 1.2, 8] };
+const CUT = { takeoff: [1, .9, 1, .6, 2.5, 1.2, 6.5], pump: [2, .1, -.1, .6, 1.5, .8, 7], bottom: [1, .3, .55, .5, 1, 1, 7], snap: [3, .4, .6, .45, 1, .9, 7], choose: [0, .1, .5, .7, 1, 1, 7.5], cutback: [1, .25, .3, .55, .5, 1, 7.5], floater: [1, .25, .6, .55, 1, 1, 7.5], tube: [1, .8, .6, .7, 5.5, .3, 4.5], air: [3, .5, .5, .5, 1, 1.2, 8], reverse: [3, .5, .5, .5, 1, 1.2, 8], grab: [3, .4, .5, .4, 1.6, .7, 6], oop: [3, .5, .5, .5, 1, 1.2, 8], flip: [3, .4, .5, .4, 1, 1.2, 7] };
 const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 export function opening(spot, l, seed, emit) {
   const w = new Wave({ ...spot, sections: l.sections, patience: l.patience ?? 1.4 }, seeded(seed)), r = new Ride(w, emit);
@@ -142,9 +167,9 @@ export class Coach {
   say(s) { this.note = s; this.noteT = 2.6; }
   event(kind, e) {
     const g = this.lesson.goal, name = e?.name || e?.label; if (kind === 'takeoff') this.label = name;
-    if (typeof g === 'function') { if (g(kind, e, this) && this.whole) this.fresh++; if (kind === 'pump') this.say(this.note); }
+    if (typeof g === 'function') { if (g(kind, e, this)) this.fresh += this.whole ? 1 : 0; else if (kind === 'move' && this.lesson.near?.[name]) this.say(this.lesson.near[name]); if (kind === 'pump') this.say(this.note); }
     else if (this.lesson.id === 'cutback' && name === 'Cutback' && this.i > 1) this.owed = true;      // half way through a roundhouse: let it finish
-    else if (kind === 'move' && g.includes(name)) this.fresh += this.whole ? 1 : 0;
+    else if (kind === 'move' && g.includes(e.air || name)) this.fresh += this.whole ? 1 : 0;
     else if ((kind === 'move' || kind === 'takeoff') && this.lesson.near?.[name]) { this.say(this.lesson.near[name]); if (kind === 'move' && this.whole) this.go(0); }
   }
   // Returns true each time the manoeuvre lands, or 'step' when the step being taught is done.
@@ -167,7 +192,7 @@ export class Coach {
 
 // --- challenges -------------------------------------------------------------
 // value(r, log) counts toward goal. log collects what happened on this wave.
-const n = (log, names) => log.moves.filter(m => names.includes(m.name)).length;
+const n = (log, names) => log.moves.filter(m => names.includes(m.air || m.name)).length;
 export const CHALLENGES = [
   { id: 'stand', name: 'Clean entry', text: 'Get a perfect take-off', spot: 'point', goal: 1, value: (r, l) => n(l, ['Perfect take-off']) },
   { id: 'stay', name: 'Stay with it', text: 'Ride one wave for 30 seconds', spot: 'point', goal: 30, unit: 's', value: r => r.rideT },
@@ -177,7 +202,9 @@ export const CHALLENGES = [
   { id: 'over', name: 'Over the top', text: 'Land 2 floaters on one wave', spot: 'point', goal: 2, learn: 'floater', value: (r, l) => n(l, ['Floater']) },
   { id: 'shade', name: 'Shade', text: 'Spend 3 seconds in one barrel', spot: 'reef', goal: 3, unit: 's', learn: 'tube', value: (r, l) => l.tube },
   { id: 'fly', name: 'Lift off', text: 'Land an air', spot: 'point', goal: 1, learn: 'air', value: (r, l) => n(l, AIRS) },
-  { id: 'spin', name: 'Come around', text: 'Land 2 airs with a spin', spot: 'point', goal: 2, learn: 'reverse', value: (r, l) => n(l, AIRS.slice(1)) },
+  { id: 'spin', name: 'Come around', text: 'Land 2 airs with a spin', spot: 'point', goal: 2, learn: 'reverse', value: (r, l) => n(l, AIRS.filter(a => /reverse|rotation|540|oop|Rodeo/.test(a))) },
+  { id: 'rail', name: 'Hands on', text: 'Land 3 different grabs on one wave', spot: 'point', goal: 3, learn: 'grab', value: (r, l) => new Set(l.moves.map(m => m.grab).filter(Boolean)).size },
+  { id: 'over2', name: 'Upside down', text: 'Land a flip', spot: 'point', goal: 1, learn: 'flip', value: (r, l) => n(l, ['Backflip', 'Rodeo flip']) },
   { id: 'link', name: 'No gaps', text: 'Link 8 manoeuvres without a pause', spot: 'point', goal: 8, value: (r, l) => l.link },
   { id: 'mix', name: 'Full bag', text: 'Land 6 different manoeuvres on one wave', spot: 'point', goal: 6, value: (r, l) => new Set(l.moves.map(m => m.name)).size },
   { id: 'days', name: 'Long way in', text: 'Spend 8 seconds in barrels on one wave', spot: 'reef', goal: 8, unit: 's', learn: 'tube', value: (r, l) => l.tubes },

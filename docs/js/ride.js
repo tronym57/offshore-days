@@ -21,9 +21,9 @@ export class Ride {
   constructor(wave, onEvent = () => {}) {
     this.wave = wave; this.emit = onEvent;
     this.state = 'paddle';          // paddle, popup, ride, float, air, wipe, out
-    this.t = 0; this.stateT = 0; this.rideT = 0;
+    this.t = 0; this.stateT = 0; this.rideT = 0; this.vMax = 0;
     this.s = 15; this.u = .8; this.v = 5; this.head = -.5; this.course = -.5; this.turn = 0;
-    this.top = 0; this.revert = 0; this.pos = [0, 0]; this.normal = [0, 1]; this.slope = 0;
+    this.top = 0; this.revert = 0; this.whirl = 0; this.grab = 0; this.grabKind = ''; this.flip = 0; this.kick = 0; this.pos = [0, 0]; this.normal = [0, 1]; this.slope = 0;
     this.crouch = 0; this.lean = 0; this.act = false; this.spray = 0;
     this.points = 0; this.moves = []; this.combo = 0; this.lastMoveT = -9;
     this.tubeT = 0; this.tubed = false; this.tubeDepth = 0; this.foamT = 0; this.bestTube = 0;
@@ -48,14 +48,14 @@ export class Ride {
   }
 
   // --- judging -------------------------------------------------------------
-  award(name, base, quality = 1, note = '') {
+  award(name, base, quality = 1, note = '', more = {}) {
     const seen = this.moves.filter(m => m.name === name).length;
     this.combo = this.rideT - this.lastMoveT < 4 ? this.combo + 1 : 0;
     const pts = base * quality * Math.pow(.72, seen) * (1 + .12 * Math.min(this.combo, 6));
     this.points += pts; this.lastMoveT = this.rideT;
     if (/Snap|Re-entry|Layback|Top turn/.test(name) && this.wave.up > .6) this.hitT = this.t;
-    this.moves.push({ name, pts });
-    this.emit('move', { name, pts, combo: this.combo, quality, note });
+    this.moves.push({ name, pts, ...more });
+    this.emit('move', { name, pts, combo: this.combo, quality, note, ...more });
   }
   // A turn is one continuous arc in one direction. It is named by where and how it was drawn.
   trackArc(dt) {
@@ -78,6 +78,7 @@ export class Ride {
     }
     if (a.call && a.hi > .58 && deg > 50) {                     // the turn you asked for
       this.dip = 1; const q = speed * pocket;
+      if (this.whirl > 0 && this.whirled === a.call) { this.whirled = ''; return this.award(a.call === 'snap' ? 'Snap reverse' : 'Carving 360', 3.3, a.call === 'snap' ? q : speed * lerp(.85, 1.25, a.crit), where); }
       if (a.call === 'snap') this.award('Snap', 2.4, q, where); else if (a.call === 'lip') this.award('Re-entry', 2.4, q * (a.hi > .9 ? 1 : .8), where); else this.award('Carve', 2, speed * lerp(.8, 1.25, a.crit), '');
       return;
     }
@@ -130,11 +131,11 @@ export class Ride {
     if (w.closing && this.state === 'out') this.runOut();
     if (released && live && this.beat && this.held > .06) { const good = this.held > .2 && this.held < .95; this.beats = good ? this.beats + 1 : 0; this.emit('pump', { good, late: this.held >= .95 }); }
     w.broke += w.peel * dt;
-    if (live && this.state !== 'wipe' && this.state !== 'out') this.rideT += dt;
+    if (live && this.state !== 'wipe' && this.state !== 'out') { this.rideT += dt; this.vMax = Math.max(this.vMax, this.v); }
     this.spray = Math.max(0, this.spray - dt * 4);
     this[this.state](dt, input, pressed, released);
     if (this.state !== 'ride') { this.comp = this.crouch; this.compV = 0; this.drive = 0; this.foot *= 1 - Math.min(1, dt * 4); }
-    this.top = clamp(this.top + (this.state === 'float' || this.state === 'out' ? dt * 4 : -dt * 3.2)); this.revert -= this.revert * Math.min(1, dt * 5);
+    this.top = clamp(this.top + (this.state === 'float' || this.state === 'out' ? dt * 4 : -dt * 3.2)); this.revert -= this.revert * Math.min(1, dt * 5); this.whirl = Math.max(0, this.whirl - dt * (this.whirled === 'carve' ? 5.6 : 7.4)); if (this.state !== 'air') { this.grab = Math.max(0, this.grab - dt * 7); this.kick = 0; }
     if (this.state !== 'air') this.place();
     this.maxV = Math.max(this.maxV, this.state === 'ride' ? this.v : 0);
   }
@@ -185,13 +186,15 @@ export class Ride {
 
   // A turn you asked for by name. The board gets itself to the right height on the wall and then turns the way that move is
   // drawn: a snap whips round short of the lip, a re-entry goes straight up and comes back down with it, a carve is one long arc.
-  ask(kind) { if (this.state === 'ride' && !this.tubed && MOVES[kind] && !this.call?.turning) { this.call = { kind, t: 0, turning: false, low: this.u > .6 && this.head < .3 }; this.beat = 0; this.emit('call', { kind }); } }
+  ask(kind) { const c = this.call; if (c && c.kind === kind && kind !== 'lip' && c.t > .12 && !c.whirl) { c.whirl = true; if (c.turning) this.whirlNow(kind); return; }      // asked for twice: keep it going, all the way round
+    if (this.state === 'ride' && !this.tubed && MOVES[kind] && !this.call?.turning) { this.call = { kind, t: 0, turning: false, low: this.u > .6 && this.head < .3 }; this.beat = 0; this.emit('call', { kind }); } }
+  whirlNow(kind) { this.whirl = Math.PI * 2; this.whirled = kind; this.spray = 1; }
   calling(dt, x) {
     const c = this.call, m = MOVES[c.kind]; c.t += dt;
     if (this.tubed || c.t > (c.turning ? 1.6 : 3.4) || !c.turning && x > .7 && c.t > .5 && !c.low) { this.call = null; return x; }
     if (c.turning) { if (this.head < m.end) { this.call = null; return x; } return 1; }
     if (c.low) { if (this.u < .46) c.low = false; return clamp((this.head + .8) * 3, -1, 1); }
-    if (this.u > m.at && this.head > .3) { c.turning = true; c.t = 0; return 1; }
+    if (this.u > m.at && this.head > .3) { c.turning = true; c.t = 0; if (c.whirl) this.whirlNow(c.kind); return 1; }
     return clamp((this.head - m.up) * 3, -1, 1);
   }
 
@@ -363,10 +366,24 @@ export class Ride {
   }
 
   launch(vp) {
-    this.set('air'); this.arc = null; this.spin = 0; this.spinV = 0; this.grab = 0;
+    this.set('air'); this.arc = null; this.spin = 0; this.spinV = 0; this.grab = 0; this.grabKind = ''; this.grabT = {}; this.flip = this.flipV = 0; this.kick = this.kickT2 = 0; this.holding = ''; this.holdMin = 0; this.free = false; this.whirl = 0; this.call = null;
     this.popT = 0; this.air1 = lerp(.7, 1.2, smooth(-1.4, 2, this.flow)); this.vy = (1.7 + vp * .42 + this.coil * 1.5 * this.air1) * T.air * FEEL.air; this.vz = 1.7; this.vx = Math.max(this.v * Math.cos(this.course), this.wave.spot.peel * T.peel * .92);
     this.z3 = this.pos[0]; this.y3 = this.pos[1]; this.peak = 0; this.y0 = this.y3; this.spray = 1; this.air0 = this.head;
     this.emit('air', {});
+  }
+  // The water under a point in the air, as [how far up the wall, height]
+  below(s, z) { const w = this.wave, sn = w.sn(s), h = w.hollowS(s), u = Math.min(.93, unbend(faceUnder(sn, z / w.H, h), lipLine(sn, h))); return [u, this.point(s, u)[1]]; }
+  // Seconds until the board is back on the water
+  aloft() { for (let t = .04; t < 3; t += .04) { const vy = this.vy - G * .9 * t; if (vy < 0 && this.y3 + this.vy * t - G * .45 * t * t <= this.below(this.s + (this.vx - this.wave.peel) * t, this.z3 + this.vz * t)[1]) return t; } return 3; }
+  // In the air: steering spins, pulling back flips, pushing forward throws the board out in front, and Legs or a named grab holds a rail
+  tricks(dt, input) {
+    const y = input.y || 0, left = this.aloft(); if (Math.abs(y) < .3) this.free = true;      // a stick that was already pushed on the way up asks for nothing
+    if (this.free && y < -.6 && !this.flipV && !this.kick && left > .6) { this.flipV = Math.PI * 2 / (left * .9); this.emit('flip', {}); }
+    this.flip = Math.min(Math.PI * 2, this.flip + this.flipV * dt);
+    const out = this.free && y > .6 && !this.flipV && left > .32; if (out) this.kickT2 += dt; this.kick = clamp(this.kick + (out ? 5 : -5.5) * dt);
+    const want = GRABS[input.call] || (this.act && this.stateT > .1 && !this.holding ? 'Mute' : ''); if (want && want !== this.holding && !this.kick) { this.holding = want; this.holdMin = .3; }
+    this.holdMin -= dt; if (this.holding && (!this.act && !input.hold && this.holdMin < 0 || left < .15 || this.kick > .1)) this.holding = '';      // let go in time for the landing
+    if (this.holding && (this.grab < .15 || this.grabKind === this.holding)) { this.grabKind = this.holding; this.grab = Math.min(1, this.grab + dt * 6.5); if (this.grab > .5) this.grabT[this.holding] = (this.grabT[this.holding] || 0) + dt; } else this.grab = Math.max(0, this.grab - dt * 8);
   }
   air(dt, input) {
     const w = this.wave;
@@ -379,20 +396,22 @@ export class Ride {
       this.spinV += -half * 26 * dt;
     }
     this.spin += this.spinV * dt; this.head = this.air0 + this.spin; this.turn = this.spinV;
-    if (this.act && this.stateT > .12) this.grab += dt;
-    this.crouch += ((this.grab > 0 ? 1 : .6) - this.crouch) * dt * 9; this.lean *= 1 - dt * 5;
+    this.tricks(dt, input);
+    this.crouch += ((this.holding || this.flipV && this.flip < 5 ? 1 : .6) - this.crouch) * dt * 9; this.lean *= 1 - dt * 5;
     this.pos = [this.z3, this.y3];
-    const H = w.H, h = w.hollowS(this.s), u = Math.min(.93, unbend(faceUnder(w.sn(this.s), this.z3 / H, h), lipLine(w.sn(this.s), h))), ground = this.point(this.s, u)[1];
+    const H = w.H, h = w.hollowS(this.s), [u, ground] = this.below(this.s, this.z3);
     if (this.vy < 0 && this.y3 <= ground) {
-      const off = wrap(this.head + .55), deg = Math.abs(off) / DEG, spun = Math.abs(this.spin) / DEG;
+      const flipped = this.flipV > 0, off = wrap(this.head + .55), deg = Math.abs(off) / DEG, spun = Math.abs(this.spin) / DEG;
       if (h > .62 && w.sn(this.s) < -.6) return this.wipe('Landed behind the lip');
       if (!T.easy && deg > 62 && deg < 118) return this.wipe('Dug a rail on the landing');
-      const came = this.head; this.u = u; this.set('ride'); this.head = this.course = clamp(deg > 90 ? wrap(off - Math.PI) - .55 : off - .55, -1.3, .4);
+      if (this.flipV && this.flip < 5.2) return this.wipe('The flip was not all the way round');
+      if (this.kick > .6) return this.wipe('The board was still out in front');
+      this.flip = this.flipV = 0; const came = this.head; this.u = u; this.set('ride'); this.head = this.course = clamp(deg > 90 ? wrap(off - Math.PI) - .55 : off - .55, -1.3, .4);
       this.v = clamp(this.vx * (.8 + .2 * Math.cos(off * 2)) + 1.5, 5, 15); this.turn = 0; this.spray = 1; this.crouch = 1;
       this.revert = wrap(came - this.head); if (deg > 90 && this.revert * this.spinV > 0) this.revert -= Math.sign(this.revert) * Math.PI * 2;      // landed backwards: the tail slides on round the way it was turning
-      const name = spun > 500 ? 'Air 540' : spun > 290 ? 'Full rotation' : spun > 125 ? 'Air reverse' : 'Straight air';
-      const base = (spun > 500 ? 7.5 : spun > 290 ? 5.4 : spun > 125 ? 3.6 : 2.1) * this.air1;
-      this.award((this.grab > .25 ? 'Grab ' + name.replace(/^./, c => c.toLowerCase()) : name), base * (this.grab > .25 ? 1.2 : 1), clamp(.7 + this.peak / 4, .7, 1.4));
+      const [name, pts] = flipped ? spun > 125 ? ['Rodeo flip', 7.8] : ['Backflip', 6.4] : this.kickT2 > .22 && spun < 126 ? ['Superman', 5] : spun > 500 ? ['Air 540', 7.5] : spun > 290 ? this.spin > 0 ? ['Full alley-oop', 6] : ['Full rotation', 5.4] : spun > 125 ? this.spin > 0 ? ['Alley-oop', 4] : ['Air reverse', 3.6] : ['Straight air', 2.1];
+      const held = Object.entries(this.grabT).filter(g => g[1] > .16).sort((a, b) => b[1] - a[1]), grab = held.length > 1 ? 'Double-grab' : held[0]?.[0] || '', time = held.reduce((n, g) => n + g[1], 0);
+      this.award(grab ? grab + ' ' + (name === 'Straight air' ? 'air' : name.toLowerCase()) : name, pts * this.air1 * (grab ? 1.15 + .35 * smooth(.2, .8, time) : 1), clamp(.7 + this.peak / 4, .7, 1.4), grab && time > .6 ? 'Held long' : '', { air: name, grab });
       this.emit('land', {});
     }
   }
@@ -409,6 +428,8 @@ export class Ride {
     this.v += (this.wave.peel + 1 - this.v) * dt; this.s += dt; this.crouch += (.1 - this.crouch) * dt * 3;
   }
 }
+// The turn you would have asked for on the wall names the grab once you are in the air. Legs alone is a mute.
+export const GRABS = { snap: 'Indy', lip: 'Method', carve: 'Stalefish' };
 const TUBE_LIMIT = -4.1, DEEP = -.62;
 // up: how steeply to climb, at: how high to start turning, rate: how fast, slide: how far the tail lets go, end: where the nose points when it is done
 const MOVES = { snap: { up: .95, at: .66, rate: 5.2, slide: 2.6, end: -.95 }, lip: { up: 1.2, at: .92, rate: 4.4, slide: 0, end: -1.1 }, carve: { up: .75, at: .6, rate: 2.5, slide: 0, end: -1.45 } };
@@ -424,11 +445,11 @@ Ride.prototype.step = function (dt, input) {
 
 // Rides by itself: the title screen's surfer, and the test that every spot can be surfed well.
 export class Bot {
-  constructor(rand = Math.random) { this.rand = rand; this.phase = 'down'; this.plan = 'snap'; }
+  constructor(rand = Math.random) { this.rand = rand; this.phase = 'down'; this.plan = 'snap'; this.trick = .5; }
   input(r) {
     const i = { x: 0, y: 1, act: false }, w = r.wave, H = w.H, sn = r.s / H, steer = to => clamp((r.head - to) * 3, -1, 1);
     if (r.state === 'paddle') { i.act = r.s < 7; return i; }
-    if (r.state === 'air') { i.x = this.spin && r.stateT < .55 ? 1 : 0; i.act = this.spin; this.phase = 'down'; return i; }
+    if (r.state === 'air') { const k = this.trick, up = r.stateT; i.y = 0; if (k < .16) { i.y = up > .05 && up < .3 ? -1 : 0; i.x = this.spin && up > .1 && up < .5 ? 1 : 0; } else if (k < .24) i.y = up > .05 && up < .55 ? 1 : 0; else { i.x = this.spin && up < .55 ? k > .7 ? -1 : 1 : 0; if (k > .9) i.act = up > .12; else if (k > .3 && up > .08 && up < .12) i.call = ['snap', 'lip', 'carve'][Math.floor(k * 10) % 3]; i.hold = k > .3 && k <= .9; } this.phase = 'down'; return i; }
     if (r.state === 'float') { i.x = r.stateT > 1 ? 1 : 0; this.phase = 'down'; return i; }
     if (r.state !== 'ride') return i;
     const h = w.hollowS(r.s), ahead = w.hollowS(r.s + H * 2.5);
@@ -441,7 +462,7 @@ export class Bot {
     else if (this.phase === 'up') {
       i.x = steer(1.05); i.act = r.head < .3;                              // low through the bottom, spring on the way up
       if (this.next === 'air') i.act = i.act || (r.u > .5 && r.u < .77);
-      if (r.u > .74) { const k = this.rand(); this.spin = this.rand() < .5; this.plan = this.next === 'air' ? 'air' : sn > 1.7 && k < .6 ? 'cut' : k < .35 ? 'snap' : k < .7 ? 'lip' : 'float'; this.next = this.rand() < .3 && sn < 3 ? 'air' : ''; this.full = this.plan === 'cut' && k < .35 && sn > 2; this.phase = 'turn'; }
+      if (r.u > .74) { const k = this.rand(); this.trick = k * 97 % 1; this.spin = this.rand() < .5; this.plan = this.next === 'air' ? 'air' : sn > 1.7 && k < .6 ? 'cut' : k < .35 ? 'snap' : k < .7 ? 'lip' : 'float'; this.next = this.rand() < .3 && sn < 3 ? 'air' : ''; this.full = this.plan === 'cut' && k < .35 && sn > 2; this.phase = 'turn'; }
     } else if (this.phase === 'turn') {
       if (this.plan === 'air') { i.act = r.u < .77; if (r.head < .2) this.phase = 'down'; }
       else if (this.plan === 'float') { i.x = steer(.4); if (r.head < 0) this.phase = 'down'; }

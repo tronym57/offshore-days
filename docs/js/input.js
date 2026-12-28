@@ -2,14 +2,14 @@
 export function makeInput(stick, knob, button, picks) {
   const keys = new Set(), touch = { x: 0, y: 0, act: false, press: 0 }, listeners = [];
   const map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'a', ShiftLeft: 'a', ShiftRight: 'a' }, ask = { KeyZ: 'r', KeyX: 'u', KeyC: 'l', KeyJ: 'r', KeyK: 'u', KeyL: 'l' };      // ask for a turn: r snap, u re-entry, l carve
-  let call = '', padFlick = false; let active = false, padWas = {}, smoothX = 0;
+  let held = null; const heldKeys = new Set(); let call = '', padFlick = false; let active = false, padWas = {}, smoothX = 0;
   addEventListener('keydown', e => {
     if (active && map[e.code] && !e.target.closest?.('textarea')) { keys.add(map[e.code]); e.preventDefault(); }
-    if (active && !e.repeat && ask[e.code] && !e.ctrlKey && !e.metaKey && !e.target.closest?.('textarea')) call = 'key ' + ask[e.code];
+    if (active && !e.repeat && ask[e.code] && !e.ctrlKey && !e.metaKey && !e.target.closest?.('textarea')) { call = 'key ' + ask[e.code]; heldKeys.add(e.code); }
     if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) fire('pause');
   });
-  addEventListener('keyup', e => keys.delete(map[e.code]));
-  addEventListener('blur', () => { keys.clear(); fire('blur'); });
+  addEventListener('keyup', e => { keys.delete(map[e.code]); heldKeys.delete(e.code); });
+  addEventListener('blur', () => { keys.clear(); heldKeys.clear(); fire('blur'); });
   const fire = k => listeners.forEach(f => f(k));
 
   let id = null, ox = 0, oy = 0;
@@ -32,7 +32,8 @@ export function makeInput(stick, knob, button, picks) {
   const START = .72, SLIDE = 46; let leg = null, ly = 0, from = 0, slid = false, hard = 0;
   // A quick flick of that same thumb asks for a turn: up, or to either side. A slow slide never does.
   let trail = [], flicked = 0; const flick = e => { trail.push([e.timeStamp, e.clientX, e.clientY]); while (trail.length > 2 && e.timeStamp - trail[0][0] > 110) trail.shift(); const [t, x, y] = trail[0], dx = e.clientX - x, dy = e.clientY - y; if (e.timeStamp - flicked < 450 || e.timeStamp - t > 190 || Math.hypot(dx, dy) < 24) return false; if (Math.abs(dx) > Math.abs(dy) * .9) call = dx > 0 ? 'r' : 'l'; else if (dy < 0) call = 'u'; else return false; flicked = e.timeStamp; return true; };
-  for (const b of picks.querySelectorAll('button')) b.addEventListener('pointerdown', e => { call = b.dataset.go; e.preventDefault(); });
+  for (const b of picks.querySelectorAll('button')) b.addEventListener('pointerdown', e => { call = b.dataset.go; held = e.pointerId; e.preventDefault(); });
+  for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === held) held = null; });
   button.addEventListener('pointerdown', e => { if (leg !== null) return; leg = e.pointerId; ly = e.clientY; from = touch.press = START; slid = false; hard = 0; flicked = -999; trail = [[e.timeStamp, e.clientX, e.clientY]]; button.setPointerCapture?.(leg); button.classList.add('on'); e.preventDefault(); });
   button.addEventListener('pointermove', e => {
     if (e.pointerId !== leg) return; flick(e); const dy = e.clientY - ly; if (!slid && Math.abs(dy) > 7) { slid = true; from = touch.press - dy / SLIDE; }
@@ -46,7 +47,7 @@ export function makeInput(stick, knob, button, picks) {
 
   return {
     on: f => listeners.push(f),
-    set active(v) { active = v; call = ''; keys.clear(); touch.press = 0; leg = null; button.classList.remove('on'); smoothX = 0; },
+    set active(v) { active = v; call = ''; keys.clear(); heldKeys.clear(); held = null; touch.press = 0; leg = null; button.classList.remove('on'); smoothX = 0; },
     read(dt) {
       let x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), y = (keys.has('u') ? 1 : 0) - (keys.has('d') ? 1 : 0), act = keys.has('a');
       smoothX += (x - smoothX) * Math.min(1, dt * (x ? 9 : 16)); x = Math.abs(smoothX) < .05 ? 0 : smoothX;   // keys ease in like a rail
@@ -60,7 +61,7 @@ export function makeInput(stick, knob, button, picks) {
         const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, far = Math.hypot(rx, ry) > .7; if (far && !padFlick && !(ry > .5 && Math.abs(rx) < .5)) call = Math.abs(rx) > Math.abs(ry) ? rx > 0 ? 'r' : 'l' : 'u'; padFlick = far; if (ry > .5) { act = true; press = Math.min(1, ry); }      // right stick: down sinks, a flick picks the turn
         for (const [i, n] of [[9, 'pause'], [0, 'confirm']]) { if (b(i) && !padWas[i]) fire(n); padWas[i] = b(i); }
       }
-      const c = call; call = ''; return { x, y, act, press, call: c };
+      const c = call; call = ''; return { x, y, act, press, call: c, hold: held !== null || heldKeys.size > 0 || padFlick };
     },
   };
 }

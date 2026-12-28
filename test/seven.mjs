@@ -1,5 +1,5 @@
 // The seven comments, measured. A sloppy player: reacts late, stalls too long, goes for turns while deep. [gamedir]
-import path from 'path'; const dir = path.resolve(process.argv[2] || 'game');
+import path from 'path'; const dir = path.resolve(process.argv[2] || 'docs');
 const { Wave, SPOTS } = await import(dir + '/js/wave.js'), { Ride, Bot } = await import(dir + '/js/ride.js');
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, dt = 1 / 90;
 const o = { rides: 0, secs: 0, exits: 0, floatSoon: 0, moves: 0, doomed: 0, wipes: {}, round: 0, vEnd: 0, v1: 0, dip: 0, score: 0, out: 0 }, names = {}, calls = { snap: 0, lip: 0, carve: 0 };
