@@ -272,3 +272,13 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 @media(max-height:520px) and (min-width:640px){#players.panel{gap:6px 22px}.panel #playerList button{min-height:112px}.panel #playerList img{height:62px;margin-bottom:4px}#pStats div{padding:3px 0;font-size:14px}#toPlayers{max-width:128px}#menu h1{font-size:35px}#pGone{min-height:40px}}
 @media(max-height:520px){#reelBar{height:46px}#rewind{gap:5px;bottom:calc(12px + var(--b))}}
 .sent #noteShut{display:none}
+
+/* the wave is closing out: a warning that runs down, and why you fell */
+#tip.warn{background:var(--coral);color:#fff;overflow:hidden;font-size:17px;padding:10px 18px 13px}.touch #tip.warn{font-size:16px}
+#tip.warn::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:var(--sun);transform-origin:0 0;transform:scaleX(var(--left,0))}
+/* how the wave went, on a phone held sideways: a small card, the sea around it stays in view */
+@media(max-height:520px){#result.panel{top:auto;bottom:calc(12px + var(--b));height:auto;max-height:calc(100% - 24px);width:min(520px,calc(100% - 132px));padding:12px 16px;gap:8px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:none;border-radius:18px}
+#result .big{grid-column:1/-1;padding-right:0;gap:12px}#result #rScore{font-size:36px;line-height:1}#result #rWord{font-size:19px;line-height:1.2}#result #rHow{font-size:14px;line-height:1.3}
+#result #rMoves{display:flex;flex-wrap:wrap;gap:2px 12px}#result #rMoves li{display:block;font-size:14px}#result #rMoves li:nth-child(n+5){display:none}#result #rMoves b{display:none}
+#result #rHeat{grid-column:1;gap:6px}#result #rHeat div{border-width:2px;border-radius:9px;padding:2px;font-size:13px}#result #rTotal{grid-column:2;font-size:14px;margin:0}#result #rHeat[hidden]+#rTotal{grid-column:1/-1}
+#result .row.cta{padding-right:0}#result .cta button{min-height:44px}}

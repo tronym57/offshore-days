@@ -17,6 +17,8 @@ import { makeInput } from './input.js';
 import { BARS, BOARDS, boardOf, drawing, wax } from './boards.js';
 import { FACE, STYLES } from './face.js';
 import { loadHead, loaded } from './head.js';
+import { makeWay } from './way.js';
+import { clear as clearLine, above as waterAt } from './sight.js';
 import { makeAudio } from './audio.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -28,10 +30,12 @@ const canvas = $('view'), page = document.documentElement; let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch { $('fail').hidden = false; throw new Error('WebGL is not available'); }
 THREE.ColorManagement.enabled = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-let ratio = Math.min(devicePixelRatio || 1, phone ? 1.6 : 2);
+// How many pixels this phone can draw smoothly is found out once and remembered for two weeks, so the next start is smooth at once
+const PIXELS = 'offshore-pixels', most = Math.min(devicePixelRatio || 1, phone ? 1.6 : 2); let known = null; try { const k = JSON.parse(localStorage.getItem(PIXELS)); if (k && Date.now() - k.at < 12096e5 && k.ratio >= .8) known = Math.min(most, k.ratio); } catch {}
+let ratio = known ?? most;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 4200);
 const water = makeWater(phone ? .75 : 1), wake = makeWake(phone ? 60 : 84), spray = makeSpray(phone ? 36 : 44, phone ? 8 : 11); scene.add(spray.mesh); scene.add(water.mesh, wake.mesh);
-const foam = makeFoam(phone ? 150 : 300, phone ? 130 : 260, '#a9dff0'); scene.add(foam.puffs, foam.drops); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
+const foam = makeFoam(phone ? 150 : 300, phone ? 130 : 260, '#a9dff0'); scene.add(foam.puffs, foam.drops); const way = makeWay(); scene.add(way.mesh); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
 // Started from an iPhone's Home Screen, the page is told a height that leaves out the status bar it is drawn behind, which
 // left an empty strip at the bottom. There the screen itself says how high the picture is.
 let viewH = innerHeight; const tape = window.claude ? null : makeTape(canvas);
@@ -83,8 +87,9 @@ function portrait(id, w = 300, h = 330) {
   for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); big.getContext('2d').putImageData(im, 0, 0); const x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, w, h); return out.toDataURL('image/webp', .86);
 }
 const redraw = new Set(FACE.style === 'natural' ? Object.keys(wear).filter(id => PEOPLE[id]) : Object.keys(PEOPLE));      // surfers whose picture no longer matches their clothes
-function faces() { for (const id of redraw) { redraw.delete(id); (STYLES[FACE.style].real ? loadHead(id) : Promise.resolve()).then(() => setTimeout(() => { try { const p = $('face-' + id).src = portrait(id); if (id === who) { store.set('face', p); if (mode === 'players') drawPlayers(); } } catch {} }, 30)); return void setTimeout(faces, 250); } }
-function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id).src; store.set('face', p.startsWith('data:') ? p : ''); } who = id; store.set('who', id); dress(); for (const r of document.querySelectorAll('[name=who]')) r.checked = r.value === id; }
+const lookOf = id => JSON.stringify([id, wear[id] || 0, FACE.style]);
+function faces() { for (const id of redraw) { redraw.delete(id); (STYLES[FACE.style].real ? loadHead(id) : Promise.resolve()).then(() => setTimeout(() => { try { const p = $('face-' + id).src = portrait(id); if (id === who) { store.set('face', p); store.set('faceOf', lookOf(id)); if (mode === 'players') drawPlayers(); } } catch {} }, 30)); return void setTimeout(faces, 250); } }
+function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id).src; store.set('face', p.startsWith('data:') ? p : ''); store.set('faceOf', ''); } who = id; store.set('who', id); dress(); for (const r of document.querySelectorAll('[name=who]')) r.checked = r.value === id; }
 function newWave() {
   const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], sections: l.sections, patience: l.patience ?? 1.4 } : SPOTS[spot]); ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true; endT = 0;
   $('pops').replaceChildren(); shown = {};
@@ -368,11 +373,17 @@ function onEvent(kind, e) {
 }
 
 // --- coaching: one line at a time, only while someone is still learning ---
+// How much of the warning is left before the whole wall comes down, 1..0. Nothing while it is not about to.
+const shutting = () => { if (ride.state !== 'ride' || ride.foamy) return 0; const left = (wave.shutAt - wave.broke) / Math.max(2, wave.peel), all = ride.tubed ? 3 : 2.4; if (left >= all && !wave.warned) return 0; return wave.warned = clamp(Math.min(left / all, wave.warned || 1), .01, 1); }, deepIn = () => ride.tubed && wave.sn(ride.s) < -.85;
 function coach() {
+  const shut = shutting(), tip = $('tip'), stick = $('stick'), warn = shut > 0 && !task?.lesson; tip.classList.toggle('warn', warn || ride.state === 'wipe'); if (warn !== shown.warn) { shown.warn = warn; if (!task?.lesson) stick.classList.toggle('need', warn); }
+  if (warn || ride.state === 'wipe' && !task?.lesson) {
+    const deep = deepIn(), t = !warn ? ride.why : deep ? 'Closing out! Drive out' : `Closing out! Steer ${flip ? 'left' : 'right'}`;
+    if (warn) { tip.style.setProperty('--left', shut.toFixed(3)); stick.style.setProperty('--nx', deep ? 0 : flip ? -1 : 1); stick.style.setProperty('--ny', deep ? -1 : 0); } else tip.style.setProperty('--left', 0);
+    if (t !== shown.tip) { shown.tip = t; tipT = clock; tip.textContent = t; } tip.classList.add('on'); return;
+  }
   if (task || !T.tips) { $('tip').classList.remove('on'); shown.tip = null; return; }
   const wall = flip ? 'right' : 'left', off = wall === 'left' ? 'right' : 'left', key = body.classList.contains('touch') ? { pump: 'push up', act: 'Tap Legs', hold: 'hold Legs', stall: 'pull the stick down' } : { pump: 'hold ↑', act: 'Press Space', hold: 'hold Space', stall: 'hold ↓' };
-  const shut = wave.shutAt - wave.broke;
-  if (ride.state === 'ride' && shut < wave.spot.peel * (ride.tubed ? 2.8 : 2)) { const t = ride.tubed ? `Closing out! ${key.pump[0].toUpperCase() + key.pump.slice(1)} to get out before it lands` : `Closing out! Hit the lip ahead, or steer ${off} to the beach`; if (t !== shown.tip) { shown.tip = t; tipT = clock; $('tip').textContent = t; $('tip').classList.add('on'); } return; }
   const sn = wave.sn(ride.s), h = wave.hollowS(ride.s), ahead = wave.hollowS(ride.s + wave.H * 2.5); let t = '';
   const next = wave.kind(wave.broke + ride.s + wave.H * 3), SAY = { race: 'Fast section ahead. Pump, or float over it', fat: `Soft section ahead. Turn back ${off} to the foam`, bowl: 'Steep section ahead. Hit the lip', steep: 'Steep section ahead. Hit the lip' };
   if (ride.state === 'paddle') t = `${key.act} to stand up when the ring fills`;
@@ -414,9 +425,9 @@ function hud() {
 
 // --- camera: behind the surfer looking down the line, slipping inside when the tube closes over ---
 const cam = new THREE.Vector3(), look = new THREE.Vector3(), want = new THREE.Vector3(), aim = new THREE.Vector3(), seen = new THREE.Vector3(), mid = new THREE.Vector3(); let camInit = true, inside = 0, fresh = 0, shake = 0, wasFilm = false;
-// Close to the curl, a camera straight behind the surfer would sit against the outside of the falling lip and see nothing but
-// a wall. This says how far to swing out toward the beach, so the lip stays beside the surfer instead of in the way.
-let swung = 0, leaving = 0;      // leaving: 1 in the barrel, then runs down as the camera itself follows the surfer out through the mouth of it
+// The camera stays as far behind the surfer as it can. Only when the falling lip is in the way does it swing out toward the
+// beach, and only as far as it takes to see them. blind: no place outside shows them, so it has to go in behind them.
+let lostT = 0, swung = 0, blind = 0, tucked = 4, leaving = 0;      // leaving: 1 in the barrel, then runs down as the camera itself follows the surfer out through the mouth of it
 // Turning the camera by hand: drag across the wave on the start screen, beside a surfer trying on clothes, or on a lesson clip
 const spin = { yaw: 0, pitch: 0, id: null, x: 0, y: 0, moved: false, on: false };
 const canTurn = () => !notes.on && (mode === 'menu' && !tuning || mode === 'learn' && !tuning || posing());
@@ -433,9 +444,17 @@ function turned() {      // swing the wished-for camera round what it looks at, 
   want.set(aim.x + Math.cos(a) * Math.cos(up) * R, aim.y + Math.sin(up) * R, aim.z + Math.sin(a) * Math.cos(up) * R);
   want.y = Math.max(want.y, heightAt(wave.sn(want.x), want.z / H, wave.hollowS(want.x)) * H * wave.size(wave.broke + want.x) + .55, .6);
 }
-function swing(s, back, dt) {
-  let k = 0; for (const f of [.25, .5, .75, 1]) { const x = s - back * f, h = wave.hollowS(x); k = Math.max(k, lipReach(wave.sn(x), h)); }
-  if (leaving > 0) k = 0; swung += (smooth(.06, .42, k) - swung) * Math.min(1, dt * lerp(3.2, .8, fresh)); return camInit ? swung = smooth(.06, .42, k) : swung;
+const spot3 = { x: 0, y: 0, z: 0 }, body3 = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], sees = (x, y, z) => { spot3.x = x; spot3.y = y; spot3.z = z; return body3.every(b => clearLine(wave, spot3, b)); };
+function outside(s, y, z, back, round) {      // where the camera stands when it is swung out this far
+  const H = wave.H, cs = lerp(s - back, s - Math.min(back, 2.6), round), sn = wave.sn(cs); let cz = Math.max(z + 3.2, H * .85) + T.camSide + round * H * 1.75, cy = lerp(y, H * .36, .6) + 1.05 + T.camHeight + round * H * .18;
+  if (sn < 0) cz = Math.max(cz, lipAt(sn, 1, wave.hollowS(cs))[0] * H + .9); return [cs, Math.max(cy, waterAt(wave, cs, cz) + .7), cz];
+}
+function swing(s, y, z, back, dt) {
+  const [a, b] = body3; a.x = b.x = s; a.y = y + .45; b.y = y + 1.35; a.z = b.z = z + .15; let k = 0;
+  for (k = .125; k < 1.01; k += .125) if (sees(...outside(s, y, z, back, k))) break;
+  const lost = k > 1, now = Math.min(1, k); blind = clamp(blind + (lost ? dt * 5 : -dt * 1.2)); if (leaving > 0 && !lost) return swung += (0 - swung) * Math.min(1, dt * .8);
+  if (blind > 0 || ride.tubed) { let q = 4; while (q > 1.8 && !sees(s - q, y + .75, z + .55)) q -= .4; tucked += (q - tucked) * Math.min(1, dt * 5); } else tucked = 4;
+  swung += (now - swung) * Math.min(1, dt * (now > swung ? 5 : 1.1)); return camInit ? swung = now : swung;      // out at once, back in slowly
 }
 function moveCamera(dt) {
   if (reeling()) {      // from the water, close enough to read the body; it follows the surfer along but stays level
@@ -446,19 +465,19 @@ function moveCamera(dt) {
   const H = wave.H, s = ride.s, y = ride.pos[1], z = ride.pos[0], tall = smooth(1, .5, camera.aspect);
   // Coming out: no cut to the side, that would go straight through the falling lip. The camera stays on the surfer's tail until
   // it is out in the open too, and only then drifts back to its usual place.
-  if (ride.tubed) leaving = 1; else if (ride.state === 'wipe' || camInit) leaving = 0; else if (leaving > 0) { const x = wave.sn(cam.x); leaving -= dt * (lipReach(x, wave.hollowS(cam.x)) < .05 ? 2.2 : .3); }
+  if (ride.tubed) leaving = 1; else if (ride.state === 'wipe' || camInit) leaving = 0; else if (leaving > 0) { const x = wave.sn(cam.x); leaving -= dt * (!sees(cam.x, cam.y, cam.z) ? 6 : lipReach(x, wave.hollowS(cam.x)) < .05 ? 2.2 : .3); }
   fresh = leaving > 0 ? 1 : Math.max(0, fresh - dt * .4);
-  inside += ((ride.tubed || leaving > 0 ? 1 : 0) - inside) * Math.min(1, dt * (ride.tubed ? 2.6 : lerp(3.4, 1.3, fresh)));
-  const back = ride.state === 'wipe' ? -4 : lerp((5.5 + tall * 1.6) * T.camDist, 4.0 * lerp(1, T.camDist, .5), inside), round = ride.state === 'wipe' ? 0 : swing(s, back, dt) * (1 - inside);
-  let cs = lerp(s - back, s - Math.min(back, 2.6), round);
-  let cz = lerp(Math.max(z + 3.2, H * .85), z + .55, inside), cy = lerp(lerp(y, H * .36, .6) + 1.05, y + .75, inside);
+  const riding = ride.state === 'ride' || ride.state === 'float', hid = riding && blind > .5;
+  inside += ((ride.tubed || leaving > 0 || hid ? 1 : 0) - inside) * Math.min(1, dt * (ride.tubed ? 4.2 : hid ? 5 : lerp(3.4, 1.3, fresh)));
+  if (ride.state !== 'wipe') swing(s, y, z, (5.5 + tall * 1.6) * T.camDist, dt);
+  // From the open into the barrel and back the camera has to cross the falling lip. It never rests in between: where the way
+  // there shows no surfer, it skips ahead until they are in sight.
+  const A = outside(s, y, z, (5.5 + tall * 1.6) * T.camDist, swung), B = [s - tucked * lerp(1, T.camDist, .5), y + .75 + T.camHeight * .2, z + .55 + T.camSide * .2], goal = ride.tubed || leaving > 0 || hid ? 1 : 0, at = k => sees(lerp(A[0], B[0], k), lerp(A[1], B[1], k), lerp(A[2], B[2], k));
+  if (riding && Math.abs(goal - inside) > .02) for (let k = inside, n = 0; n < 10; n++) { if (at(k)) { inside = k; break; } k += clamp(goal - k, -.125, .125); }
+  let cs = lerp(A[0], B[0], inside), cy = lerp(A[1], B[1], inside), cz = lerp(A[2], B[2], inside);
   if (ride.state === 'air') cy += .5;
-  cz += T.camSide * (1 - inside * .8); cy += T.camHeight * (1 - inside * .8);
-  cz += round * H * 1.75; cy += round * H * .18;
   if (idle()) { cz += mode === 'menu' ? .6 : 2.2; cy += .3; }
   const down = ride.state === 'wipe'; if (down) { cs = lerp(s, Math.max(s, -2.4 * H), smooth(.5, 2.2, ride.stateT)) - 2.5; cz = H * 3.5 + 2; cy = H * 1.25 + 1.4; }
-  const sn = wave.sn(cs), h = wave.hollowS(cs), size = wave.size(wave.broke + cs);
-  if (inside < .5) { const tip = lipAt(sn, 1, h); if (sn < 0) cz = Math.max(cz, tip[0] * H + .9); cy = Math.max(cy, heightAt(sn, cz / H, h) * H * size + .7); }
   want.set(cs, cy, cz); aim.set(s + lerp(4.2, 7, inside) * T.camLead, lerp(y, H * .45, .5) + lerp(.6, .35, inside), lerp(z - .3, z + 1.4, inside));
   const film = T.beach && !down; if (film) { const far = (H * 2.6 + 7 + tall * 5) * T.camDist; want.set(s + 1.5 * T.camLead, H * .55 + 1.2 + T.camHeight, far + T.camSide); aim.set(s + .8 * T.camLead, lerp(y, H * .45, .45) + .3, 0); }
   if (film !== wasFilm) { wasFilm = film; camInit = true; }
@@ -474,7 +493,8 @@ function moveCamera(dt) {
   if (mode === 'menu' && !tuning && !down) { aim.set(s + .9, y + .35, z); if (inside < .5) { want.x = s - 4.2; want.z = Math.max(want.z, z + 4.8); } }      // the start screen is a portrait: the surfer stays in the open part of the picture
   if (pose || mode === 'menu' && !tuning && !down) turned();
   if (camInit) { cam.copy(want); look.copy(aim); camInit = false; }
-  const fd = dt * (spin.on ? 3.5 : T.camFollow) * (ride.foamy ? 3.2 : down ? 1.7 : 1); cam.x += (want.x - cam.x) * Math.min(1, fd * 5); cam.y += (want.y - cam.y) * Math.min(1, fd * 4); cam.z += (want.z - cam.z) * Math.min(1, fd * 4.5); look.lerp(aim, Math.min(1, fd * 6));
+  lostT = mode === 'play' && riding && !film && !sees(cam.x, cam.y, cam.z) && sees(want.x, want.y, want.z) ? lostT + dt : 0;
+  const fd = dt * (spin.on ? 3.5 : T.camFollow) * (ride.foamy ? 3.2 : down ? 1.7 : lostT > .04 ? 5 : 1); cam.x += (want.x - cam.x) * Math.min(1, fd * 5); cam.y += (want.y - cam.y) * Math.min(1, fd * 4); cam.z += (want.z - cam.z) * Math.min(1, fd * 4.5); look.lerp(aim, Math.min(1, fd * 6));
   const fov = clamp(lerp(76, 60, smooth(.5, 1.7, camera.aspect)) + T.camFov, 25, 110); if (Math.abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   shake = Math.max(ride.state === 'wipe' ? .25 * Math.max(0, 1 - ride.stateT) : 0, inside * .025) * T.camShake;
   camera.position.copy(cam); camera.position.x += Math.sin(clock * 31) * shake * .4; camera.position.y += Math.sin(clock * 27) * shake * .5;
@@ -502,7 +522,7 @@ function sprayFromRail(dt) {
 }
 
 // --- loop ---
-let last = 0, acc = 0, slowFrames = 0, frames = 0, spent = 0, trial = null, settled = false;
+let last = 0, acc = 0, slowFrames = 0, frames = 0, spent = 0, trial = null, settled = false, born = 0;
 // A new move plays in slow motion, and time all but stops while you read each new step. It speeds up as you land it.
 function lessonPace(dt) {
   if (!task?.demo) return 1; const c = task.coach, L = T.lessonSpeed, full = Math.max(L, .85); if (task.cheer > 0) task.cheer -= dt;
@@ -523,6 +543,7 @@ function advance(dt, control) {
   if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : 1.9)) result(); }
   }
   if (reelOn && reel.stop) slow = 0;
+  way.update(ride, mode === 'play' && !task?.demo && shutting() > 0 && !deepIn(), clock, dt);
   moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); scenery.update(wave, clock, camera.position);
   { const f = ride.state === 'wipe' && rider.fall; if (f?.splash) { const c = rider.C; if (f.splash > .6) foam.burst(c.x, c.y, c.z, phone ? 12 : 20, .9); for (let i = 0; i < 26; i++) foam.drop(c.x, c.y, c.z, .02 + Math.random() * .05, wave.peel + Math.random() * 5 - 2.5, 2 + Math.random() * 4, Math.random() * 5 - 1.5, .5 + Math.random() * .5); audio.whoosh(.9); } if (f && f.wet > .5 && f.wet < 1.15) for (let k = dt * slow * (phone ? 16 : 26); k > Math.random(); k--) foam.puff(rider.C.x + Math.random() * 2.4 - 1.2, rider.C.y - .15, rider.C.z + Math.random() * 1.4 - .9, .16 + Math.random() * .3, wave.peel + Math.random() * 2 - 1, .5 + Math.random(), 2.2 + Math.random(), .5 + Math.random() * .5); }
   rain.update(scenery.look.rain || 0, dt * slow, wave.peel, inside);
@@ -535,8 +556,8 @@ function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (paused && !tuning || document.hidden) return;
   // Too slow? Try fewer pixels, and keep that only if it really made the frames come faster. A phone held at 30 frames
   // a second by its battery saver gains nothing from it and would just look coarse.
-  if (raw < .2) { spent += raw; if (raw > .024) slowFrames++; frames++; }
-  if (frames >= 90) { const avg = spent / frames; if (trial) { if (avg > trial.avg * .88) { ratio = trial.ratio; settled = true; resize(); } trial = null; } else if (!settled && slowFrames > 45 && ratio > .9) { trial = { avg, ratio }; ratio = Math.max(.9, ratio * .68); resize(); } frames = slowFrames = spent = 0; }
+  if (raw < .2 && now - (born ||= now) > 1600) { spent += raw; if (raw > .024) slowFrames++; frames++; }
+  if (frames >= (trial || known !== null ? 90 : 45)) { const avg = spent / frames; if (trial) { if (avg > trial.avg * .88) { ratio = trial.ratio; settled = true; resize(); } else try { localStorage.setItem(PIXELS, JSON.stringify({ ratio, at: Date.now() })); } catch {} trial = null; } else if (!settled && slowFrames > frames / 2 && ratio > .9) { trial = { avg, ratio }; ratio = Math.max(.9, ratio * .68); resize(); } frames = slowFrames = spent = 0; }
   if (still) { /* a comment is being placed: nothing moves */ } else if (frozen || paused || posing() && mode !== 'play') { const d = clamp(raw, .001, .05); if (looking()) { env.uTime.value += d; rain.update(scenery.look.rain || 0, d, 0, inside); scenery.update(wave, env.uTime.value, camera.position); } moveCamera(d); rider.update(ride, 0); water.update(wave, d); } else advance(clamp(raw, .001, .05));      // while tuning mid-ride the wave holds still but still shows every change
   renderer.render(scene, camera); if (reeling()) drawReel(); if (tape && mode === 'play' && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH }));
 }
@@ -554,7 +575,7 @@ $('mClip').addEventListener('click', () => { if (reel && !notes.on) reel.stop = 
 $('bGo').addEventListener('click', cardGo); $('bShow').addEventListener('click', cardShow);
 $('tuneBtn').addEventListener('click', () => tune(true)); $('toLight').addEventListener('click', () => tune(true, 'Light')); $('tuneClose').addEventListener('click', () => tune(false)); $('live').addEventListener('change', e => { if (mode === 'play' && !paused && !card) { hold(!e.target.checked); e.target.blur(); } });
 $('resetAll').addEventListener('click', () => { load({}); drawTune(); }); $('copy').addEventListener('click', async () => { const c = $('code'); c.hidden = false; c.select(); let ok = false; try { await navigator.clipboard.writeText(c.value); ok = true; } catch {} $('copy').textContent = ok ? 'Copied' : 'Select and copy below'; setTimeout(() => { $('copy').textContent = 'Copy my settings'; }, 2500); });
-addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey) tune(!tuning); });
+addEventListener('keydown', e => { if (e.code === 'KeyT' && !notes.on && !e.target.closest?.('input,textarea') && !e.repeat && !e.ctrlKey && !e.metaKey) tune(!tuning); });
 for (const r of document.querySelectorAll('[name=side]')) { r.checked = (r.value === 'right') === flip; r.addEventListener('change', () => { setSide(r.value === 'right'); camInit = true; }); }
 $('who').append(...Object.entries(PEOPLE).map(([id, p]) => { const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'radio', name: 'who', value: id, checked: id === who }), s = document.createElement('span'), pic = Object.assign(new Image(), { src: `img/${id}.webp`, alt: '', id: 'face-' + id }); s.append(pic, Object.assign(document.createElement('b'), { textContent: p.name })); l.append(i, s); i.addEventListener('change', () => setWho(id)); l.addEventListener('click', e => { if (e.target !== i && !spin.moved) { e.preventDefault(); setWho(id); dressUp(); } }); i.addEventListener('keydown', e => { if (e.code === 'Enter') { e.stopPropagation(); dressUp(); } }); return l; })); $('resume').addEventListener('click', () => pause(false)); $('pauseBtn').addEventListener('click', () => pause(true));
 // Full screen, where the browser has it. iPhones only allow it for video, so there the button never shows.
@@ -605,6 +626,7 @@ function useSaved(s) {      // the account knew better than this browser: take i
   if (typeof s.muted === 'boolean') { audio.mute(s.muted); muteText(); } setWho(who); for (const r of document.querySelectorAll('[name=side]')) r.checked = (r.value === 'right') === flip; setSpot(SPOTS[s.spot] ? s.spot : spot, true); store.set('spot', spot); menu(); setTimeout(faces, 300);
 }
 if (STYLES[FACE.style].real) await Promise.race([loadHead(who), new Promise(ok => setTimeout(ok, 5000))]);      // the surfer's own skin and hair before the curtain goes up
-setSpot(spot, true); menu(); if (SPOTS[spot].real) $('spots').scrollLeft = $('go-' + spot).offsetLeft - $('go-pipeline').offsetLeft; connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); setTimeout(() => Object.keys(PEOPLE).forEach(loadHead), 2500);
-if (location.hash === '#debug') window.surf = { spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); renderer.render(scene, camera); }, result, render: () => { renderer.render(scene, camera); if (reeling()) drawReel(); }, reel: () => reel, get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
+{ const kept = store.get('face', ''); if (kept && store.get('faceOf', '') === lookOf(who)) { $('face-' + who).src = kept; redraw.delete(who); } }      // their picture from last time, so the start stays smooth
+setSpot(spot, true); menu(); if (SPOTS[spot].real) $('spots').scrollLeft = $('go-' + spot).offsetLeft - $('go-pipeline').offsetLeft; connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); Object.keys(PEOPLE).forEach((id, i) => setTimeout(() => loadHead(id), 3500 + i * 1500));
+if (location.hash === '#debug') window.surf = { spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); renderer.render(scene, camera); }, result, render: () => { renderer.render(scene, camera); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
 else requestAnimationFrame(frame);

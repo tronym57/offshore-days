@@ -5,11 +5,13 @@ const $ = id => document.getElementById(id);
 
 export function makeNotes({ freeze, thaw, spotAt, scene, report, rewind }) {
   const btn = $('note'), pick = $('pick'), ring = $('pickRing'), form = $('noteForm'); let api = null, on = false, spot = null, open = false, fromApp = false, film = null, i = 0;
-  const show = v => { on = v; document.body.classList.toggle('picking', v); wind(v); if (!v) { ring.hidden = true; form.hidden = true; pick.classList.remove('done'); } };
+  // While the form is open nothing behind it can be tapped or typed into, however the page moves under the keyboard
+  let shut = []; const lock = v => { if (v) { if (!shut.length) shut = [...document.body.children].filter(e => e !== pick && !e.inert && e.tagName !== 'SCRIPT'); } for (const e of shut) e.inert = v; if (!v) shut = []; };
+  const show = v => { on = v; document.body.classList.toggle('picking', v); wind(v); if (!v) { lock(false); ring.hidden = true; form.hidden = true; pick.classList.remove('done'); } };
   const start = () => { if (on) return; freeze(); show(true); };
   const stop = () => { if (!on) return; show(false); open = false; if (fromApp) { fromApp = false; api?.exitMode(); } thaw(); };
   // Words that were typed but not sent are still there the next time
-  const byHand = () => { open = false; $('rewind').hidden = true; pick.classList.add('done'); $('noteAbout').textContent = 'About: ' + spot.label; $('noteCopy').textContent = 'Copy note'; if (report) { if (kept) $('noteText').value = ''; kept = false; form.classList.remove('sent'); askKey(false); } form.hidden = false; $('noteText').focus(); };
+  const byHand = () => { open = false; $('rewind').hidden = true; pick.classList.add('done'); $('noteAbout').textContent = 'About: ' + spot.label; $('noteCopy').textContent = 'Copy note'; if (report) { if (kept) $('noteText').value = ''; kept = false; form.classList.remove('sent'); askKey(false); } form.hidden = false; lock(true); $('noteText').focus(); };
   // --- the last seconds as a strip to slide through. i is the picture shown; one past the last is now ---
   const past = $('past'), bar = $('reelBar'), then = () => film?.pics[i], secs = () => film.end - then().t;
   const shares = () => film ? `Sends ${then() ? 'this moment' : 'a picture of now'} and the seconds around it.` : 'Sends a picture of this moment.';
