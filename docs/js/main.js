@@ -91,7 +91,7 @@ function newWave() {
 }
 function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); if (mode === 'players') drawPlayers(); drawPlayer(); }
 function skipPaddle() { while (ride.state === 'paddle' || ride.state === 'popup') ride.step(1 / 60, bot.input(ride)); }
-function play() { mode = 'play'; tape?.clear(); paused = false; body.dataset.mode = 'play'; input.active = true; closeCard(); frozen = false; document.activeElement?.blur();
+function play() { if (idle() && tape?.idle > 9e4) tape.clear(); mode = 'play'; tape?.event('new wave', SPOTS[spot].name); paused = false; body.dataset.mode = 'play'; input.active = true; closeCard(); frozen = false; document.activeElement?.blur();
   if (task?.challenge) task.goal = new Goal(task.challenge);
   newWave(); if (task?.lesson) { task.coach.go(0); if (!task.lesson.paddle) { skipPaddle(); setUp(ride, task.lesson); $('pops').replaceChildren(); } } tasked(); audio.start(); slow = .4; $('waveNo').textContent = task ? (task.challenge ? 'Challenge' : task.demo ? 'Watch and learn' : 'Practice') : `Wave ${heat.length + 1} of ${HEAT}`;
   if (task?.lesson && !task.demo && (!task.told || task.help)) showCard('step'); }
@@ -356,7 +356,7 @@ function onEvent(kind, e) {
   if (kind === 'out') ending = e.how + '.';
   if (kind === 'land') foam.burst(p[0] - .8, p[1], p[2], 5, .3);
   if (!live) return;
-  tape?.event(kind, typeof e === 'string' ? e : [e?.name, e?.why, e?.how, e?.note].filter(v => typeof v === 'string' && v).join(', '));
+  if (mode === 'play') tape?.event(kind, typeof e === 'string' ? e : [e?.name, e?.why, e?.how, e?.note].filter(v => typeof v === 'string' && v).join(', '));
   task?.coach?.event(kind, e); task?.goal?.event(kind, e);
   if (task?.lesson && (kind === 'move' || kind === 'takeoff') && !(typeof task.lesson.goal !== 'function' && task.lesson.goal.includes(e.air || e.name))) return;      // in a lesson only the move you are learning gets called out
   if (kind === 'move') { if (e.name !== 'Bottom turn' || taught < 2) pop(e.name, e.note || (e.combo ? `Link ×${e.combo + 1}` : ''), e.pts > 2.2); audio.chime(e.combo + (e.pts > 3 ? 2 : 0)); if (e.pts > 1.5) audio.whoosh(.5); }
@@ -538,7 +538,7 @@ function frame(now) {
   if (raw < .2) { spent += raw; if (raw > .024) slowFrames++; frames++; }
   if (frames >= 90) { const avg = spent / frames; if (trial) { if (avg > trial.avg * .88) { ratio = trial.ratio; settled = true; resize(); } trial = null; } else if (!settled && slowFrames > 45 && ratio > .9) { trial = { avg, ratio }; ratio = Math.max(.9, ratio * .68); resize(); } frames = slowFrames = spent = 0; }
   if (still) { /* a comment is being placed: nothing moves */ } else if (frozen || paused || posing() && mode !== 'play') { const d = clamp(raw, .001, .05); if (looking()) { env.uTime.value += d; rain.update(scenery.look.rain || 0, d, 0, inside); scenery.update(wave, env.uTime.value, camera.position); } moveCamera(d); rider.update(ride, 0); water.update(wave, d); } else advance(clamp(raw, .001, .05));      // while tuning mid-ride the wave holds still but still shows every change
-  renderer.render(scene, camera); if (reeling()) drawReel(); if (tape && mode === 'play' && !still && !frozen && !paused) tape.look(flip);
+  renderer.render(scene, camera); if (reeling()) drawReel(); if (tape && mode === 'play' && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH }));
 }
 
 // --- wiring ---
@@ -563,27 +563,34 @@ if (goFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) 
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { for (const b of document.querySelectorAll('.full')) { const t = fullOn() ? 'Leave full screen' : 'Full screen'; if (b.dataset.icon) b.setAttribute('aria-label', t); else b.textContent = t; } });
 // --- comments: freeze the moment, name what was tapped, say what was going on ---
 const at3 = new THREE.Vector3();
-function spotAt(px, py) {
-  const x = flip ? innerWidth - px : px, H = wave.H, L = []; const add = (name, a, b, c, w = 1) => { at3.set(a, b, c).project(camera); if (at3.z < 1) L.push([name, Math.hypot((at3.x + 1) / 2 * innerWidth - x, (1 - at3.y) / 2 * viewH - py) / w]); };
+// What is where in the picture now: [name, x, y, reach], as the player sees it
+function spotList() {
+  const H = wave.H, L = []; const add = (name, a, b, c, w = 1) => { at3.set(a, b, c).project(camera); if (at3.z < 1) L.push([name, (flip ? 1 - at3.x : at3.x + 1) / 2 * innerWidth, (1 - at3.y) / 2 * viewH, w]); };
   if (rider.group.visible) { const J = rider.J, C = rider.C, F = rider.F; for (const [n, k] of [['surfer, head', 'head'], ['surfer, body', 'chest'], ['surfer, hips and legs', 'hip'], ['surfer, front hand', 'hf'], ['surfer, back hand', 'hb'], ['surfer, front knee', 'kf'], ['surfer, back knee', 'kb']]) add(n, J[k].x, J[k].y, J[k].z, 2.4); for (const f of [-.8, -.4, 0, .4, .8]) add(f < -.5 ? 'board, tail' : f > .5 ? 'board, nose' : 'board', C.x + F.x * f, C.y + F.y * f, C.z + F.z * f, 2.2); for (const b of [1.5, 2.5, 3.5]) { const q = ride.point(ride.s - b, clamp(ride.u, -1, 1)); add('spray and track behind the board', ride.s - b, q[1], q[0], 1.4); } }
   for (let s = -8; s <= 9; s += .5) for (const u of [-1, -.5, 0, .25, .5, .75, 1]) { const q = ride.point(s * H, u), h = wave.hollowS(s * H); add(s < lerp(-1, -5, h) ? 'whitewater' : u < 0 ? 'flat water in front of the wave' : s < -.1 && h > .5 ? 'inside of the barrel' : u === 1 ? 'lip of the wave' : 'face of the wave', s * H, q[1], q[0]); }
-  L.sort((a, b) => a[1] - b[1]); const [name, d] = L[0] || ['', 1e9]; return d < 70 ? name : py < viewH * .45 ? 'sky and scenery' : 'water';
+  return L;
+}
+function spotAt(px, py, L = spotList()) {
+  let name = '', d = 1e9; for (const [n, x, y, w] of L) { const e = Math.hypot(x - px, y - py) / w; if (e < d) { d = e; name = n; } } return d < 70 ? name : py < viewH * .45 ? 'sky and scenery' : 'water';
 }
 function sceneNow() {
   const l = task?.lesson, c = task?.coach, screen = { menu: 'start screen', learn: `lesson page for ${lesson.name}`, goals: 'challenges list', players: 'players page', result: 'result screen', pause: 'pause screen' }[mode === 'play' && paused && !wasLive ? 'pause' : mode];
   const title = screen || (l ? `${l.name} ${task.demo ? 'demo' : 'lesson'}, step ${Math.min(c.i + 1, l.steps.length)} ${l.steps[c.i]?.name || ''}` : task?.challenge ? `challenge ${task.challenge.name}` : `free surf at ${SPOTS[spot].name}`);
   const diff = Object.entries(T).filter(([k, v]) => v !== DEFAULTS[k]).map(([k, v]) => k + '=' + v).join(' ');
-  return { title, detail: `${SPOTS[spot].name}, breaking ${flip ? 'right' : 'left'}, ${who} wearing ${Object.values(wear[who] || {}).join(' ') || 'own'}, light ${light}. ${ride.state}${ride.tubed ? ' in tube' : ''} t=${ride.t.toFixed(1)}s s/H=${(ride.s / wave.H).toFixed(2)} u=${ride.u.toFixed(2)} head=${ride.head.toFixed(2)} turn=${ride.turn.toFixed(1)} v=${ride.v.toFixed(1)} hollow=${wave.hollowS(ride.s).toFixed(2)} input x=${lastIn.x.toFixed(1)} y=${lastIn.y.toFixed(1)} act=${+!!lastIn.act}. Last moves: ${ride.moves.slice(-3).map(m => m.name).join(', ') || 'none'}. ${innerWidth}x${viewH} ${body.classList.contains('touch') ? 'touch' : 'keys'}${diff ? '. Settings: ' + diff : ''}` };
+  return { title, detail: `${SPOTS[spot].name}, breaking ${flip ? 'right' : 'left'}, ${who} wearing ${Object.values(wear[who] || {}).join(' ') || 'own'}, light ${light}. ${shown.tip ? `tip "${shown.tip}". ` : ''}${ride.state}${ride.tubed ? ' in tube' : ''} t=${ride.t.toFixed(1)}s s/H=${(ride.s / wave.H).toFixed(2)} u=${ride.u.toFixed(2)} head=${ride.head.toFixed(2)} turn=${ride.turn.toFixed(1)} v=${ride.v.toFixed(1)} hollow=${wave.hollowS(ride.s).toFixed(2)} input x=${lastIn.x.toFixed(1)} y=${lastIn.y.toFixed(1)} act=${+!!lastIn.act}. Last moves: ${ride.moves.slice(-3).map(m => m.name).join(', ') || 'none'}. ${innerWidth}x${viewH} ${body.classList.contains('touch') ? 'touch' : 'keys'}${diff ? '. Settings: ' + diff : ''}` };
 }
 let wasLive = false;
 // Everything Claude needs to see what the player saw. The game is drawn once more, so that its picture can be copied.
-function report(words, about, at) {
-  const a = sceneNow(), inset = ['t', 'b', 'l', 'r'].map(k => { const e = document.createElement('i'); e.style.cssText = `position:fixed;height:env(safe-area-inset-${{ t: 'top', b: 'bottom', l: 'left', r: 'right' }[k]},0px)`; document.body.append(e); const h = e.offsetHeight; e.remove(); return h; });
+function report(words, about, at, i) {
+  const then = tape.pics[i], a = then?.about || sceneNow(), inset = ['t', 'b', 'l', 'r'].map(k => { const e = document.createElement('i'); e.style.cssText = `position:fixed;height:env(safe-area-inset-${{ t: 'top', b: 'bottom', l: 'left', r: 'right' }[k]},0px)`; document.body.append(e); const h = e.offsetHeight; e.remove(); return h; });
   const o = { words, about, at, detail: `${a.title}. ${a.detail}`, screen: `screen ${screen.width}x${screen.height}, page ${innerWidth}x${innerHeight}, drawn ${viewH}, doc ${page.clientHeight}, edges ${inset.join('/')}, ${navigator.standalone ? 'home screen' : matchMedia('(display-mode: browser)').matches ? 'browser' : 'app'}, pixels ${ratio.toFixed(2)}, ${(navigator.userAgent.match(/OS [\d_]+|Android [\d.]+/) || ['desktop'])[0]}` };
-  const ui = screenNow(viewH); renderer.render(scene, camera); const now = tape.now(flip); if (!tape.fresh) tape.clear();
+  if (then) return { image: tape.sheet({ ...o, now: then.c, ui: { w: then.w, h: then.h, boxes: [] } }, i), log: tape.log(o, i) };
+  const ui = screenNow(viewH); renderer.render(scene, camera); const now = tape.now(flip); if (!rewindable()) tape.clear();
   return { image: tape.sheet({ ...o, now, ui }), log: tape.log(o) };
 }
-const notes = makeNotes({ spotAt, scene: sceneNow, report: tape && report, about: () => tape?.fresh && tape.count > 1 ? `Sends a picture of this moment and the last ${Math.round(tape.seconds)} seconds of your ride.` : 'Sends a picture of this moment.', freeze() { still = true; wasLive = mode === 'play' && !paused && !card; if (mode === 'play' && !paused && !tuning) hold(true); }, thaw() { still = false; if (!tuning && mode === 'play' && !paused && !card) { hold(false); if (wasLive) pause(true); } wasLive = false; } });
+const rewindable = () => tape?.pics.length > 3 && (mode === 'play' || mode === 'result' || tape.idle < 9e4);
+// back: how many seconds before the button to start from. Nobody taps in time.
+const notes = makeNotes({ spotAt, scene: sceneNow, report: tape && report, rewind: () => rewindable() ? { pics: tape.pics, end: tape.time, events: tape.events, back: mode === 'play' ? 2 : 0 } : null, freeze() { still = true; wasLive = mode === 'play' && !paused && !card; if (mode === 'play' && !paused && !tuning) hold(true); }, thaw() { still = false; if (!tuning && mode === 'play' && !paused && !card) { hold(false); if (wasLive) pause(true); } wasLive = false; } });
 const muteText = () => { for (const b of document.querySelectorAll('.mute')) b.textContent = audio.muted ? 'Sound off' : 'Sound on'; }; muteText();
 for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => { audio.mute(!audio.muted); store.set('muted', audio.muted); muteText(); });
 input.on(k => { if (notes.on) return; if (tuning) { if (k === 'pause') tune(false); return; } if (card) { if (k === 'confirm') cardGo(); else if (k === 'pause') menu('learn'); return; } if (k === 'pause') pause(!paused); else if (k === 'blur' && mode === 'play' && !paused) pause(true); else if (k === 'confirm') { if (mode === 'result') next(); else if (mode === 'menu') { heat = []; play(); } else if (paused) pause(false); } });
