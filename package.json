@@ -7,6 +7,7 @@
   "scripts": {
     "start": "python3 -m http.server 8080 -d docs",
     "release": "node tools/release.mjs",
+    "feedback": "node tools/feedback.mjs",
     "check": "node tools/release.mjs --check"
   }
 }

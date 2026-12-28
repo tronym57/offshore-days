@@ -1,5 +1,6 @@
 // Comment on anything. Press the button, the wave holds still, tap what you mean: Claude's own comment box opens on that
-// spot, with a line about what was going on. Outside Claude a small form shares the note, a picture and the last seconds.
+// spot, with a line about what was going on. Outside Claude a small form sends the note, a picture and the last seconds to a gist.
+import { gist, KEY_PAGE } from './gist.js';
 const $ = id => document.getElementById(id);
 
 export function makeNotes({ freeze, thaw, spotAt, scene, report, about: shares }) {
@@ -7,7 +8,7 @@ export function makeNotes({ freeze, thaw, spotAt, scene, report, about: shares }
   const show = v => { on = v; document.body.classList.toggle('picking', v); if (!v) { ring.hidden = true; form.hidden = true; pick.classList.remove('done'); } };
   const start = () => { if (on) return; freeze(); show(true); };
   const stop = () => { if (!on) return; show(false); open = false; if (fromApp) { fromApp = false; api?.exitMode(); } thaw(); };
-  const byHand = () => { open = false; pick.classList.add('done'); $('noteAbout').textContent = 'About: ' + spot.label; $('noteText').value = ''; $('noteCopy').textContent = report ? 'Share with Claude' : 'Copy note'; $('noteWhat').textContent = report ? shares() : ''; form.hidden = false; $('noteText').focus(); };
+  const byHand = () => { open = false; pick.classList.add('done'); $('noteAbout').textContent = 'About: ' + spot.label; $('noteText').value = ''; $('noteCopy').textContent = 'Copy note'; if (report) { kept = false; form.classList.remove('sent'); $('gistCopy').textContent = 'Copy link for Claude'; $('gistCopy').hidden = !gist.link; askKey(false); } form.hidden = false; $('noteText').focus(); };
   const cut = (s, n) => { while (new TextEncoder().encode(s).length > n) s = s.slice(0, -1); return s; };
 
   // What did they touch? A button or a line of text, or something out on the water.
@@ -30,14 +31,24 @@ export function makeNotes({ freeze, thaw, spotAt, scene, report, about: shares }
   });
   btn.addEventListener('click', start); $('pickStop').addEventListener('click', stop);
   addEventListener('keydown', e => { if (on && e.key === 'Escape') { e.stopImmediatePropagation(); stop(); } }, true);
-  // The phone's own share sheet takes the picture and the numbers to the Claude app. It has to open within the tap itself.
-  function share() {
-    const words = $('noteText').value.trim(), r = report(words, spot.label, spot.at), raw = atob(r.image.toDataURL('image/jpeg', .86).split(',')[1]), bytes = Uint8Array.from(raw, c => c.charCodeAt(0)), when = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
-    const pic = new File([bytes], `offshore-days-${when}.jpg`, { type: 'image/jpeg' }), txt = new File([r.log], `offshore-days-${when}.txt`, { type: 'text/plain' }), say = $('noteWhat'), sets = [[pic, txt], [pic]].map(files => ({ files })), can = sets.find(d => navigator.canShare?.(d));
-    if (can) return navigator.share(can).then(stop, e => { say.textContent = e.name === 'AbortError' ? 'Not shared. Your note is still here.' : 'Sharing did not work. Please try again.'; });
-    for (const f of [pic, txt]) { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); } say.textContent = 'Saved a picture and a text file. Add both to your chat with Claude.';
+  // Into the player's own gist. The first time it asks for a key, with the note still in place.
+  const say = t => { $('noteWhat').textContent = t; }, WHY = { offline: 'No connection. It will be sent when you open the game online.', key: 'GitHub did not accept the key. Paste a new one.', rights: 'The key may not write gists. Make one with the Gists permission.', refused: 'GitHub refused this report. It is kept on this phone.', busy: 'GitHub is busy. It will be sent the next time you open the game.' };
+  const askKey = (v, why = '') => { $('gistSetup').hidden = !v; $('noteText').hidden = $('noteAbout').hidden = v; $('noteCopy').textContent = v ? 'Connect and send' : 'Send feedback'; say(why || (v ? '' : shares())); if (v) $('gistKey').value = ''; $('gistMore').hidden = v || !gist.ready; };
+  let kept = false, sending = false;
+  async function send() {
+    if (sending) return; sending = true; const b = $('noteCopy'); b.disabled = true;
+    try {
+      if (!gist.ready && !$('gistKey').value.trim()) return askKey(true);
+      if (!$('gistSetup').hidden) { b.textContent = 'Connecting…'; await gist.connect($('gistKey').value); askKey(false); }
+      b.textContent = 'Sending…'; if (!kept) { const p = report($('noteText').value.trim(), spot.label, spot.at); await gist.add(p.log, p.image.toDataURL('image/jpeg', .8).split(',')[1]); kept = true; }
+      await gist.send(); done('Sent. Tell Claude to pull your feedback.');
+    } catch (e) {
+      if (['key', 'rights'].includes(e.kind)) { gist.forget(); askKey(true, WHY[e.kind]); } else if (kept) done(WHY[e.kind] || WHY.busy); else { say(e.kind === 'offline' ? 'No connection. Try again when you are online.' : 'That did not work. Please try again.'); b.textContent = $('gistSetup').hidden ? 'Send feedback' : 'Connect and send'; }
+    } finally { sending = false; b.disabled = false; }
   }
-  form.addEventListener('submit', async e => { e.preventDefault(); if (report) return share(); const a = scene(), t = $('noteText'), all = `${t.value.trim()}\n\nAbout: ${spot.label}\n${a.title}. ${a.detail}`; try { await navigator.clipboard.writeText(all); } catch { t.value = all; t.select(); $('noteCopy').textContent = 'Select and copy'; return; } $('noteCopy').textContent = 'Copied. Paste it in the chat'; });
+  const done = t => { form.classList.add('sent'); $('noteText').hidden = true; $('noteAbout').hidden = true; $('gistMore').hidden = !gist.link; $('gistCopy').hidden = !gist.link; say(t); $('noteCopy').textContent = 'Back to the game'; };
+  if (report) { $('gistLink').href = KEY_PAGE; $('gistCopy').addEventListener('click', async () => { let ok = false; try { await navigator.clipboard.writeText(gist.link); ok = true; } catch {} $('gistCopy').textContent = ok ? 'Link copied' : gist.link; }); $('gistForget').addEventListener('click', () => { gist.forget(); askKey(false, 'GitHub is disconnected on this phone.'); }); }
+  form.addEventListener('submit', async e => { e.preventDefault(); if (report) return form.classList.contains('sent') ? stop() : send(); const a = scene(), t = $('noteText'), all = `${t.value.trim()}\n\nAbout: ${spot.label}\n${a.title}. ${a.detail}`; try { await navigator.clipboard.writeText(all); } catch { t.value = all; t.select(); $('noteCopy').textContent = 'Select and copy'; return; } $('noteCopy').textContent = 'Copied. Paste it in the chat'; });
 
   // The comment service arrives a moment after the page, or never
   (async () => {

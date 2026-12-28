@@ -33,8 +33,17 @@ This gives the game a new version number. Without it, phones that already have t
 
 ## Send feedback
 
-Press the speech bubble, tap what you mean and write a note. "Share with Claude" opens the phone's share sheet with a picture
-of that moment and the last nine seconds of the ride, plus a text file with the numbers behind them. Nothing is sent by itself.
+Press the speech bubble, tap what you mean, write a note and send it. The game adds the note, a picture of the moment and the
+last nine seconds of the ride to one secret gist on your own GitHub account. The newest 20 reports are kept.
+
+The first time, it asks for a GitHub key: a fine-grained token with only the account permission "Gists: Read and write".
+The key stays on the phone. A secret gist is not listed anywhere, but anyone with its link can read it.
+
+To fetch the reports into `feedback/`:
+
+```bash
+npm run feedback -- <gist link>
+```
 
 ## Made with
 

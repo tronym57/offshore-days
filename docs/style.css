@@ -250,6 +250,7 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 
 #menu #fresh{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:calc(68px + var(--t));min-height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--coral);color:#fff;font-weight:700;font-size:15px;white-space:nowrap}
 #menu #fresh[hidden]{display:none}
-#noteWhat{margin:0;font-size:14px}#noteWhat:empty{display:none}
+#noteWhat{margin:0;font-size:14px}#noteWhat:empty{display:none}#noteForm [hidden]{display:none!important}.sent #noteWhat{font-size:16px;font-weight:700}#gistSetup{display:grid;gap:8px;font-size:15px;line-height:1.4}#gistSetup b{font-size:19px}#gistSetup ol{margin:0;padding-left:20px;display:grid;gap:4px}#gistSetup a{color:var(--coral);font-weight:700}#gistKey{width:100%;min-height:44px;padding:0 10px;font:500 16px/1.4 "Zen Maru Gothic",sans-serif;color:var(--ink);background:#fff;border:var(--edge);border-radius:10px;user-select:text;-webkit-user-select:text;touch-action:auto}#gistMore{display:flex;justify-content:space-between;gap:8px}#gistMore button{background:none;color:#566765;font-size:14px;font-weight:700;min-height:44px;padding:0;text-decoration:underline}
+@media(max-height:520px){#gistSetup b{display:none}#noteForm{gap:5px;padding:10px 14px;max-height:calc(100% - 20px);overflow-y:auto}}
 /* Home Screen on an iPhone: everything hangs on a page as high as the screen, not on the shorter one the phone reports */
 .short,.short body{height:var(--full)}.short body{position:absolute;top:0;left:0;width:100%;contain:layout}
