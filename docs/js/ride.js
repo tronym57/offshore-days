@@ -82,7 +82,7 @@ export class Ride {
       if (a.call === 'snap') this.award('Snap', 2.4, q, where); else if (a.call === 'lip') this.award('Re-entry', 2.4, q * (a.hi > .9 ? 1 : .8), where); else this.award('Carve', 2, speed * lerp(.8, 1.25, a.crit), '');
       return;
     }
-    if (a.hi > .8 && from > 22 && deg > 60) {
+    if (a.hi > .8 && from > 22 && deg > 60 && to > -150) {      // further round than that it is no turn off the top but the first half of a roundhouse, wherever it began
       if (this.dip > .64) return;                              // hanging on the lip is not a turn: it has to come up from below
       this.dip = 1;
       const steep = clamp(from / 60, .6, 1.3), q = speed * pocket * steep;

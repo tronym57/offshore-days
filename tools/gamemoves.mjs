@@ -13,8 +13,7 @@ export function gameMoves(waves = 30) {
   for (const id of ['reef', 'point']) for (let k = 1; k <= waves; k++) {
     const R = rng(k * 7919 + 3), b = new Bot(R), hands = k % 3 === 1 ? cutter() : r => b.input(r), asks = k % 3 === 2, log = []; let name = '', from = 0, tube = 0, round = 0;
     const r = new Ride(new Wave(SPOTS[id], R), (e, d) => { if (e === 'move') name = d.name; }), judge = r.judgeArc, note = () => log.push({ head: r.head * DEG, high: height(r), low: Math.min(1, r.crouch) });
-    r.judgeArc = function (a) { name = ''; judge.call(this, a); const n = Math.round(a.t / dt) + 1; if (name === 'Cutback') round = log.length - n; if (name === 'Re-entry' && Math.abs(a.swing) * DEG > 200) name = '';      // the game calls a roundhouse that starts at the lip a re-entry
-      if (name) keep(name, log.slice(name === 'Roundhouse cutback' ? round : -n)); };      // a roundhouse is the cutback and the turn back up
+    r.judgeArc = function (a) { name = ''; judge.call(this, a); const n = Math.round(a.t / dt) + 1; if (name === 'Cutback') round = log.length - n; if (name) keep(name, log.slice(name === 'Roundhouse cutback' ? round : -n)); };      // a roundhouse is the cutback and the turn back up
     for (let i = 0; i < 9000 && !['wipe', 'out'].includes(r.state); i++) {
       const was = r.state, inside = r.tubed, call = asks && was === 'ride' && !inside && i % 180 === 0 ? { x: 0, y: 0, act: false, call: ['snap', 'lip', 'carve'][Math.floor(R() * 3)] } : null; name = '';
       r.step(dt, r.call ? { x: 0, y: 0, act: false } : call || hands(r));
