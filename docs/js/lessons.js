@@ -141,7 +141,7 @@ export function setUp(r, lesson) {
 const CUT = { takeoff: [1, .9, 1, .6, 2.5, 1.2, 6.5], pump: [2, .1, -.1, .6, 1.5, .8, 7], bottom: [1, .3, .55, .5, 1, 1, 7], snap: [3, .4, .6, .45, 1, .9, 7], choose: [0, .1, .5, .7, 1, 1, 7.5], cutback: [1, .25, .3, .55, .5, 1, 7.5], floater: [1, .25, .6, .55, 1, 1, 7.5], tube: [1, .8, .6, .7, 5.5, .3, 4.5], air: [3, .5, .5, .5, 1, 1.2, 8], reverse: [3, .5, .5, .5, 1, 1.2, 8], grab: [3, .4, .5, .4, 1.6, .7, 6], oop: [3, .5, .5, .5, 1, 1.2, 8], flip: [3, .4, .5, .4, 1, 1.2, 7] };
 const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 export function opening(spot, l, seed, emit) {
-  const w = new Wave({ ...spot, sections: l.sections, patience: l.patience ?? 1.4 }, seeded(seed)), r = new Ride(w, emit);
+  const w = new Wave({ ...spot, chop: 0, sections: l.sections, patience: l.patience ?? 1.4 }, seeded(seed)), r = new Ride(w, emit);
   if (!l.paddle) { while (r.state === 'paddle' || r.state === 'popup') r.step(1 / 90, { x: 0, y: 0, act: r.s < 7 }); setUp(r, l); } return [w, r];
 }
 export function film(spot, l) {

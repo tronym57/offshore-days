@@ -10,6 +10,7 @@
 // Heading: 0 is straight down the line, positive points up the face, negative points down it.
 import { T } from './tune.js';
 import { FEEL } from './boards.js';
+import { Bumps } from './bumps.js';
 import { clamp, lerp, smooth, face, heightAt, lipAt, lipReach, faceUnder, lipLine, bend, unbend } from './wave.js';
 
 const G = 9.8, DEG = Math.PI / 180;
@@ -25,7 +26,7 @@ export class Ride {
     this.t = 0; this.stateT = 0; this.rideT = 0; this.vMax = 0;
     this.s = 15 + 3.1 * (wave.lead || 0); this.u = .8; this.v = 5; this.head = -.5; this.course = -.5; this.turn = 0;
     this.top = 0; this.revert = 0; this.whirl = 0; this.grab = 0; this.grabKind = ''; this.flip = 0; this.kick = 0; this.pos = [0, 0]; this.normal = [0, 1]; this.slope = 0;
-    this.crouch = 0; this.lean = 0; this.act = false; this.spray = 0;
+    this.crouch = 0; this.lean = 0; this.act = false; this.spray = 0; this.bumps = new Bumps(); this.bob = this.tip = this.rock = this.jolt = this.give = 0; this.gusts = 1;
     this.points = 0; this.moves = []; this.combo = 0; this.vibe = 0; this.line = null; this.best = null; this.quiet = 9;
     this.sign ??= ''; this.ready = false; this.wishT = 0; this.sig = ''; this.laid = 0; this.laidT = 0; this.arch = 0; this.archT = 0; this.archTube = 0;
     this.tubeT = 0; this.tubed = false; this.tubeDepth = 0; this.foamT = 0; this.bestTube = 0;
@@ -186,7 +187,7 @@ export class Ride {
     w.broke += w.peel * dt;
     if (live && this.state !== 'wipe' && this.state !== 'out') { this.rideT += dt; this.vMax = Math.max(this.vMax, this.v); }
     this.spray = Math.max(0, this.spray - dt * 4);
-    this.signing(dt, input); this[this.state](dt, input, pressed, released); this.flowing(dt);
+    this.signing(dt, input); this[this.state](dt, input, pressed, released); this.flowing(dt); this.bumps.step(this, dt);
     if (this.state !== 'ride') { this.comp = this.crouch; this.compV = 0; this.drive = 0; this.foot *= 1 - Math.min(1, dt * 4); }
     this.top = clamp(this.top + (this.state === 'float' || this.state === 'out' ? dt * 4 : -dt * 3.2)); this.revert -= this.revert * Math.min(1, dt * 5); this.whirl = Math.max(0, this.whirl - dt * (this.whirled === 'carve' ? 5.6 : 7.4)); if (this.state !== 'air') { this.grab = Math.max(0, this.grab - dt * 7); this.kick = 0; }
     if (this.state !== 'air') this.place();
@@ -415,7 +416,7 @@ export class Ride {
     if (this.arc && this.arc.dir < 0 && this.arc.hi > .55 && this.arc.swing < -.85 && this.arc.s < DEEP * H && sn < DEEP && !covered && this.t - (this.climbed ?? -9) > 1.8) return this.wipe('Too deep for that turn. The whitewater got you');
     const power = Math.abs(this.turn) * this.v / 26;
     if (Math.abs(x) > .25 && !this.tubed) this.spray = Math.max(this.spray, clamp(power * (this.u > .7 ? 1.4 : .8) * lerp(.6, 1.35, this.u > .6 ? this.crit : .5)));
-    this.crouch = this.comp;
+    this.crouch = clamp(this.comp + this.give, -.04, 1);
     this.lean += (clamp(-this.turn * this.v / 21, -1, 1) - this.lean) * Math.min(1, dt * 9);
   }
 

@@ -11,31 +11,31 @@ export function gouache(L) { return { ...L, sky: L.sky.map(c => calm(c, .84)), h
 // disc: how strongly the sun or moon shows. halo: glow round it. deck: a lid of grey cloud. stars, rain: 0..1.
 export const LIGHTS = {
   morning: {
-    name: 'Morning', sky: ['#6fa9e0', '#f3cfc6', '#fff0c9'], haze: '#fbe3d2', shadow: '#a39bcd', glow: '#fff2c4', cloud: '#eebfc4', sun: [.80, .20, -.46], halo: .55, lit: '#fff8ef',
+    name: 'Morning', chop: .7, sky: ['#6fa9e0', '#f3cfc6', '#fff0c9'], haze: '#fbe3d2', shadow: '#a39bcd', glow: '#fff2c4', cloud: '#eebfc4', sun: [.80, .20, -.46], halo: .55, lit: '#fff8ef',
     water: { uDeep: '#22709c', uMid: '#3a9ab3', uLight: '#74cbc6', uGlowW: '#d8f3cf', uLagoon: '#93d3ca', uSky: '#ffdccd', uFoamShade: '#cdc8e6', uSunCol: '#fff4cf' },
   },
   sunny: {
-    name: 'Sunny', sky: ['#0f6fe0', '#4fb6f5', '#cdf1f8'], haze: '#c4eef5', shadow: '#86aede', glow: '#fffbe0', cloud: '#a5cdf0', sun: [.42, .80, -.44], halo: .1,
+    name: 'Sunny', chop: 1, sky: ['#0f6fe0', '#4fb6f5', '#cdf1f8'], haze: '#c4eef5', shadow: '#86aede', glow: '#fffbe0', cloud: '#a5cdf0', sun: [.42, .80, -.44], halo: .1,
     water: { uDeep: '#0672ad', uMid: '#06a0c4', uLight: '#27d2d0', uGlowW: '#8df6da', uLagoon: '#4be6d8', uSky: '#93def8', uFoamShade: '#a2dcf2', uSunCol: '#ffffff' },
   },
   evening: {
-    name: 'Evening', sky: ['#4c74c8', '#f7a765', '#ffd98a'], haze: '#ffcb93', shadow: '#9b7fb2', glow: '#ffdf8e', cloud: '#ef9f80', sun: [.82, .17, -.46], halo: .7, lit: '#fff0d8',
+    name: 'Evening', chop: .8, sky: ['#4c74c8', '#f7a765', '#ffd98a'], haze: '#ffcb93', shadow: '#9b7fb2', glow: '#ffdf8e', cloud: '#ef9f80', sun: [.82, .17, -.46], halo: .7, lit: '#fff0d8',
     water: { uDeep: '#17567f', uMid: '#2a7f8f', uLight: '#62b196', uGlowW: '#e2dd97', uLagoon: '#8fb59a', uSky: '#ffc184', uFoamShade: '#d2b9cf', uSunCol: '#ffe9a0' },
   },
   sunset: {
-    name: 'Sunset', sky: ['#3b3488', '#dd5b86', '#ffb866'], haze: '#f7946f', shadow: '#8568a8', glow: '#ffc27a', cloud: '#a9508c', cloudLit: '#ffb39a', sun: [.86, .075, -.44], halo: 1, lit: '#ffe6da',
+    name: 'Sunset', chop: .8, sky: ['#3b3488', '#dd5b86', '#ffb866'], haze: '#f7946f', shadow: '#8568a8', glow: '#ffc27a', cloud: '#a9508c', cloudLit: '#ffb39a', sun: [.86, .075, -.44], halo: 1, lit: '#ffe6da',
     water: { uDeep: '#2f3479', uMid: '#5d4d9c', uLight: '#b2689f', uGlowW: '#ffb890', uLagoon: '#a566a0', uSky: '#ff9f84', uFoamShade: '#b795cd', uSunCol: '#ffd894' },
   },
   cloudy: {
-    name: 'Cloudy', sky: ['#8ea5b8', '#b3c4d0', '#d9e3e6'], haze: '#d2dee2', shadow: '#a3b2c6', glow: '#eef4f4', cloud: '#a9bac8', cloudLit: '#dfe8ec', sun: [.40, .75, -.50], disc: 0, deck: .75, lit: '#f1f5f6',
+    name: 'Cloudy', chop: 1.3, sky: ['#8ea5b8', '#b3c4d0', '#d9e3e6'], haze: '#d2dee2', shadow: '#a3b2c6', glow: '#eef4f4', cloud: '#a9bac8', cloudLit: '#dfe8ec', sun: [.40, .75, -.50], disc: 0, deck: .75, lit: '#f1f5f6',
     water: { uDeep: '#2b6478', uMid: '#41838f', uLight: '#74ada9', uGlowW: '#bfdccd', uLagoon: '#88b8b2', uSky: '#cbdadf', uFoamShade: '#bccbd6', uSunCol: '#eaf2f2' },
   },
   rainy: {
-    name: 'Rainy', sky: ['#56687a', '#7c8f9d', '#a7b7bd'], haze: '#9dafb6', shadow: '#8494ac', glow: '#d2dee2', cloud: '#61717f', cloudLit: '#8d9da9', sun: [.40, .75, -.50], disc: 0, deck: 1, rain: 1, lit: '#dbe4ea',
+    name: 'Rainy', chop: 1.9, sky: ['#56687a', '#7c8f9d', '#a7b7bd'], haze: '#9dafb6', shadow: '#8494ac', glow: '#d2dee2', cloud: '#61717f', cloudLit: '#8d9da9', sun: [.40, .75, -.50], disc: 0, deck: 1, rain: 1, lit: '#dbe4ea',
     water: { uDeep: '#23505f', uMid: '#366c77', uLight: '#5f9792', uGlowW: '#a2c8b9', uLagoon: '#6b9a98', uSky: '#a2b5bd', uFoamShade: '#9aacba', uSunCol: '#d8e6ea' },
   },
   night: {
-    name: 'Moonlight', sky: ['#081238', '#152c66', '#2f5a9a'], haze: '#274f8a', shadow: '#6a78b4', glow: '#cfe0ff', cloud: '#22396f', cloudLit: '#5470ab', sun: [.66, .34, -.60], halo: .35, stars: 1, moon: 1, lit: '#c3d3f6',
+    name: 'Moonlight', chop: .7, sky: ['#081238', '#152c66', '#2f5a9a'], haze: '#274f8a', shadow: '#6a78b4', glow: '#cfe0ff', cloud: '#22396f', cloudLit: '#5470ab', sun: [.66, .34, -.60], halo: .35, stars: 1, moon: 1, lit: '#c3d3f6',
     water: { uDeep: '#0a2450', uMid: '#114575', uLight: '#2a7d9d', uGlowW: '#86d6dc', uLagoon: '#1f5f86', uSky: '#4a80b8', uFoamShade: '#6d8cc4', uSunCol: '#f2f7ff' },
   },
 };

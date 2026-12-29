@@ -108,7 +108,7 @@ const lookOf = id => JSON.stringify([id, wear[id] || 0, FACE.style]);
 function faces() { for (const id of redraw) { redraw.delete(id); (STYLES[FACE.style].real ? loadHead(id) : Promise.resolve()).then(() => setTimeout(() => { try { const p = $('face-' + id).src = portrait(id); if (id === who) { store.set('face', p); store.set('faceOf', lookOf(id)); if (mode === 'players') drawPlayers(true); } } catch {} }, 30)); return void setTimeout(faces, 250); } }
 function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id).src; store.set('face', p.startsWith('data:') ? p : ''); store.set('faceOf', ''); } who = id; store.set('who', id); dress(); for (const r of document.querySelectorAll('[name=who]')) r.checked = r.value === id; }
 function newWave() {
-  const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true; endT = 0;
+  const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], chop: 0, sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true; endT = 0;
   $('pops').replaceChildren(); shown = {};
 }
 function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } setSide(mode === 'learn' ? lessonSide() : sideFor(spot)); newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); if (mode === 'players') drawPlayers(); drawPlayer(); }
@@ -386,12 +386,15 @@ let wantWay = null, pushed = 0, ending = '', shown = {}, tipT = 0;
 function pop(text, pts, big) {
   const d = document.createElement('div'); d.className = 'pop' + (big ? ' big' : ''); const a = document.createElement('strong'); a.textContent = text; d.append(a);
   if (pts) { const s = document.createElement('span'); s.textContent = pts; d.append(s); if (/\+$/.test(pts)) { d.classList.add('chain'); $('pops').replaceChildren(); } }
+  { const P = $('pops'); P.style.top = ''; const gap = task && body.classList.contains('touch') ? $('task').getBoundingClientRect().bottom + 24 - P.getBoundingClientRect().top : 0; if (gap > 0) P.style.top = P.offsetTop + gap + 'px'; }      // below the lesson card, however many lines it has: a name floats up as it fades
   $('pops').prepend(d); while ($('pops').children.length > 2) $('pops').lastChild.remove(); setTimeout(() => d.remove(), 1900);
 }
 // The line so far, above the name of the move that was just added to it
 function lineSaid(e) { const L = ride.line?.names || [], n = L.length; if (/^Too far/.test(e.note) || n < 2 || L.at(-1) !== e.name) return e.note; return (n > 3 ? '… ' : '') + L.slice(-3, -1).join(' + ') + ' +'; }
+let bumpT = -9;
 function onEvent(kind, e) {
   const live = mode === 'play', p = [ride?.s ?? 0, ride?.pos?.[1] ?? 0, ride?.pos?.[0] ?? 0];
+  if (kind === 'bump') { audio.slap(e.power * (.4 + .6 * e.stiff)); if (live && e.stiff > .6) store.set('bumped', store.get('bumped', 0) + 1); const c = rider.C, F = rider.F; for (let i = e.power * 14; i > 0; i--) foam.drop(c.x + F.x * .5, c.y + .05, c.z + F.z * .5, .012 + Math.random() * .03, F.x * 2 + Math.random() * 3 - 1.5, 1 + Math.random() * 2.2, F.z * 2 + Math.random() * 3 - 1, .3 + Math.random() * .3); bumpT = clock; }
   if (kind === 'spit') { for (let i = 0; i < (phone ? 60 : 110); i++) foam.drop(-1 - Math.random() * 5, .6 + Math.random() * wave.H * .5, 1.5 + Math.random() * 2.5, .012 + Math.random() * Math.random() * .05, 14 + Math.random() * 14, Math.random() * 3, Math.random() * 3, .7 + Math.random() * .5); audio.whoosh(1); }
   if (kind === 'wipe') { foam.burst(...p, phone ? 14 : 24, 1.1); ending = e.why + '.' + (e.lost > 1 ? ` The bonus for ${e.lost} linked moves went with you.` : ''); }
   if (kind === 'out') ending = e.how + '.';
@@ -432,6 +435,7 @@ function coach() {
   else if (ride.state === 'ride' && ahead > .6 && h < .95 && sn > .1 && sn < 5) t = `Hollow section: ${key.stall} and let the lip come over you`;
   else if (ride.state === 'ride' && taught < 9 && !ride.call && SAY[next] && next !== wave.kind(wave.broke + ride.s) && ride.rideT > 3) t = SAY[next];
   else if (ride.state === 'ride' && ride.ready && !(ride.wishT > 0) && !ride.call?.sign && store.get('signed', 0) < 3) t = `${body.classList.contains('touch') ? 'Tap' : 'Press E for'} ${SIGNS[ride.sign].name}`;
+  else if (ride.state === 'ride' && clock - bumpT < 2.2 && store.get('bumped', 0) < 4 && ride.stiff > .5) t = `Bumpy: ${key.hold} and your knees soak it up`;
   else if (ride.state === 'ride' && taught < 12 && ride.line?.names.length && ride.quiet > 1.7 && ride.quiet < 3.2) t = 'Keep your flow. Link the next move';
   else if (ride.state === 'ride' && taught < 4) {
     const r = ride.rideT, pct = r % 60;
@@ -546,7 +550,7 @@ function moveCamera(dt) {
   lostT = mode === 'play' && riding && !film && !sees(cam.x, cam.y, cam.z) && sees(want.x, want.y, want.z) ? lostT + dt : 0;
   const fd = dt * (spin.on ? 3.5 : T.camFollow) * (ride.foamy ? 3.2 : down ? 1.7 : lostT > .04 ? 5 : 1); cam.x += (want.x - cam.x) * Math.min(1, fd * 5); cam.y += (want.y - cam.y) * Math.min(1, fd * 4); cam.z += (want.z - cam.z) * Math.min(1, fd * 4.5); look.lerp(aim, Math.min(1, fd * 6));
   const fov = clamp(lerp(76, 60, smooth(.5, 1.7, camera.aspect)) + T.camFov, 25, 110); if (Math.abs(fov - camera.fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  shake = Math.max(ride.state === 'wipe' ? .25 * Math.max(0, 1 - ride.stateT) : 0, inside * .025) * T.camShake;
+  shake = Math.max(ride.state === 'wipe' ? .25 * Math.max(0, 1 - ride.stateT) : 0, inside * .025, ride.state === 'ride' ? (ride.jolt || 0) * .035 : 0) * T.camShake;
   camera.position.copy(cam); camera.position.x += Math.sin(clock * 31) * shake * .4; camera.position.y += Math.sin(clock * 27) * shake * .5;
   // However narrow the screen, the surfer stays in the picture: past a third of the way to the edge, the camera turns with them
   if (!down) { const C = mid.copy(rider.C).lerp(rider.J.head, .55), p = camera.position, ax = look.x - p.x, az = look.z - p.z, a0 = Math.atan2(az, ax), d = Math.atan2(Math.sin(Math.atan2(C.z - p.z, C.x - p.x) - a0), Math.cos(Math.atan2(C.z - p.z, C.x - p.x) - a0)), half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), lim = half * .3, over = Math.sign(d) * Math.max(0, Math.abs(d) - lim) * smooth(1.1, .8, camera.aspect); if (over) { const L = Math.hypot(ax, az), a = a0 + over; seen.set(p.x + Math.cos(a) * L, look.y, p.z + Math.sin(a) * L); } else seen.copy(look); } else seen.copy(look);
@@ -586,7 +590,7 @@ function advance(dt, control) {
   slow += (Math.min(ride.state === 'air' ? Math.max(.3, 1 - .22 * T.slowmo) : ride.tubed ? Math.max(.4, 1 - .12 * T.slowmo) : 1, lessonPace(dt)) * T.speed - slow) * Math.min(1, dt * (task?.hold > 0 ? 12 : 6));
   if (wantWay !== null) { goWay(wantWay); wantWay = null; }
   acc = Math.min(acc + dt * slow, .1);
-  ride.sign = task?.lesson ? '' : signOf(who);
+  ride.sign = task?.lesson ? '' : signOf(who); ride.gusts = scenery.look.chop ?? 1; water.U.uChop.value = .55 + .9 * (SPOTS[spot].chop ?? .35) * ride.gusts;
   while (acc >= 1 / 90) {
     const i = control ? control(ride) : mode === 'play' ? (task?.demo ? task.coach.input(ride) : (k => ({ sign: k.sign, x: k.x * (flip ? -1 : 1), y: k.y, act: k.act, press: k.press, call: ride.state === 'air' && k.point !== null ? pointed(k.point, flip, true) : asks(k.call), hold: k.hold, raw: k.x }))(input.read(1 / 90))) : bot.input(ride);
     lastIn = i; { const x = i.raw || 0, to = Math.abs(x) > .55 ? Math.sign(x) : Math.abs(x) < .3 ? 0 : pushed; if (to && to !== pushed && forking() && wantWay === null) wantWay = to < 0; pushed = to; }      // one push, one choice

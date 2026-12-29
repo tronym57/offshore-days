@@ -186,50 +186,50 @@ export function buildTables(quality = 1) {
 const KINDS = { fat: [-.3, .74, .8], wall: [.1, 1, 1], bowl: [.36, 1.17, .98], steep: [.47, 1.14, 1.08], race: [.3, 1.03, 1.3], cup: [.84, .95, 1.06], barrel: [1, 1.08, 1.02], slab: [1.12, 1.18, 1], close: [.85, 1.2, 1.05] };      // close: the whole wall comes down at once
 // The breaks. sections: [seconds, kind, chance, name] stretches of reef the wave passes over, or [seconds, hollowness] for an even one.
 // real: sections come in their true order, each only as often as its chance, and a 'close' is the end of that wave.
-// H metres, peel m/s, shape: its cross-section, side: the way it breaks.
+// chop: how rough the wind leaves the water. H metres, peel m/s, shape: its cross-section, side: the way it breaks.
 export const SPOTS = {
   pipeline: {
-    name: 'Pipeline', where: 'Hawaii', kind: 'Reef barrel', line: 'One big barrel', H: 4.6, peel: 8.6, side: 'left', real: true, patience: .55, shape: 'round', land: 'shore',
+    chop: .45, name: 'Pipeline', where: 'Hawaii', kind: 'Reef barrel', line: 'One big barrel', H: 4.6, peel: 8.6, side: 'left', real: true, patience: .55, shape: 'round', land: 'shore',
     sections: [[1.4, 'steep', 1, 'Take-off'], [5, 'barrel', 1, 'The barrel'], [1, 'close', .35, 'Sandbar'], [1.6, 'bowl', 1, 'Inside'], [1.2, 'wall', 1]], par: 9,
     call: 'Big, long barrel', other: { name: 'Backdoor', call: 'Short, fast barrel', H: 4.3, peel: 9.5, patience: .5, par: 7.5,
       sections: [[1, 'steep', 1, 'Take-off'], [2.6, 'barrel', 1, 'Backdoor'], [1.4, 'slab', .6, 'Backdoor'], [1, 'close', .5, 'Off the Wall'], [1.2, 'race', 1, 'Off the Wall'], [1.2, 'bowl', 1, 'Off the Wall']] },
   },
   teahupoo: {
-    name: "Teahupo'o", where: 'Tahiti', kind: 'Heavy reef barrel', line: 'Thick and heavy', H: 5.2, peel: 9, side: 'left', real: true, patience: .5, shape: 'square', land: 'peaks',
+    chop: .3, name: "Teahupo'o", where: 'Tahiti', kind: 'Heavy reef barrel', line: 'Thick and heavy', H: 5.2, peel: 9, side: 'left', real: true, patience: .5, shape: 'square', land: 'peaks',
     sections: [[1.2, 'steep', 1, 'Take-off'], [2, 'barrel', 1, 'The bowl'], [2.6, 'slab', 1, 'The bowl'], [1, 'close', .4, 'Dry reef'], [1.4, 'fat', 1, 'The channel']], par: 8,
   },
   jbay: {
-    name: 'Jeffreys Bay', where: 'South Africa', kind: 'Long right point', line: 'Long and fast', H: 3.1, peel: 8.3, side: 'right', real: true, patience: .8, shape: 'almond', land: 'jbay',
+    chop: .4, name: 'Jeffreys Bay', where: 'South Africa', kind: 'Long right point', line: 'Long and fast', H: 3.1, peel: 8.3, side: 'right', real: true, patience: .8, shape: 'almond', land: 'jbay',
     sections: [[3, 'bowl', 1, 'Boneyards'], [2.6, 'fat', 1, 'Boneyards'], [3.4, 'race', 1, 'Supertubes'], [4.5, 'barrel', .75, 'Supertubes'], [3, 'wall', 1, 'Supertubes'], [1, 'close', .12, 'Supertubes'], [3, 'steep', 1, 'Supertubes'], [2.4, 'cup', .7, 'Supertubes'], [3, 'race', 1, 'Impossibles'], [1, 'close', .5, 'Impossibles'], [3, 'cup', .6, 'Impossibles'], [4, 'wall', 1, 'Tubes'], [3, 'fat', 1, 'The Point'], [3, 'bowl', 1, 'The Point']], par: 20,
   },
   uluwatu: {
-    name: 'Uluwatu', where: 'Bali', kind: 'Left reef', line: 'Fast left walls', H: 3.5, peel: 7.9, side: 'left', real: true, patience: .75, shape: 'ledge', land: 'cliff',
+    chop: .45, name: 'Uluwatu', where: 'Bali', kind: 'Left reef', line: 'Fast left walls', H: 3.5, peel: 7.9, side: 'left', real: true, patience: .75, shape: 'ledge', land: 'cliff',
     sections: [[2.5, 'bowl', 1, 'The Peak'], [3.5, 'wall', 1, 'The Peak'], [1, 'close', .15, 'The Peak'], [2, 'fat', 1, 'The Peak'], [2.4, 'race', 1, 'Racetrack'], [2.4, 'cup', 1, 'Racetrack'], [2, 'barrel', 1, 'Racetrack'], [2.2, 'steep', 1, 'Racetrack'], [1, 'close', .6, 'Racetrack'], [2, 'bowl', 1, 'Racetrack']], par: 13,
   },
   trestles: {
-    name: 'Lower Trestles', where: 'California', kind: 'Cobblestone point', line: 'Small and soft', H: 2.2, peel: 6.5, side: 'right', real: true, patience: 1, shape: 'ramp', land: 'trestles',
+    chop: .35, name: 'Lower Trestles', where: 'California', kind: 'Cobblestone point', line: 'Small and soft', H: 2.2, peel: 6.5, side: 'right', real: true, patience: 1, shape: 'ramp', land: 'trestles',
     sections: [[2.4, 'bowl', 1, 'The peak'], [3.5, 'wall', 1], [2, 'fat', 1], [2.6, 'bowl', 1], [3, 'wall', 1], [1.6, 'fat', .7], [2.4, 'bowl', 1, 'Inside'], [1, 'close', .35, 'Inside'], [2, 'wall', 1, 'Inside']], par: 15,
     call: 'Long, open wall', other: { call: 'Short and hollow', H: 2.3, peel: 7.3, par: 10.5, patience: .8, shape: 'almond',
       sections: [[1.8, 'steep', 1, 'The peak'], [2.4, 'cup', 1], [2, 'race', 1], [2.2, 'bowl', 1], [1, 'close', .4, 'Inside'], [1.6, 'wall', 1, 'Inside']] },
   },
   supertubos: {
-    name: 'Supertubos', where: 'Peniche', kind: 'Beach break', line: 'Fast, heavy barrels', H: 3.3, peel: 9, side: 'left', real: true, patience: .7, shape: 'round', land: 'tubos',
+    chop: .8, name: 'Supertubos', where: 'Peniche', kind: 'Beach break', line: 'Fast, heavy barrels', H: 3.3, peel: 9, side: 'left', real: true, patience: .7, shape: 'round', land: 'tubos',
     sections: [[1.1, 'steep', 1, 'Take-off'], [4.6, 'barrel', 1, 'The tube'], [1, 'close', .2, 'Sandbar'], [1.2, 'race', 1, 'Sandbar'], [2.6, 'barrel', .8, 'Sandbar'], [1, 'close', .55, 'Shorebreak'], [1.4, 'bowl', 1, 'Shorebreak']], par: 8,
     call: 'Long, deep barrel', other: { call: 'Short and intense', H: 3.1, peel: 9.4, patience: .62, par: 7,
       sections: [[.9, 'steep', 1, 'Take-off'], [2.6, 'barrel', 1, 'The tube'], [1, 'slab', .7, 'Sandbar'], [1, 'close', .6, 'Shorebreak'], [1.4, 'bowl', 1, 'Shorebreak']] },
   },
   graviere: {
-    name: 'La Gravière', where: 'Hossegor', kind: 'Beach break', line: 'Often closes out', H: 3.2, peel: 8.7, side: 'right', real: true, patience: .6, shape: 'wedge', land: 'dune',
+    chop: .8, name: 'La Gravière', where: 'Hossegor', kind: 'Beach break', line: 'Often closes out', H: 3.2, peel: 8.7, side: 'right', real: true, patience: .6, shape: 'wedge', land: 'dune',
     sections: [[1.1, 'steep', 1], [1, 'close', .15, 'Sandbar'], [2, 'barrel', 1, 'Sandbar'], [1.2, 'slab', 1, 'Sandbar'], [1, 'close', .6, 'Sandbar'], [1.6, 'wall', 1], [1.6, 'bowl', .6], [1, 'close', .85, 'Shorebreak']], par: 7,
     call: 'Thick barrel', other: { call: 'Steep, bowly wall', peel: 8.3,
       sections: [[1.2, 'bowl', 1], [1, 'close', .15, 'Sandbar'], [1.8, 'steep', 1, 'Sandbar'], [1.6, 'barrel', 1, 'Sandbar'], [1, 'close', .5, 'Sandbar'], [1.8, 'bowl', 1], [1.4, 'wall', .7], [1, 'close', .8, 'Shorebreak']] },
   },
   reef: {
-    name: 'Coral Pass', where: 'Practice', kind: 'Tropical reef barrel', line: 'Endless barrels', H: 4.1, peel: 8.6, flip: false,
+    chop: .25, name: 'Coral Pass', where: 'Practice', kind: 'Tropical reef barrel', line: 'Endless barrels', H: 4.1, peel: 8.6, flip: false,
     sections: [[4, 'bowl'], [5.5, 'barrel'], [3, 'race'], [3, 'fat'], [7, 'barrel'], [3.5, 'bowl'], [6.5, 'barrel'], [4, 'wall']], par: 21,
   },
   point: {
-    name: 'Aloe Point', where: 'Practice', kind: 'Long point break', line: 'Endless walls', H: 3, peel: 7.4, flip: true,          // flip: which way it breaks unless the player picks a side
+    chop: .35, name: 'Aloe Point', where: 'Practice', kind: 'Long point break', line: 'Endless walls', H: 3, peel: 7.4, flip: true,          // flip: which way it breaks unless the player picks a side
     sections: [[6, 'wall'], [5, 'bowl'], [4, 'fat'], [3.5, 'race'], [6, 'wall'], [5, 'barrel'], [4, 'fat'], [5, 'bowl'], [3.5, 'race'], [6, 'barrel'], [4, 'fat'], [5, 'bowl'], [6, 'wall']], par: 26,
   },
 };

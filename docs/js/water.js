@@ -37,7 +37,7 @@ void main(){
 }`;
 const FRAG = `
 uniform vec3 uSun, uHaze, uCam, uDeep, uMid, uLight, uGlowW, uLagoon, uSky, uFoamShade, uRider, uSunCol, uLit; uniform float uRain;
-uniform vec3 uFwd, uUp; uniform float uPush, uFlow, uRipOn; uniform sampler2D uRip; uniform vec4 uRipAt;
+uniform vec3 uFwd, uUp; uniform float uPush, uFlow, uRipOn, uChop; uniform sampler2D uRip; uniform vec4 uRipAt;
 uniform float uLand, uCel, uTime, uLines, uGlint, uH, uAim; uniform vec3 uAimP; uniform float uBroke, uShadowR;
 varying vec3 vP, vN; varying float vBand, vS, vArc, vTau, vHol;
 ${NOISE}
@@ -57,7 +57,7 @@ void main(){
   // Wind waves: four trains running over the moving water, each at its own deep-water speed (w = sqrt(g k))
   vec2 G2 = vec2(x, a), sl = vec2(0.); float chop = 0.;
   for (int i = 0; i < 4; i++) { float fi = float(i), k = .62 * pow(1.72, fi), an = 2.1 + fi * 1.9 + sin(fi * 4.) * .5; vec2 dr = vec2(sin(an), cos(an)); float ph = dot(dr, G2) * k - sqrt(9.8 * k) * uTime + (mid + big) * 2.2, w = .5 / (1. + fi * .35); chop += sin(ph) * w; sl += dr * cos(ph) * w; }
-  float calm = near * (1. - onWall * .65); N = normalize(N + vec3(sl.x, 0., sl.y) * .10 * calm); chop *= calm;
+  float calm = near * (1. - onWall * .65); N = normalize(N + vec3(sl.x, 0., sl.y) * .10 * calm * uChop); chop *= calm * uChop;
 
   // The water a planing board shoves aside (Thurey et al. 2007: displaced volume goes to the neighbours, up in front and
   // beside, down behind). Drawn as a bow bulge, a trough under the tail and two shoulders that spread and die away.
@@ -215,7 +215,7 @@ export function makeWater(quality) {
   const wear = shape => { let t = made.get(shape); if (!t) { M = buildTables(quality); made.set(shape, t = Object.assign([['position', M.a.pos, 3], ['aB', M.b.pos, 3], ['normal', normals(M.a.pos), 3], ['aNB', normals(M.b.pos), 3], ['aArc', arcs(M), 4]].map(([n, a, s]) => [n, new THREE.BufferAttribute(a, s)]), { M })); } M = t.M; for (const [n, a] of t) g.setAttribute(n, a); drawn = shape; };
   wear(drawn); attr('aInfo', info, 3); g.setIndex(idx);
   const data = new Float32Array(ns * 4), tex = new THREE.DataTexture(data, ns, 1, THREE.RGBAFormat, THREE.FloatType);
-  const U = { ...env, uCols: { value: tex }, uH: { value: 3 }, uLand: { value: 1.95 }, uBroke: { value: 0 }, uRider: { value: new THREE.Vector3() }, uShadowR: { value: .9 }, uTime: { value: 20 }, uCel: { value: 8 }, uLines: { value: 1 }, uGlint: { value: 1 }, uAim: { value: 0 }, uAimP: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uPush: { value: 0 }, uFlow: { value: 0 }, uRip: { value: null }, uRipAt: { value: new THREE.Vector4(0, 0, 1, 1) }, uRipOn: { value: 0 } };
+  const U = { ...env, uCols: { value: tex }, uH: { value: 3 }, uLand: { value: 1.95 }, uBroke: { value: 0 }, uRider: { value: new THREE.Vector3() }, uShadowR: { value: .9 }, uTime: { value: 20 }, uCel: { value: 8 }, uLines: { value: 1 }, uGlint: { value: 1 }, uAim: { value: 0 }, uAimP: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uPush: { value: 0 }, uFlow: { value: 0 }, uRip: { value: null }, uRipAt: { value: new THREE.Vector4(0, 0, 1, 1) }, uRipOn: { value: 0 }, uChop: { value: 1 } };
   for (const n of ['uDeep', 'uMid', 'uLight', 'uGlowW', 'uLagoon', 'uSky', 'uFoamShade', 'uSunCol']) U[n] = { value: new THREE.Color() };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: U, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;

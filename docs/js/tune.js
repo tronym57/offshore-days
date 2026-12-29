@@ -20,6 +20,7 @@ export const GROUPS = {
     ['sprayHigh', 'Spray height', .4, 2, 1, ''],
     ['drops', 'Droplets', 0, 2.5, 1, 'Loose drops around the sheet'],
     ['ripples', 'Ripples', 0, 2, 1, 'Waves and foam that spread from your board'],
+    ['bumps', 'Water feel', 0, 2, 1, 'Chop and your own wake, felt through the board'],
     ['trail', 'Trail length', 0, 2, 1, 'The track the board leaves'],
     ['trailWide', 'Trail width', .4, 2.5, 1, ''],
     ['wind', 'Offshore wind', 0, 4, 1, 'Mist blown back off the lip'],

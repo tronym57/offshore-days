@@ -328,9 +328,9 @@ export function makeRider(who, cold, wear = {}) {
           a.set(ch * e * 2, p1[1] - p0[1], p1[0] - p0[0]); if (r.gone) a.set(ch * e * 2, r.sea(r.s + ch * e, r.pos[0] - sh * e) - r.sea(r.s - ch * e, r.pos[0] + sh * e), -sh * e * 2); if (a.lengthSq() < .1) a.set(ch, sh * ty, sh * tz); b.set(0, r.normal[1], r.normal[0]);
           if (r.top > 0 && !r.gone) { a.y *= 1 - r.top; a.z *= 1 - r.top * .7; }
         }
-        a.normalize(); b.addScaledVector(a, -a.dot(b)).normalize(); a.addScaledVector(b, -(r.foot || 0) * .07 + (st === 'ride' && r.turn < 0 && r.u > .7 ? -r.turn * .035 : 0)).normalize(); b.addScaledVector(a, -a.dot(b)).normalize();   // back-foot weight lifts the nose
+        a.normalize(); b.addScaledVector(a, -a.dot(b)).normalize(); a.addScaledVector(b, -(r.foot || 0) * .07 + (r.tip || 0) + (st === 'ride' && r.turn < 0 && r.u > .7 ? -r.turn * .035 : 0)).normalize(); b.addScaledVector(a, -a.dot(b)).normalize();   // back-foot weight lifts the nose
         const k = fresh ? 1 : Math.min(1, dt * 16); fresh = false;
-        t1.crossVectors(a, b).normalize(); b.addScaledVector(t1, r.lean * .85).normalize(); if (b.y < .22 && st !== 'air') { b.y = .22 + (b.y - .22) * .2; b.addScaledVector(a, -a.dot(b)).normalize(); }   // the deck never rolls past upright
+        t1.crossVectors(a, b).normalize(); b.addScaledVector(t1, r.lean * .85 + (r.rock || 0)).normalize(); if (b.y < .22 && st !== 'air') { b.y = .22 + (b.y - .22) * .2; b.addScaledVector(a, -a.dot(b)).normalize(); }   // the deck never rolls past upright
         t1.crossVectors(a, b).normalize();
         bq.setFromRotationMatrix(m.makeBasis(a, b, t1)).normalize(); if (k === 1) q.copy(bq); else { q.copy(q0); if (q.dot(bq) < 0) bq.set(-bq.x, -bq.y, -bq.z, -bq.w); const gap = 4 * Math.asin(Math.min(1, Math.hypot(q.x - bq.x, q.y - bq.y, q.z - bq.z, q.w - bq.w) / 2)); if (gap > 1e-5) q.slerp(bq, Math.min(k, dt * 9 / gap)).normalize(); }      // a board has weight: it never whips round
         { const [d, o, wide] = r.room || [0, 0, 0], ease = (v, to) => v + (to - v) * Math.min(1, dt * (to > v ? 45 : 6)); duck = ease(duck, d); shove = ease(shove, o); aside = ease(aside, wide); if (duck > .005) { bq.setFromAxisAngle(AXIS, duck); q0.copy(q); q.premultiply(bq); } else q0.copy(q); }      // tip out from under the overhanging water
@@ -338,7 +338,7 @@ export function makeRider(who, cold, wear = {}) {
         if (st !== 'air') {      // the board stays under the feet: up in the lip it tips no further than the body over it can follow
           upright(t1, r.lean); const far = Math.acos(clamp(N.dot(t1), -1, 1)), most = .6 + .25 * Math.tanh(Math.max(0, far - .6) / .25); if (far > .6) { t2.crossVectors(N, t1).normalize(); bq.setFromAxisAngle(t2, far - most); q.premultiply(bq); F.set(1, 0, 0).applyQuaternion(q); N.set(0, 1, 0).applyQuaternion(q); R.set(0, 0, 1).applyQuaternion(q); }
         }
-        C.set(r.s, r.pos[1] + r.normal[1] * shove, r.pos[0] + r.normal[0] * shove + aside).addScaledVector(N, .07);
+        C.set(r.s, r.pos[1] + r.normal[1] * shove, r.pos[0] + r.normal[0] * shove + aside).addScaledVector(N, .07 + (r.bob || 0));
         if (st === 'paddle') C.y += .05; if (st === 'air' && r.kick) C.addScaledVector(F, .55 * smooth(0, 1, r.kick));
       } else {
         // Off the board and into the water, not along the top of it. You go under and stop, the whitewater rolls over you and
@@ -388,7 +388,7 @@ export function makeRider(who, cold, wear = {}) {
       eyes += (lead - eyes) * Math.min(1, dt * 15 / T.loose); twist += (lead - twist) * Math.min(1, dt * 9 / T.loose); hipTurn += (lead - hipTurn) * Math.min(1, dt * 5.5 / T.loose);
 
       const air = st === 'air', cr = clamp(r.crouch, -.04, 1), wf = shift + foot * .22 + (riding ? wav(1.1, 0) * .05 : 0), roll = live ? sgn * .05 + wav(.8, 2) * .012 : wav(.9, 2) * .014;
-      B.copy(N).multiplyScalar(.66).addScaledVector(UP, air ? .35 : .42).addScaledVector(R, lean * .95 * T.lean).normalize(); B.set(soft('bx', B.x, 34), soft('by', B.y < .70 ? .46 + .24 * Math.exp((B.y - .70) / .24) : B.y, 34), soft('bz', B.z, 34)).normalize(); if (r.laid > .01) {      // lying back: stretched out along the water itself, wherever the wall goes, and never into it
+      B.copy(N).multiplyScalar(.66).addScaledVector(UP, air ? .35 : .42).addScaledVector(R, lean * .95 * T.lean - (r.rock || 0) * .9).normalize(); B.set(soft('bx', B.x, 34), soft('by', B.y < .70 ? .46 + .24 * Math.exp((B.y - .70) / .24) : B.y, 34), soft('bz', B.z, 34)).normalize(); if (r.laid > .01) {      // lying back: stretched out along the water itself, wherever the wall goes, and never into it
         t2.copy(F).setY(0).normalize(); t1.crossVectors(t2, UP).addScaledVector(t2, -.25).normalize(); let up = -9; for (const f of [.5, 1, 1.4]) up = Math.max(up, (r.below(C.x + t1.x * S * f, C.z + t1.z * S * f)[1] + .3 * S - C.y) / (S * f));
         t1.y = soft('lay', clamp(up, .1, 1.6), 26); B.lerp(t1.normalize(), .85 * smooth(0, 1, r.laid)).normalize(); }
        D.copy(R).negate();   // nobody lies flatter than this and stays on
