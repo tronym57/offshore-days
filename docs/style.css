@@ -286,7 +286,7 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 #swap{pointer-events:none}
 #fork{position:absolute;left:calc(var(--l) + 0px);right:calc(var(--r) + 0px);top:31%;display:flex;justify-content:space-between;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;pointer-events:none}#fork.on{opacity:1;visibility:visible}
 #fork button{pointer-events:none;width:148px;min-height:64px;padding:8px 14px;border-radius:18px;background:#34474ed9;color:var(--paper);border:3px solid transparent;display:grid;align-content:center;gap:2px;text-align:left;text-shadow:none}#fork.on button{pointer-events:auto}#fork button:last-child{text-align:right}
-#fork strong{font-size:20px;line-height:1.1}#fork small{font-size:13px;line-height:1.2;font-weight:700}#fork small:empty{display:none}#fork button.on{background:var(--sun);color:var(--ink);border-color:var(--ink)}
+#fork strong{font:700 30px/.9 "Zen Maru Gothic",sans-serif}#fork small{font-size:13px;line-height:1.2;font-weight:700}#fork small:empty{display:none}#fork button.on{background:var(--sun);color:var(--ink);border-color:var(--ink)}
 .wide header #side{margin:0!important}.wide header #side legend{display:none}.wide header #side .two{border:2px solid var(--ink)}.wide header #side span{min-height:34px;padding:0 10px;font-size:14px;white-space:nowrap}
 .forking #ring,.forking #picks{opacity:0!important;visibility:hidden}
 .wide header #side u{text-decoration:none;white-space:pre}

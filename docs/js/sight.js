@@ -5,7 +5,7 @@ import { lipAt, lipReach, heightAt } from './wave.js';
 const near = (z, y, a, b) => { const dz = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((z - a[0]) * dz + (y - a[1]) * dy) / (dz * dz + dy * dy || 1))); return Math.hypot(z - a[0] - dz * k, y - a[1] - dy * k); };
 // How far a point is from the lip, in metres. Far away where there is no lip.
 export function lipGap(wave, x, y, z) {
-  const sn = wave.sn(x), h = wave.hollowS(x); if (lipReach(sn, h) < .05) return 9;
+  const sn = wave.sn(x), h = wave.hollowS(x); if (lipReach(sn, h) < .012) return 9;
   const H = wave.H, k = H * wave.size(wave.broke + x); let p = null, best = 9;
   for (let a = 0; a <= 1.001; a += .2) { const q = lipAt(sn, a, h), r = [q[0] * H, q[1] * k]; if (p) best = Math.min(best, near(z, y, p, r)); p = r; }
   return best;

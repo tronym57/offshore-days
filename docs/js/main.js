@@ -72,6 +72,7 @@ function setSpot(id, visit) {      // visit: only to show something there, not a
 // A peak remembers the side you took last. Lessons have a side of their own, picked where they are.
 const lessonSide = () => store.get('flip', true), sideFor = id => { const s = SPOTS[id]; return bothWays(s) ? store.get('sides', {})[id] ?? (s.side ? s.side === 'right' : store.get('flip', s.flip)) : s.side === 'right'; };
 const forking = () => mode === 'play' && !paused && !card && !task?.lesson && ride.state === 'paddle' && wave.lead > 0 && ride.s > 9.4;
+// A surfer's left runs to the right of the screen, because we look at the wave from the beach. Everything the player sees or pushes goes by the screen.
 function goWay(right) {      // paddling for the peak: this way or the other
   if (!forking()) return; if (right !== flip) {
     const old = $('swap'), k = Math.min(1, 900 / Math.max(canvas.width, canvas.height)), g = (old.width = canvas.width * k, old.height = canvas.height * k, old.getContext('2d')); renderer.render(scene, camera); if (flip) { g.translate(old.width, 0); g.scale(-1, 1); } g.drawImage(canvas, 0, 0, old.width, old.height);      // the old picture fades over the new one
@@ -415,7 +416,7 @@ function coach() {
   const wall = flip ? 'right' : 'left', off = wall === 'left' ? 'right' : 'left', key = body.classList.contains('touch') ? { pump: 'push up', act: 'Tap Legs', hold: 'hold Legs', stall: 'pull the stick down' } : { pump: 'hold ↑', act: 'Press Space', hold: 'hold Space', stall: 'hold ↓' };
   const sn = wave.sn(ride.s), h = wave.hollowS(ride.s), ahead = wave.hollowS(ride.s + wave.H * 2.5); let t = '';
   const next = wave.kind(wave.broke + ride.s + wave.H * 3), SAY = { race: 'Fast section ahead. Pump, or float over it', fat: `Soft section ahead. Turn back ${off} to the foam`, bowl: 'Steep section ahead. Hit the lip', steep: 'Steep section ahead. Hit the lip' };
-  if (forking()) t = body.classList.contains('touch') ? 'Left or right? Tap, or push the stick' : 'Left or right? Press ← or →';
+  if (forking()) t = body.classList.contains('touch') ? 'Which way? Tap, or push the stick' : 'Which way? Press ← or →';
   else if (ride.state === 'paddle') t = `${key.act} to stand up when the ring fills`;
   else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -2 ? '' : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
   else if (ride.state === 'ride' && ahead > .6 && h < .95 && sn < 5) t = `Hollow section: ${key.stall} and let the lip come over you`;
@@ -572,7 +573,7 @@ function advance(dt, control) {
   acc = Math.min(acc + dt * slow, .1);
   while (acc >= 1 / 90) {
     const i = control ? control(ride) : mode === 'play' ? (task?.demo ? task.coach.input(ride) : (k => ({ x: k.x * (flip ? -1 : 1), y: k.y, act: k.act, press: k.press, call: ride.state === 'air' && k.point !== null ? pointed(k.point, flip, true) : asks(k.call), hold: k.hold, raw: k.x }))(input.read(1 / 90))) : bot.input(ride);
-    lastIn = i; { const x = i.raw || 0, to = Math.abs(x) > .55 ? Math.sign(x) : Math.abs(x) < .3 ? 0 : pushed; if (to && to !== pushed && forking() && wantWay === null) wantWay = to > 0; pushed = to; }      // one push, one choice
+    lastIn = i; { const x = i.raw || 0, to = Math.abs(x) > .55 ? Math.sign(x) : Math.abs(x) < .3 ? 0 : pushed; if (to && to !== pushed && forking() && wantWay === null) wantWay = to < 0; pushed = to; }      // one push, one choice
     ride.step(1 / 90, i); if (taped()) tape.step(1 / 90, ride, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
   }
   if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : 1.9)) result(); }
@@ -598,7 +599,7 @@ function frame(now) {
 }
 
 // --- wiring ---
-$('spots').append(...Object.entries(SPOTS).map(([id, s]) => { const b = Object.assign(document.createElement('button'), { type: 'button', id: 'go-' + id }), pic = Object.assign(new Image(640, 400), { src: `img/${id}.webp`, alt: '' }), plate = el('span', '', 'plate'); if (id !== 'reef') pic.loading = 'lazy'; plate.append(el('strong', s.name), Object.assign(el('em'), { id: 'best-' + id }), el('small', `${s.where} ${bothWays(s) ? '← →' : s.side === 'left' ? '←' : '→'}`)); b.append(pic, plate, el('i', 'Surf')); return b; }));
+$('spots').append(...Object.entries(SPOTS).map(([id, s]) => { const b = Object.assign(document.createElement('button'), { type: 'button', id: 'go-' + id }), pic = Object.assign(new Image(640, 400), { src: `img/${id}.webp`, alt: '' }), plate = el('span', '', 'plate'); if (id !== 'reef') pic.loading = 'lazy'; plate.append(el('strong', s.name), Object.assign(el('em'), { id: 'best-' + id }), el('small', `${s.where} ${bothWays(s) ? '← →' : s.side === 'left' ? '→' : '←'}`)); b.append(pic, plate, el('i', 'Surf')); return b; }));
 for (const id in SPOTS) $('go-' + id).addEventListener('click', () => { heat = []; task = null; if (id !== spot) setSpot(id); play(); });
 for (const id in SPOTS) for (const k of ['pointerenter', 'focus']) $('go-' + id).addEventListener(k, e => { if (mode === 'menu' && !tuning && id !== spot && e.pointerType !== 'touch') { setSpot(id); newWave(); skipPaddle(); } });
 $('next').addEventListener('click', next); $('toMenu').addEventListener('click', () => menu(task?.challenge ? 'goals' : 'menu')); $('quit').addEventListener('click', () => menu(task?.lesson ? 'learn' : task ? 'goals' : 'menu'));

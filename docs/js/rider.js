@@ -241,6 +241,7 @@ export function makeRider(who, cold, wear = {}) {
     const { ink = line, ...o2 } = opt, mat = hex ? toon(hex, { rim: .7, ...o2 }) : toon('#ffffff', { rim: .7, colors: true, ...o2 }); mat.uniforms.uSun = SUN; mat.uniforms.uShadow = SHADE; mats.push(mat); const m = new THREE.Mesh(geo, mat);
     m.frustumCulled = false; if (ink) { const o = new THREE.Mesh(geo, ink); o.frustumCulled = false; m.add(o); } parent.add(m); return m;
   };
+  const upright = (o, lean) => { o.copy(N).multiplyScalar(.66).addScaledVector(UP, .42).addScaledVector(R, lean * .95 * T.lean).normalize(); if (o.y < .7) o.y = .46 + .24 * Math.exp((o.y - .7) / .24); return o.normalize(); };      // where the body stands over a board that lies like this
   const board = new THREE.Group(); group.add(board); const kind = boardOf(wear.board), Bd = shaped(kind), { len: LEN, x: BX, outline, deck: deckAt, hull: hullAt } = Bd;
   add(boardShape(Bd), '#ffffff', board, { rim: 0 }); kind.carbon ? add(carbon(Bd), '#23282e', board, { rim: 0, ink: null }) : add(stringer(Bd), '#b9834a', board, { rim: 0, ink: null });
   add(tailPad(Bd), null, board, { rim: 0, ink: null });
@@ -332,6 +333,9 @@ export function makeRider(who, cold, wear = {}) {
         bq.setFromRotationMatrix(m.makeBasis(a, b, t1)).normalize(); if (k === 1) q.copy(bq); else { q.copy(q0); if (q.dot(bq) < 0) bq.set(-bq.x, -bq.y, -bq.z, -bq.w); const gap = 4 * Math.asin(Math.min(1, Math.hypot(q.x - bq.x, q.y - bq.y, q.z - bq.z, q.w - bq.w) / 2)); if (gap > 1e-5) q.slerp(bq, Math.min(k, dt * 9 / gap)).normalize(); }      // a board has weight: it never whips round
         { const [d, o, wide] = r.room || [0, 0, 0], ease = (v, to) => v + (to - v) * Math.min(1, dt * (to > v ? 45 : 6)); duck = ease(duck, d); shove = ease(shove, o); aside = ease(aside, wide); if (duck > .005) { bq.setFromAxisAngle(AXIS, duck); q0.copy(q); q.premultiply(bq); } else q0.copy(q); }      // tip out from under the overhanging water
         F.set(1, 0, 0).applyQuaternion(q); N.set(0, 1, 0).applyQuaternion(q); R.set(0, 0, 1).applyQuaternion(q);
+        if (st !== 'air') {      // the board stays under the feet: up in the lip it tips no further than the body over it can follow
+          upright(t1, r.lean); const far = Math.acos(clamp(N.dot(t1), -1, 1)), most = .6 + .25 * Math.tanh(Math.max(0, far - .6) / .25); if (far > .6) { t2.crossVectors(N, t1).normalize(); bq.setFromAxisAngle(t2, far - most); q.premultiply(bq); F.set(1, 0, 0).applyQuaternion(q); N.set(0, 1, 0).applyQuaternion(q); R.set(0, 0, 1).applyQuaternion(q); }
+        }
         C.set(r.s, r.pos[1] + r.normal[1] * shove, r.pos[0] + r.normal[0] * shove + aside).addScaledVector(N, .07);
         if (st === 'paddle') C.y += .05; if (st === 'air' && r.kick) C.addScaledVector(F, .55 * smooth(0, 1, r.kick));
       } else {

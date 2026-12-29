@@ -110,7 +110,7 @@ void main(){
   if (vBand > .75 && vBand < 2.) c = mix(c, uGlowW, .55 * vHol * smoothstep(0., -.8, vS) * smoothstep(-6., -1., vS) * cut(.35, fine * .5 + mid * .5));
 
   // --- foam ---
-  float reach = mix(.54 * smoothstep(.45, -1.2, vS), pow(clamp((.7 - vS) / 2.4, 0., 1.), 1.6), vHol);
+  float reach = mix(.54 * smoothstep(.45, -1.2, vS), pow(clamp((.3 - vS) / 2., 0., 1.), 1.5), vHol);
   // The soft wave breaks from the top down: the lip lands part way down the face and the foam avalanches on from there
   float lag = (vBand < 1. ? max(.52 - hy, 0.) * 2.6 : 0.) + (mid - .5) * .7, shut = mix(smoothstep(-.75, -2.3, vS + lag), smoothstep(-3.5, -5.0, vS + (mid - .5) * .8), vHol);
   if (vBand > 1.) shut = mix(smoothstep(-1.3, -3.2, vS), shut, vHol);

@@ -38,7 +38,7 @@ function section(s, hollow) {
   const height = s > 0
     ? lerp(1, .8, smooth(0, 2 + W.hold, s)) * lerp(1, .32, smooth(W.hold, W.taper, s)) * (1 - smooth(W.taper * .7, W.taper + 60, s))
     : 1 - .92 * smooth(-9, -45, s);
-  const lip = (hollow ? Math.pow(clamp((.7 - s) / 2.4), 1.6) : .54 * smooth(.45, -1.2, s)) * (1 - shut);       // the crest leans over before it lets go, so the lip grows out of the wall without a corner. The soft wave throws a short lip that spills down its own face
+  const lip = (hollow ? Math.pow(clamp((.3 - s) / 2), 1.5) : .54 * smooth(.45, -1.2, s)) * (1 - shut);       // the crest leans over before it lets go, so the lip grows out of the wall without a corner. The soft wave throws a short lip that spills down its own face
   const pts = [];
   for (let i = 0; i < 4; i++) {
     const z = lerp(lerp(SWELL[i][0], W.tube[i][0], steep), BORE[i][0], shut);

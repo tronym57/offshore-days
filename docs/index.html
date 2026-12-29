@@ -42,7 +42,7 @@
 </main>
 
 <section id="learn" class="panel wide" aria-label="Learn the moves">
-  <header><h2>Learn the moves</h2><fieldset id="side"><legend>Wave breaks</legend><div class="two"><label><input type="radio" name="side" value="left" aria-label="Left"><span>←<u> Left</u></span></label><label><input type="radio" name="side" value="right" aria-label="Right"><span><u>Right </u>→</span></label></div></fieldset><button class="back second" type="button">Back</button></header>
+  <header><h2>Learn the moves</h2><fieldset id="side"><legend>Ride towards</legend><div class="two"><label><input type="radio" name="side" value="right" aria-label="Left"><span>←<u> Left</u></span></label><label><input type="radio" name="side" value="left" aria-label="Right"><span><u>Right </u>→</span></label></div></fieldset><button class="back second" type="button">Back</button></header>
   <div class="split"><div id="moveList" class="list"></div>
     <article id="move"><h3 id="mName"></h3><p id="mWhat"></p><canvas id="mClip" role="img"></canvas><svg id="mArt" viewBox="0 0 320 132" role="img"></svg><ol id="mSteps"></ol><p id="mHint"></p><p id="mWhere"></p><p id="mMiss"></p>
       <div class="row cta"><button id="practise" type="button">Practise it</button><button id="showMe" class="second" type="button">Show me</button></div></article></div>
@@ -76,7 +76,7 @@
   <div class="right"><span id="speed">0 km/h</span><div class="bar"><i id="meter"></i></div><span class="keysOnly">Legs</span><div class="bar keysOnly" id="legs"><i id="legsIn"></i></div><button id="pauseBtn" type="button">Pause</button></div>
   <div id="pops"></div>
   <div id="tube"><small>In the barrel</small><b id="tubeT">0.0 s</b></div>
-  <div id="fork"><button type="button" data-way="left" tabindex="-1"><strong>← Left</strong><small></small></button><button type="button" data-way="right" tabindex="-1"><strong>Right →</strong><small></small></button></div>
+  <div id="fork"><button type="button" data-way="right" tabindex="-1"><strong aria-label="Towards the left of the screen">←</strong><small></small></button><button type="button" data-way="left" tabindex="-1"><strong aria-label="Towards the right of the screen">→</strong><small></small></button></div>
   <div id="ring"><div id="ringIn"></div></div>
   <div id="pose" aria-hidden="true"></div>
   <p id="tip"></p>
