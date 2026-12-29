@@ -22,7 +22,7 @@ export class Ride {
     this.wave = wave; this.emit = onEvent;
     this.state = 'paddle';          // paddle, popup, ride, float, air, wipe, out
     this.t = 0; this.stateT = 0; this.rideT = 0; this.vMax = 0;
-    this.s = 15; this.u = .8; this.v = 5; this.head = -.5; this.course = -.5; this.turn = 0;
+    this.s = 15 + 3.1 * (wave.lead || 0); this.u = .8; this.v = 5; this.head = -.5; this.course = -.5; this.turn = 0;
     this.top = 0; this.revert = 0; this.whirl = 0; this.grab = 0; this.grabKind = ''; this.flip = 0; this.kick = 0; this.pos = [0, 0]; this.normal = [0, 1]; this.slope = 0;
     this.crouch = 0; this.lean = 0; this.act = false; this.spray = 0;
     this.points = 0; this.moves = []; this.combo = 0; this.lastMoveT = -9;

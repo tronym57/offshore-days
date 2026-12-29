@@ -18,7 +18,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
 </head>
 <body data-mode="menu">
-<canvas id="view" aria-label="Surfing game view"></canvas>
+<canvas id="view" aria-label="Surfing game view"></canvas><canvas id="swap" aria-hidden="true" hidden></canvas>
 <div id="pad" aria-hidden="true"><div id="stick"><div id="knob"></div></div><button id="act" type="button" tabindex="-1"><svg viewBox="0 0 60 60" width="58" height="58"><path id="legShape" d="M24 10L36 27L27 46L38 46" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 54H50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span id="actSay">Legs</span></button><div id="picks"><button type="button" tabindex="-1" data-go="l">Carve</button><button type="button" tabindex="-1" data-go="u">Re-entry</button><button type="button" tabindex="-1" data-go="r">Snap</button></div></div>
 
 <button id="tuneBtn" type="button" aria-controls="tune" aria-expanded="false">Settings</button>
@@ -34,15 +34,14 @@
   <p id="loading">Checking the surf…</p>
   <div class="row foot"><button id="toPlayers" class="plain" type="button" aria-label="Players"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5" fill="currentColor"/><path d="M3 21a9 7.5 0 0 1 18 0z" fill="currentColor"/></svg><span id="pName">Player 1</span></button><button id="toLight" class="plain" type="button">Light</button><button class="mute plain" type="button">Sound on</button><button class="full plain" data-icon="1" type="button" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   <div class="dock">
-    <div><div class="spots" id="spots" role="group" aria-label="Choose a wave"></div>
-      <fieldset id="side"><legend>Wave breaks</legend><div class="two"><label><input type="radio" name="side" value="left"><span>← Left</span></label><label><input type="radio" name="side" value="right"><span>Right →</span></label></div></fieldset></div>
+    <div><div class="spots" id="spots" role="group" aria-label="Choose a wave"></div></div>
     <div><fieldset id="who"><legend>Tap a surfer to see and dress them</legend></fieldset>
       <div class="row more"><button id="toLearn" type="button">Learn the moves</button><button id="toGoals" type="button">Challenges</button></div></div>
   </div>
 </main>
 
 <section id="learn" class="panel wide" aria-label="Learn the moves">
-  <header><h2>Learn the moves</h2><button class="back second" type="button">Back</button></header>
+  <header><h2>Learn the moves</h2><fieldset id="side"><legend>Wave breaks</legend><div class="two"><label><input type="radio" name="side" value="left" aria-label="Left"><span>←<u> Left</u></span></label><label><input type="radio" name="side" value="right" aria-label="Right"><span><u>Right </u>→</span></label></div></fieldset><button class="back second" type="button">Back</button></header>
   <div class="split"><div id="moveList" class="list"></div>
     <article id="move"><h3 id="mName"></h3><p id="mWhat"></p><canvas id="mClip" role="img"></canvas><svg id="mArt" viewBox="0 0 320 132" role="img"></svg><ol id="mSteps"></ol><p id="mHint"></p><p id="mWhere"></p><p id="mMiss"></p>
       <div class="row cta"><button id="practise" type="button">Practise it</button><button id="showMe" class="second" type="button">Show me</button></div></article></div>
@@ -76,6 +75,7 @@
   <div class="right"><span id="speed">0 km/h</span><div class="bar"><i id="meter"></i></div><span class="keysOnly">Legs</span><div class="bar keysOnly" id="legs"><i id="legsIn"></i></div><button id="pauseBtn" type="button">Pause</button></div>
   <div id="pops"></div>
   <div id="tube"><small>In the barrel</small><b id="tubeT">0.0 s</b></div>
+  <div id="fork"><button type="button" data-way="left" tabindex="-1"><strong>← Left</strong><small></small></button><button type="button" data-way="right" tabindex="-1"><strong>Right →</strong><small></small></button></div>
   <div id="ring"><div id="ringIn"></div></div>
   <p id="tip"></p>
   <div id="task"><small id="tKind"></small><strong id="tName"></strong><p id="tText"></p><p id="tNote"></p><div id="tDots"></div></div>

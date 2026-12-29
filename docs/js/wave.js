@@ -191,6 +191,8 @@ export const SPOTS = {
   pipeline: {
     name: 'Pipeline', where: 'Hawaii', kind: 'Reef barrel', line: 'One big barrel', H: 4.6, peel: 8.6, side: 'left', real: true, patience: .55, shape: 'round', land: 'shore',
     sections: [[1.4, 'steep', 1, 'Take-off'], [5, 'barrel', 1, 'The barrel'], [1, 'close', .35, 'Sandbar'], [1.6, 'bowl', 1, 'Inside'], [1.2, 'wall', 1]], par: 9,
+    call: 'Big, long barrel', other: { name: 'Backdoor', call: 'Short, fast barrel', H: 4.3, peel: 9.5, patience: .5, par: 7.5,
+      sections: [[1, 'steep', 1, 'Take-off'], [2.6, 'barrel', 1, 'Backdoor'], [1.4, 'slab', .6, 'Backdoor'], [1, 'close', .5, 'Off the Wall'], [1.2, 'race', 1, 'Off the Wall'], [1.2, 'bowl', 1, 'Off the Wall']] },
   },
   teahupoo: {
     name: "Teahupo'o", where: 'Tahiti', kind: 'Heavy reef barrel', line: 'Thick and heavy', H: 5.2, peel: 9, side: 'left', real: true, patience: .5, shape: 'square', land: 'peaks',
@@ -207,10 +209,14 @@ export const SPOTS = {
   trestles: {
     name: 'Lower Trestles', where: 'California', kind: 'Cobblestone point', line: 'Small and soft', H: 2.2, peel: 6.5, side: 'right', real: true, patience: 1, shape: 'ramp', land: 'coast',
     sections: [[2.4, 'bowl', 1, 'The peak'], [3.5, 'wall', 1], [2, 'fat', 1], [2.6, 'bowl', 1], [3, 'wall', 1], [1.6, 'fat', .7], [2.4, 'bowl', 1, 'Inside'], [1, 'close', .35, 'Inside'], [2, 'wall', 1, 'Inside']], par: 15,
+    call: 'Long, open wall', other: { call: 'Short and hollow', H: 2.3, peel: 7.3, par: 10.5, patience: .8, shape: 'almond',
+      sections: [[1.8, 'steep', 1, 'The peak'], [2.4, 'cup', 1], [2, 'race', 1], [2.2, 'bowl', 1], [1, 'close', .4, 'Inside'], [1.6, 'wall', 1, 'Inside']] },
   },
   graviere: {
     name: 'La Gravière', where: 'Hossegor', kind: 'Beach break', line: 'Often closes out', H: 3.2, peel: 8.7, side: 'right', real: true, patience: .6, shape: 'wedge', land: 'dune',
     sections: [[1.1, 'steep', 1], [1, 'close', .15, 'Sandbar'], [2, 'barrel', 1, 'Sandbar'], [1.2, 'slab', 1, 'Sandbar'], [1, 'close', .6, 'Sandbar'], [1.6, 'wall', 1], [1.6, 'bowl', .6], [1, 'close', .85, 'Shorebreak']], par: 7,
+    call: 'Thick barrel', other: { call: 'Steep, bowly wall', peel: 8.3,
+      sections: [[1.2, 'bowl', 1], [1, 'close', .15, 'Sandbar'], [1.8, 'steep', 1, 'Sandbar'], [1.6, 'barrel', 1, 'Sandbar'], [1, 'close', .5, 'Sandbar'], [1.8, 'bowl', 1], [1.4, 'wall', .7], [1, 'close', .8, 'Shorebreak']] },
   },
   reef: {
     name: 'Coral Pass', where: 'Practice', kind: 'Tropical reef barrel', line: 'Endless barrels', H: 4.1, peel: 8.6, flip: false,
@@ -222,14 +228,19 @@ export const SPOTS = {
   },
 };
 
+// Peaks break both ways, and each way is its own wave. side is the famous one, other is what differs the other way.
+export const bothWays = spot => !!spot.other || !spot.side;
+export const going = (spot, right) => spot.other && right !== (spot.side === 'right') ? { ...spot, ...spot.other } : spot;
+export const LEAD = 2.2;      // seconds of paddling more on a peak, to choose a side
+
 const EDGE = .12, SPAN = 1.3, LONG = 7;      // a close-out draws the last bit of wall before the lip out to this many times its length
 // One wave of a set: the same break, but its sections come in a new order and length every time.
 export class Wave {
-  constructor(spot, rand = Math.random) {
-    this.spot = spot; this.H0 = spot.H * (.94 + rand() * .14); this.H = this.H0 * T.height; this.peel = spot.peel; this.patience = spot.patience ?? 1; this.broke = 0; this.amp = 1; this.shape = SHAPES[spot.shape] || SHAPES.plain; this.use(); this.shutAt = Infinity; this.up = 0; this.down = 0;
-    this.keys = []; this.names = []; let x = 0, list = spot.sections;
+  constructor(spot, rand = Math.random, lead = 0) {
+    this.lead = lead; this.spot = spot; this.H0 = spot.H * (.94 + rand() * .14); this.H = this.H0 * T.height; this.peel = spot.peel; this.patience = spot.patience ?? 1; this.broke = 0; this.amp = 1; this.shape = SHAPES[spot.shape] || SHAPES.plain; this.use(); this.shutAt = Infinity; this.up = 0; this.down = 0;
+    this.keys = []; this.names = []; let x = lead * spot.peel, list = spot.sections;
     if (spot.real) {      // true order; the first three seconds pass while you paddle
-      list = []; for (const e of spot.sections) if ((e[2] ?? 1) >= 1 || rand() < e[2]) { list.push(e); if (e[1] === 'close') break; } x = 3.1 * spot.peel;
+      list = []; for (const e of spot.sections) if ((e[2] ?? 1) >= 1 || rand() < e[2]) { list.push(e); if (e[1] === 'close') break; } x = (3.1 + lead) * spot.peel;
     } else if (typeof list[0][1] === 'string') for (let tries = 0; tries < 12; tries++) {      // shuffled, but never two of a kind in a row
       const mid = spot.sections.slice(1, -1); for (let i = mid.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [mid[i], mid[j]] = [mid[j], mid[i]]; }
       const next = [spot.sections[0], ...mid, spot.sections[spot.sections.length - 1]]; if (next.every((s, i) => !i || s[1] !== next[i - 1][1])) { list = next; break; }

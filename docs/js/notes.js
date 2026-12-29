@@ -62,10 +62,10 @@ export function makeNotes({ freeze, thaw, spotAt, scene, report, rewind }) {
     try {
       if (!post.ready && !$('postKey').value.trim()) return askKey(true);
       if (!$('postSetup').hidden) { b.textContent = 'Connecting…'; await post.connect($('postKey').value); askKey(false); }
-      b.textContent = 'Sending…'; if (!kept) { const p = report($('noteText').value.trim(), spot.label, spot.at, then() ? i : undefined); await post.add(p.log, p.image.toDataURL('image/jpeg', .8).split(',')[1]); kept = true; }
+      b.textContent = 'Sending…'; if (!kept) { const p = report($('noteText').value.trim(), spot.label, spot.at, then() ? i : undefined); await post.add(p.log, p.jpg); kept = true; }
       await post.send(); done('Sent. Tell Claude to check your feedback.');
     } catch (e) {
-      if (['key', 'rights', 'gone', 'public'].includes(e.kind)) { post.forget(); askKey(true, WHY[e.kind]); } else if (kept) done(WHY[e.kind] || WHY.busy); else { say(e.kind === 'offline' ? 'No connection. Try again when you are online.' : 'That did not work. Please try again.'); b.textContent = $('postSetup').hidden ? 'Send feedback' : 'Connect and send'; }
+      if (['key', 'rights', 'gone', 'public'].includes(e.kind)) { post.forget(); askKey(true, WHY[e.kind]); } else if (kept) done(WHY[e.kind] || WHY.busy); else { say(e.kind === 'offline' ? 'No connection. Try again when you are online.' : `That did not work (${String(e?.message || e || 'unknown').slice(0, 90)}). Please try again.`); b.textContent = $('postSetup').hidden ? 'Send feedback' : 'Connect and send'; }
     } finally { sending = false; b.disabled = false; }
   }
   const done = t => { form.classList.add('sent'); $('noteText').hidden = true; $('noteAbout').hidden = true; $('postMore').hidden = true; say(t); $('noteCopy').textContent = 'Back to the game'; };

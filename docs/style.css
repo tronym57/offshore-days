@@ -282,3 +282,14 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 #result #rMoves{display:flex;flex-wrap:wrap;gap:2px 12px}#result #rMoves li{display:block;font-size:14px}#result #rMoves li:nth-child(n+5){display:none}#result #rMoves b{display:none}
 #result #rHeat{grid-column:1;gap:6px}#result #rHeat div{border-width:2px;border-radius:9px;padding:2px;font-size:13px}#result #rTotal{grid-column:2;font-size:14px;margin:0}#result #rHeat[hidden]+#rTotal{grid-column:1/-1}
 #result .row.cta{padding-right:0}#result .cta button{min-height:44px}}
+
+/* paddling for a peak: which side to take */
+#swap{pointer-events:none}
+#fork{position:absolute;left:calc(var(--l) + 0px);right:calc(var(--r) + 0px);top:31%;display:flex;justify-content:space-between;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;pointer-events:none}#fork.on{opacity:1;visibility:visible}
+#fork button{pointer-events:none;width:148px;min-height:64px;padding:8px 14px;border-radius:18px;background:#34474ed9;color:var(--paper);border:3px solid transparent;display:grid;align-content:center;gap:2px;text-align:left;text-shadow:none}#fork.on button{pointer-events:auto}#fork button:last-child{text-align:right}
+#fork strong{font-size:20px;line-height:1.1}#fork small{font-size:13px;line-height:1.2;font-weight:700}#fork small:empty{display:none}#fork button.on{background:var(--sun);color:var(--ink);border-color:var(--ink)}
+.wide header #side{margin:0!important}.wide header #side legend{display:none}.wide header #side .two{border:2px solid var(--ink)}.wide header #side span{min-height:34px;padding:0 10px;font-size:14px;white-space:nowrap}
+.forking #ring,.forking #picks{opacity:0!important;visibility:hidden}
+.wide header #side u{text-decoration:none;white-space:pre}
+@media(max-width:700px){.wide header #side u{display:none}.wide header #side span{padding:0;width:36px;font-size:17px}#learn header{gap:8px}#learn header h2{font-size:20px;white-space:nowrap}.wide header #side~.back{padding:0 12px}}
+body:not([data-mode=play]) #fork{display:none}
