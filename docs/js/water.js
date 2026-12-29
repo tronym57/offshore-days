@@ -71,7 +71,7 @@ void main(){
   // Body colour in flat steps, brightest where the sun comes through the thin top of the wave
   float g = hy + (mid - .5) * .22 + (big - .5) * .12 + chop * .035 + push * .10;
   vec3 c = mix(uDeep, uMid, wash(.17, g));
-  c = mix(c, uLight, wash(.46, g)); c = mix(c, uGlowW, wash(.76, g) * .9);
+  c = mix(c, uLight, mix(wash(.46, g), smoothstep(.26, .78, g), vHol)); c = mix(c, uGlowW, mix(wash(.76, g) * .9, smoothstep(.55, 1.12, g) * .72, vHol));      // a hollow wave is one sheet of water from the trough to the tip: its colour climbs without a seam
   vec3 flatC = mix(uDeep, uMid, wash(.47, big * .52 + fine * .22 + mid * .14 + .06 + chop * .10 + push * .3));
   flatC = mix(flatC, uLagoon, smoothstep(14., 110., vP.z) * .85);
   c = mix(flatC, c, vBand > 2. ? smoothstep(.25, .7, hy) : onWall);
@@ -110,7 +110,7 @@ void main(){
   if (vBand > .75 && vBand < 2.) c = mix(c, uGlowW, .55 * vHol * smoothstep(0., -.8, vS) * smoothstep(-6., -1., vS) * cut(.35, fine * .5 + mid * .5));
 
   // --- foam ---
-  float reach = mix(.54 * smoothstep(.45, -1.2, vS), clamp(-vS / 1.7, 0., 1.), vHol);
+  float reach = mix(.54 * smoothstep(.45, -1.2, vS), pow(clamp((.7 - vS) / 2.4, 0., 1.), 1.6), vHol);
   // The soft wave breaks from the top down: the lip lands part way down the face and the foam avalanches on from there
   float lag = (vBand < 1. ? max(.52 - hy, 0.) * 2.6 : 0.) + (mid - .5) * .7, shut = mix(smoothstep(-.75, -2.3, vS + lag), smoothstep(-3.5, -5.0, vS + (mid - .5) * .8), vHol);
   if (vBand > 1.) shut = mix(smoothstep(-1.3, -3.2, vS), shut, vHol);
@@ -124,7 +124,7 @@ void main(){
     c = mix(c, mix(uGlowW, uLight, wash(.45, st * .7 + st2 * .3 + fall * .15)), on * (1. - shut));
     f = max(f, cut(.62, st * .55 + st2 * .35 + pow(fall, 3.) * .55 + smoothstep(.25, 0., fall) * .12) * on);
   }
-  f = max(f, cut(.40, comb * smoothstep(1.7, -.1, vS) * smoothstep(.93, 1.02, hy + (vBand>.9&&vBand<3.3 ? .08 : -1.)) ));  // feathering crest
+  f = max(f, cut(.40, comb * smoothstep(1.7, -.1, vS) * smoothstep(.93, 1.02, hy + (vBand>.9&&vBand<3.3 ? .08 : -1.)) * (vBand < 2. ? 1. - vHol * smoothstep(1.1, .1, vS) : 1.) ));  // feathering crest
   if (vBand > -.02 && vBand < 3.35) f = max(f, cut(.52, shut * 1.15 + (puff - .5) * .9));                 // whitewater
   float front = mix(3.3, uLand, vHol), begin = mix(-2.1, -1.55, vHol);
   // The landing sheet pushes the surface down where it hits and up all round, so rims of water stand in front of the foam

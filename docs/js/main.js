@@ -12,7 +12,7 @@ import { makeRider, SUN, PEOPLE, CUTS, COLOURS, PATTERNS } from './rider.js';
 import { makeScenery } from './scenery.js';
 import { LIGHTS, makeRain } from './light.js';
 import { makeNotes } from './notes.js';
-import { makeTape, screenNow } from './tape.js';
+import { makeTape, screenNow, paint } from './tape.js';
 import { makeInput } from './input.js';
 import { BARS, BOARDS, boardOf, drawing, wax } from './boards.js';
 import { FACE, STYLES } from './face.js';
@@ -230,7 +230,7 @@ function tally() {      // what the last wave adds to a player's record
   const s = store.get('stats', {}), m = s.moves || {}; for (const v of ride.moves) { const n = v.air || v.name; m[n] = (m[n] || 0) + 1; if (v.air) s.airs = (s.airs || 0) + 1; if (v.grab) s.grabs = (s.grabs || 0) + 1; }
   store.set('stats', { ...s, moves: m, time: Math.round((s.time || 0) + ride.rideT), tube: Math.max(s.tube || 0, +(ride.bestTube || 0).toFixed(1)), fast: Math.max(s.fast || 0, Math.round((ride.vMax) * 3.6)) });
 }
-function drawPlayer() { $('pName').textContent = players.now.name; }
+function drawPlayer() { $('pName').textContent = [...players.now.name.trim()][0]?.toUpperCase() || '?'; $('toPlayers').setAttribute('aria-label', `Players. ${players.now.name} is playing`); }
 function drawPlayers() {
   drawPlayer(); const P = document.createElement.bind(document), top = b => Math.max(0, ...Object.values(b).map(x => x.wave || 0));
   const cards = players.list.map(p => { const b = P('button'), w = PEOPLE[players.read(p.id, 'who', 'maya')] ? players.read(p.id, 'who', 'maya') : 'maya', n = players.read(p.id, 'waves', 0), on = p.id === players.id; b.type = 'button'; if (on) b.setAttribute('aria-current', 'true'); b.append(Object.assign(new Image(), { src: players.read(p.id, 'face', '') || `img/${w}.webp`, alt: '' }), Object.assign(P('strong'), { textContent: p.name }), Object.assign(P('small'), { textContent: n ? count(n, 'wave') : 'No waves yet' })); b.onclick = () => { if (!on) { players.pick(p.id); swap(); } }; return b; });
@@ -390,7 +390,7 @@ function onEvent(kind, e) {
   if (kind === 'out') ending = e.how + '.';
   if (kind === 'land') foam.burst(p[0] - .8, p[1], p[2], 5, .3);
   if (!live) return;
-  if (mode === 'play') tape?.event(kind, typeof e === 'string' ? e : [e?.name, e?.why, e?.how, e?.note].filter(v => typeof v === 'string' && v).join(', '));
+  if (taped()) tape.event(kind, typeof e === 'string' ? e : [e?.name, e?.why, e?.how, e?.note].filter(v => typeof v === 'string' && v).join(', '));
   task?.coach?.event(kind, e); task?.goal?.event(kind, e);
   if (task?.lesson && (kind === 'move' || kind === 'takeoff') && !(typeof task.lesson.goal !== 'function' && task.lesson.goal.includes(e.air || e.name))) return;      // in a lesson only the move you are learning gets called out
   if (kind === 'move') { if (e.name !== 'Bottom turn' || taught < 2) pop(e.name, e.note || (e.combo ? `Link ×${e.combo + 1}` : ''), e.pts > 2.2); audio.chime(e.combo + (e.pts > 3 ? 2 : 0)); if (e.pts > 1.5) audio.whoosh(.5); }
@@ -573,7 +573,7 @@ function advance(dt, control) {
   while (acc >= 1 / 90) {
     const i = control ? control(ride) : mode === 'play' ? (task?.demo ? task.coach.input(ride) : (k => ({ x: k.x * (flip ? -1 : 1), y: k.y, act: k.act, press: k.press, call: ride.state === 'air' && k.point !== null ? pointed(k.point, flip, true) : asks(k.call), hold: k.hold, raw: k.x }))(input.read(1 / 90))) : bot.input(ride);
     lastIn = i; { const x = i.raw || 0, to = Math.abs(x) > .55 ? Math.sign(x) : Math.abs(x) < .3 ? 0 : pushed; if (to && to !== pushed && forking() && wantWay === null) wantWay = to > 0; pushed = to; }      // one push, one choice
-    ride.step(1 / 90, i); if (mode === 'play') tape?.step(1 / 90, ride, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
+    ride.step(1 / 90, i); if (taped()) tape.step(1 / 90, ride, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
   }
   if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : 1.9)) result(); }
   }
@@ -594,7 +594,7 @@ function frame(now) {
   if (raw < .2 && now - (born ||= now) > 1600) { spent += raw; if (raw > .024) slowFrames++; frames++; }
   if (frames >= (trial || known !== null ? 90 : 45)) { const avg = spent / frames; if (trial) { if (avg > trial.avg * .88) { ratio = trial.ratio; settled = true; resize(); } else try { localStorage.setItem(PIXELS, JSON.stringify({ ratio, at: Date.now() })); } catch {} trial = null; } else if (!settled && slowFrames > frames / 2 && ratio > .9) { trial = { avg, ratio }; ratio = Math.max(.9, ratio * .68); resize(); } frames = slowFrames = spent = 0; }
   if (still) { /* a comment is being placed: nothing moves */ } else if (frozen || paused || posing() && mode !== 'play') { const d = clamp(raw, .001, .05); if (looking()) { env.uTime.value += d; rain.update(scenery.look.rain || 0, d, 0, inside); scenery.update(wave, env.uTime.value, camera.position); } moveCamera(d); rider.update(ride, 0); water.update(wave, d); } else advance(clamp(raw, .001, .05));      // while tuning mid-ride the wave holds still but still shows every change
-  renderer.render(scene, camera); if (reeling()) drawReel(); if (tape && mode === 'play' && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH }));
+  renderer.render(scene, camera); if (reeling()) drawReel(); if (taped() && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH }));
 }
 
 // --- wiring ---
@@ -608,7 +608,7 @@ $('pGone').addEventListener('click', () => { const b = $('pGone'); if (!b.datase
  for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => menu());
 $('mClip').addEventListener('click', () => { if (reel && !notes.on) reel.stop = !reel.stop; }); $('practise').addEventListener('click', () => school(false)); $('showMe').addEventListener('click', () => school(true));
 $('bGo').addEventListener('click', cardGo); $('bShow').addEventListener('click', cardShow);
-$('tuneBtn').addEventListener('click', () => tune(true)); $('toLight').addEventListener('click', () => tune(true, 'Light')); $('tuneClose').addEventListener('click', () => tune(false)); $('live').addEventListener('change', e => { if (mode === 'play' && !paused && !card) { hold(!e.target.checked); e.target.blur(); } });
+$('tuneBtn').addEventListener('click', () => tune(true)); $('tuneClose').addEventListener('click', () => tune(false)); $('live').addEventListener('change', e => { if (mode === 'play' && !paused && !card) { hold(!e.target.checked); e.target.blur(); } });
 $('resetAll').addEventListener('click', () => { load({}); drawTune(); }); $('copy').addEventListener('click', async () => { const c = $('code'); c.hidden = false; c.select(); let ok = false; try { await navigator.clipboard.writeText(c.value); ok = true; } catch {} $('copy').textContent = ok ? 'Copied' : 'Select and copy below'; setTimeout(() => { $('copy').textContent = 'Copy my settings'; }, 2500); });
 addEventListener('keydown', e => { if (e.code === 'KeyT' && !notes.on && !e.target.closest?.('input,textarea') && !e.repeat && !e.ctrlKey && !e.metaKey) tune(!tuning); });
 for (const r of document.querySelectorAll('[name=side]')) { r.addEventListener('change', () => { store.set('flip', r.value === 'right'); setSide(r.value === 'right'); camInit = true; if (mode === 'learn') drawLesson(); }); }
@@ -638,21 +638,24 @@ function sceneNow() {
 }
 let wasLive = false;
 // Everything Claude needs to see what the player saw. The game is drawn once more, so that its picture can be copied.
-function report(words, about, at, i) {      // whatever goes wrong with the picture, the words still go out
-  try { const r = picture(words, about, at, i), jpg = r.image.toDataURL('image/jpeg', .8).split(',')[1]; if (!jpg) throw Error('empty picture'); return { log: r.log, jpg }; }
+const taped = () => tape && (mode === 'play' || mode === 'menu' && !posing());      // the wave behind the start screen is remembered too
+function report(words, about, marks, i) {      // whatever goes wrong with the picture, the words still go out
+  try { const r = picture(words, about, marks, i), jpg = r.image.toDataURL('image/jpeg', .8).split(',')[1]; if (!jpg) throw Error('empty picture'); return { log: r.log, jpg }; }
   catch (e) { let what = ''; try { const a = sceneNow(); what = `${a.title}. ${a.detail}`; } catch {} return { jpg: '', log: `${words}\n\nAbout: ${about}\n${what}\n\nNo picture: ${e?.message || e}\n${String(e?.stack || '').slice(0, 600)}` }; }
 }
-function picture(words, about, at, i) {
+// A small picture of one moment as it will be sent, with what was drawn on it
+function preview(marks, i, long) { const p = tape.pics[i], now = p?.c || (renderer.render(scene, camera), tape.now(flip)), ui = p ? { w: p.w, h: p.h, boxes: [] } : screenNow(viewH), k = long / Math.max(now.width, now.height), c = document.createElement('canvas'); c.width = now.width * k; c.height = now.height * k; paint(c.getContext('2d'), now, ui, marks, 0, 0, c.width, c.height); return c; }
+function picture(words, about, marks, i) {
   const then = tape.pics[i], a = then?.about || sceneNow(), inset = ['t', 'b', 'l', 'r'].map(k => { const e = document.createElement('i'); e.style.cssText = `position:fixed;height:env(safe-area-inset-${{ t: 'top', b: 'bottom', l: 'left', r: 'right' }[k]},0px)`; document.body.append(e); const h = e.offsetHeight; e.remove(); return h; });
-  const o = { words, about, at, detail: `${a.title}. ${a.detail}`, screen: `screen ${screen.width}x${screen.height}, page ${innerWidth}x${innerHeight}, drawn ${viewH}, doc ${page.clientHeight}, edges ${inset.join('/')}, ${navigator.standalone ? 'home screen' : matchMedia('(display-mode: browser)').matches ? 'browser' : 'app'}, pixels ${ratio.toFixed(2)}, ${(navigator.userAgent.match(/OS [\d_]+|Android [\d.]+/) || ['desktop'])[0]}` };
+  const o = { words, about, marks, detail: `${a.title}. ${a.detail}`, screen: `screen ${screen.width}x${screen.height}, page ${innerWidth}x${innerHeight}, drawn ${viewH}, doc ${page.clientHeight}, edges ${inset.join('/')}, ${navigator.standalone ? 'home screen' : matchMedia('(display-mode: browser)').matches ? 'browser' : 'app'}, pixels ${ratio.toFixed(2)}, ${(navigator.userAgent.match(/OS [\d_]+|Android [\d.]+/) || ['desktop'])[0]}` };
   if (then) return { image: tape.sheet({ ...o, now: then.c, ui: { w: then.w, h: then.h, boxes: [] } }, i), log: tape.log(o, i) };
   const ui = screenNow(viewH); renderer.render(scene, camera); const now = tape.now(flip); if (!rewindable()) tape.clear();
   return { image: tape.sheet({ ...o, now, ui }), log: tape.log(o) };
 }
-const rewindable = () => tape?.pics.length > 3 && (mode === 'play' || mode === 'result' || tape.idle < 9e4);
+const rewindable = () => tape?.pics.length > 1 && (mode === 'play' || mode === 'result' || tape.idle < 9e4);
 // back: how many seconds before the button to start from. Nobody taps in time.
-const notes = makeNotes({ spotAt, scene: sceneNow, report: tape && report, rewind: () => rewindable() ? { pics: tape.pics, end: tape.time, events: tape.events, back: mode === 'play' ? 2 : 0 } : null, freeze() { still = true; wasLive = mode === 'play' && !paused && !card; if (mode === 'play' && !paused && !tuning) hold(true); }, thaw() { still = false; if (!tuning && mode === 'play' && !paused && !card) { hold(false); if (wasLive) pause(true); } wasLive = false; } });
-const muteText = () => { for (const b of document.querySelectorAll('.mute')) b.textContent = audio.muted ? 'Sound off' : 'Sound on'; }; muteText();
+const notes = makeNotes({ spotAt, scene: sceneNow, report: tape && report, preview, rewind: () => rewindable() ? { pics: tape.pics, end: tape.time, events: tape.events, back: mode === 'play' ? 2 : 0 } : null, freeze() { still = true; wasLive = mode === 'play' && !paused && !card; if (mode === 'play' && !paused && !tuning) hold(true); }, thaw() { still = false; if (!tuning && mode === 'play' && !paused && !card) { hold(false); if (wasLive) pause(true); } wasLive = false; } });
+const muteText = () => { for (const b of document.querySelectorAll('.mute')) { const t = audio.muted ? 'Sound off' : 'Sound on'; if (b.dataset.icon) { b.setAttribute('aria-label', t); b.classList.toggle('off', audio.muted); } else b.textContent = t; } }; muteText();
 for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => { audio.mute(!audio.muted); store.set('muted', audio.muted); muteText(); });
 input.on(k => { if (notes.on) return; if (tuning) { if (k === 'pause') tune(false); return; } if (card) { if (k === 'confirm') cardGo(); else if (k === 'pause') menu('learn'); return; } if (k === 'pause') pause(!paused); else if (k === 'blur' && mode === 'play' && !paused) pause(true); else if (k === 'confirm') { if (mode === 'result') next(); else if (mode === 'menu') { heat = []; play(); } else if (paused) pause(false); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !paused && !card && !notes.on) pause(true); });

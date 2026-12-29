@@ -29,7 +29,21 @@ function log(rows, events, t, end, { words, about, detail, screen }) {
   return [words, '', 'About: ' + about, detail, screen, '', `What happened. 0 is ${end - t > .04 ? `the moment they picked, ${(end - t).toFixed(1)} s before they pressed the button` : 'when they pressed the button'}`, ...events.filter(e => rows.length && e[0] >= rows[0][0]).map(e => `${ago(e[0], t)}  ${e[1]}${e[2] ? '  ' + e[2] : ''}`), '', COLS.join('\t'), ...rows.map(r => r.map((v, i) => i === 0 ? (v - t).toFixed(2) : typeof v === 'number' ? +v.toFixed(2) : v).join('\t'))].join('\n');
 }
 // One picture that says it all: the words, the moment itself with the spot marked, then the seconds before it
-function sheet(pics, rows, events, t, { words, about, detail, screen, now, ui, at }) {
+export function drawMarks(g, marks, place, k) {      // place: a point of that moment's page to a point on this canvas
+  g.save(); g.lineCap = g.lineJoin = 'round';
+  for (const [w, c] of [[9, '#22363d'], [5, '#ffd24a']]) { g.lineWidth = w * k; g.strokeStyle = c; for (const m of marks) { g.beginPath(); if (m.length === 1) { const [x, y] = place(m[0]); g.arc(x, y, 24 * k, 0, 7); } else m.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...place(q))); g.stroke(); } }
+  g.restore();
+}
+export function paint(g, now, ui, marks, X, Y, w, h) {
+  const k = w / ui.w, F = s => { g.font = `700 ${s}px "Zen Maru Gothic",sans-serif`; }; g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.drawImage(now, X, Y, w, h); g.textBaseline = 'top';
+  for (const b of ui.boxes) { try {
+    if (b.img) { const n = b.img, a = b.w / b.h, iw = n.naturalWidth || n.width, ih = n.naturalHeight || n.height, sw = Math.min(iw, ih * a), sh = sw / a; g.save(); g.beginPath(); g.roundRect(X + b.x * k, Y + b.y * k, b.w * k, b.h * k, 10 * k); g.clip(); g.drawImage(n, (iw - sw) / 2, (ih - sh) * .3, sw, sh, X + b.x * k, Y + b.y * k, b.w * k, b.h * k); g.restore(); continue; }
+    if (b.path) { g.save(); g.translate(X, Y); g.scale(k, k); g.transform(...b.m); if (b.fill) { g.fillStyle = b.fill; g.fill(b.path); } if (b.line) { g.strokeStyle = b.line; g.lineWidth = b.wide; g.lineCap = g.lineJoin = 'round'; g.stroke(b.path); } g.restore(); continue; }
+    if (b.fill) { g.fillStyle = b.fill; g.beginPath(); g.roundRect(X + b.x * k, Y + b.y * k, b.w * k, b.h * k, Math.min(b.r, b.h / 2, b.w / 2) * k); g.fill(); } if (b.text) { F(Math.max(5, b.size * k)); g.fillStyle = b.color; g.fillText(b.text, X + b.tx * k, Y + b.ty * k, Math.max(8, b.tw * k + 4)); }
+  } catch {} }
+  drawMarks(g, marks, q => [X + q[0] * k, Y + q[1] * k], k); g.restore();
+}
+function sheet(pics, rows, events, t, { words, about, detail, screen, now, ui, marks = [] }) {
   const W = 1500, P = 24, c = document.createElement('canvas'), g = c.getContext('2d'), F = (s, b) => { g.font = `${b ? 700 : 500} ${s}px "Zen Maru Gothic",sans-serif`; };
   const wrap = (s, size, bold, w) => { F(size, bold); const out = []; for (const para of s.split('\n')) { let l = ''; for (const q of para.split(' ')) { if (l && g.measureText(l + ' ' + q).width > w) { out.push(l); l = q; } else l = l ? l + ' ' + q : q; } out.push(l); } return out; };
   const tall = now.height > now.width, nw = tall ? 560 : W - 2 * P, nh = Math.round(nw * now.height / now.width), textW = tall ? W - 3 * P - nw : W - 2 * P;
@@ -40,17 +54,17 @@ function sheet(pics, rows, events, t, { words, about, detail, screen, now, ui, a
   g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, c.width, c.height); g.textBaseline = 'top'; let y = P; const x = tall ? nw + 2 * P : P;
   for (const [ls, size, bold, col] of lines) { F(size, bold); g.fillStyle = col; for (const l of ls) { g.fillText(l, x, y); y += size * 1.3; } y += 12; }
   F(20); g.fillStyle = '#2f7080'; for (const l of more) { g.fillText(l, x, y); y += 26; }
-  const ny = tall ? P : y + 8, k = nw / ui.w; g.save(); g.beginPath(); g.rect(P, ny, nw, nh); g.clip(); g.drawImage(now, P, ny, nw, nh);
-  for (const b of ui.boxes) { g.fillStyle = b.fill; g.beginPath(); g.roundRect(P + b.x * k, ny + b.y * k, b.w * k, b.h * k, 10 * k); if (b.fill) g.fill(); if (b.text) { F(Math.max(11, b.size * k), true); g.fillStyle = b.color; g.fillText(b.text, P + b.tx * k, ny + b.ty * k, Math.max(20, b.tw * k + 4)); } }
-  if (at) { g.lineWidth = 7; g.strokeStyle = '#34474e'; g.beginPath(); g.arc(P + at.x * k, ny + at.y * k, 34, 0, 7); g.stroke(); g.lineWidth = 4; g.strokeStyle = '#efcf7d'; g.stroke(); } g.restore();
+  paint(g, now, ui, marks, P, tall ? P : y + 8, nw, nh);
   pics.forEach((p, i) => { const px = P + (i % per) * (cw + P), py = top + Math.floor(i / per) * (ch + 58), hh = Math.round(cw * p.c.height / p.c.width); if (p.t === t) { g.fillStyle = '#b8573f'; g.fillRect(px - 7, py - 7, cw + 14, hh + 14); } g.drawImage(p.c, px, py, cw, hh); const r = p.row; F(tall ? 17 : 20, true); g.fillStyle = '#34474e'; g.fillText(ago(p.t, t) + (r ? `  ${r[1]}` : ''), px, py + ch + 5); F(tall ? 15 : 18); g.fillStyle = '#566765'; if (r) g.fillText(tall ? `${Math.round(r[4] * 3.6)} km/h u${r[3].toFixed(2)}` : `${Math.round(r[4] * 3.6)} km/h   u ${r[3].toFixed(2)}   s ${r[2].toFixed(2)}   hollow ${r[8].toFixed(2)}`, px, py + ch + 28, cw); });
   return c;
 }
 // The buttons and words on the screen, which are not part of the game's own picture
 export function screenNow(viewH) {
-  const boxes = [], skip = '#pick,#note,svg', clear = c => c === 'transparent' || /, 0\)$/.test(c);
-  for (const e of document.body.querySelectorAll('*')) { if (e.closest(skip) || !e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue; const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > viewH || r.right < 0 || r.left > innerWidth) continue;
-    const s = getComputedStyle(e), own = [...e.childNodes].find(n => n.nodeType === 3 && n.data.trim()), fill = e.tagName === 'CANVAS' || clear(s.backgroundColor) ? '' : s.backgroundColor; if (!own && !fill) continue; let q = r; if (own) { const a = document.createRange(); a.selectNodeContents(own); q = a.getBoundingClientRect(); }
-    boxes.push({ x: r.left, y: r.top, w: r.width, h: r.height, fill, text: own ? own.data.trim().replace(/\s+/g, ' ') : '', color: s.color, size: parseFloat(s.fontSize), tx: q.left, ty: q.top, tw: q.width }); if (boxes.length > 260) break; }
+  const boxes = [], skip = '#pick,#note', clear = c => !c || c === 'none' || c === 'transparent' || /, 0\)$/.test(c);
+  for (const e of document.body.querySelectorAll('*')) { if (e.closest(skip) || !e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue; const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > viewH || r.right < 0 || r.left > innerWidth) continue; const s = getComputedStyle(e);
+    if (e instanceof SVGGraphicsElement) { const d = e.getAttribute('d'), c = e.tagName === 'circle', m = e.getScreenCTM?.(); if (!m || !d && !c) continue; let path = new Path2D(d || ''); if (c) path.arc(e.cx.baseVal.value, e.cy.baseVal.value, e.r.baseVal.value, 0, 7); boxes.push({ path, m: [m.a, m.b, m.c, m.d, m.e, m.f], fill: clear(s.fill) ? '' : s.fill, line: clear(s.stroke) ? '' : s.stroke, wide: parseFloat(s.strokeWidth) || 1 }); continue; }
+    if (e.tagName === 'IMG' || e.tagName === 'CANVAS' && e.id !== 'view') { if (e.tagName === 'CANVAS' || e.complete && e.naturalWidth) boxes.push({ x: r.left, y: r.top, w: r.width, h: r.height, img: e }); continue; }
+    const own = [...e.childNodes].find(n => n.nodeType === 3 && n.data.trim()), fill = e.tagName === 'CANVAS' || clear(s.backgroundColor) ? '' : s.backgroundColor; if (!own && !fill) continue; let q = r; if (own) { const a = document.createRange(); a.selectNodeContents(own); q = a.getBoundingClientRect(); }
+    boxes.push({ x: r.left, y: r.top, w: r.width, h: r.height, r: parseFloat(s.borderTopLeftRadius) || 0, fill, text: own ? own.data.trim().replace(/\s+/g, ' ') : '', color: s.color, size: parseFloat(s.fontSize), tx: q.left, ty: q.top, tw: q.width }); if (boxes.length > 420) break; }
   return { w: innerWidth, h: viewH, boxes };
 }

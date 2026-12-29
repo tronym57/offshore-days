@@ -38,7 +38,7 @@ function section(s, hollow) {
   const height = s > 0
     ? lerp(1, .8, smooth(0, 2 + W.hold, s)) * lerp(1, .32, smooth(W.hold, W.taper, s)) * (1 - smooth(W.taper * .7, W.taper + 60, s))
     : 1 - .92 * smooth(-9, -45, s);
-  const lip = (hollow ? clamp(-s / 1.7) : .54 * smooth(.45, -1.2, s)) * (1 - shut);       // the soft wave throws a short lip that spills down its own face
+  const lip = (hollow ? Math.pow(clamp((.7 - s) / 2.4), 1.6) : .54 * smooth(.45, -1.2, s)) * (1 - shut);       // the crest leans over before it lets go, so the lip grows out of the wall without a corner. The soft wave throws a short lip that spills down its own face
   const pts = [];
   for (let i = 0; i < 4; i++) {
     const z = lerp(lerp(SWELL[i][0], W.tube[i][0], steep), BORE[i][0], shut);
@@ -138,7 +138,7 @@ export const flowUp = (y, H) => climb(y / H) * Math.sqrt(G * H);             // 
 export function buildTables(quality = 1) {
   const cols = [], n = Math.round;
   const inner = n(74 * quality);
-  for (let i = 0; i <= inner; i++) cols.push(lerp(-9, 9, i / inner)); { const more = []; cols.forEach((s, i) => { more.push(s); if (s > -4 && s < 1.5) more.push((s + cols[i + 1]) / 2); }); cols.splice(0, cols.length, ...more); }      // closer together where a close-out stretches them
+  for (let i = 0; i <= inner; i++) cols.push(lerp(-9, 9, i / inner)); { const more = []; cols.forEach((s, i) => { more.push(s); const n = s > -2.2 && s < .8 ? 4 : s > -4 && s < 1.5 ? 2 : 1; for (let k = 1; k < n; k++) more.push(lerp(s, cols[i + 1], k / n)); }); cols.splice(0, cols.length, ...more); }      // closer together where the lip bends and where a close-out stretches them
   const far = []; for (let s = 9, d = .4; s < 520; d *= 1.24) { s += d; far.push(s); }
   const near = []; for (let s = -9, d = .4; s > -520; d *= 1.24) { s -= d; near.push(s); }
   const S = [...near.reverse(), ...cols, ...far];
