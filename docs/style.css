@@ -232,7 +232,7 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 /* While surfing on a phone everything has its own place: score left, speed and buttons right, words in the lane between them */
 #pauseBtn{border-radius:22px;background:#34474ecc}#pauseBtn:hover{background:#34474e}
 #brief .second{background:none!important;border:var(--edge)!important}
-@media(max-height:520px){.touch #tip{left:calc(var(--l) + 116px);right:calc(var(--r) + 190px);width:fit-content;max-width:none;margin:0 auto;transform:none;padding:8px 16px;line-height:1.35}.touch #pops{left:calc(var(--l) + 116px);right:calc(var(--r) + 190px);top:calc(74px + var(--t));text-align:center}.touch.tasked #pops{top:calc(122px + var(--t))}.touch #tube{left:170px;right:200px;bottom:calc(10px + var(--b))}}
+@media(max-height:520px){.touch #tip{left:calc(var(--l) + 138px);right:calc(var(--r) + 190px);width:fit-content;max-width:none;margin:0 auto;transform:none;padding:8px 16px;line-height:1.35}.touch #pops{left:calc(var(--l) + 138px);right:calc(var(--r) + 190px);top:calc(74px + var(--t));text-align:center}.touch.tasked #pops{top:calc(122px + var(--t))}.touch #tube{left:170px;right:200px;bottom:calc(10px + var(--b))}}
 @media(max-width:700px) and (min-height:521px){.touch #task{left:var(--l);right:var(--r);width:auto;top:calc(112px + var(--t))}.touch #pops{top:calc(250px + var(--t))}.touch.tasked #pops{top:calc(268px + var(--t))}}
 @media(max-height:520px){#learn header .back{top:-3px}#goals header .back{position:relative;top:2px}}
 
