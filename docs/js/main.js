@@ -4,6 +4,7 @@ import { Wave, SPOTS, bothWays, going, LEAD, clamp, lerp, smooth, lipAt, lipReac
 import { Ride, Bot, GRABS, SIGNS, signOf } from './ride.js';
 import { env } from './toon.js';
 import { makeWater, makeWake } from './water.js';
+import { makeRipple } from './ripple.js';
 import { makeFoam } from './foam.js';
 import { makeSpray } from './spray.js';
 import { T, GROUPS, PRESETS, DEFAULTS, changed, load } from './tune.js';
@@ -37,6 +38,7 @@ const PIXELS = 'offshore-pixels', most = Math.min(devicePixelRatio || 1, phone ?
 let ratio = known ?? most;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 4200);
 const water = makeWater(phone ? .75 : 1), wake = makeWake(phone ? 60 : 84), spray = makeSpray(phone ? 36 : 44, phone ? 8 : 11); scene.add(spray.mesh); scene.add(water.mesh, wake.mesh);
+const ripple = makeRipple(renderer, water), draw = () => { ripple.run(); renderer.render(scene, camera); };
 const foam = makeFoam(phone ? 150 : 300, phone ? 130 : 260, '#a9dff0'); scene.add(foam.puffs, foam.drops); const way = makeWay(); scene.add(way.mesh); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
 // Started from an iPhone's Home Screen, the page is told a height that leaves out the status bar it is drawn behind, which
 // left an empty strip at the bottom. There the screen itself says how high the picture is.
@@ -75,7 +77,7 @@ const forking = () => mode === 'play' && !paused && !card && !task?.lesson && ri
 // A surfer's left runs to the right of the screen, because we look at the wave from the beach. Everything the player sees or pushes goes by the screen.
 function goWay(right) {      // paddling for the peak: this way or the other
   if (!forking()) return; if (right !== flip) {
-    const old = $('swap'), k = Math.min(1, 900 / Math.max(canvas.width, canvas.height)), g = (old.width = canvas.width * k, old.height = canvas.height * k, old.getContext('2d')); renderer.render(scene, camera); if (flip) { g.translate(old.width, 0); g.scale(-1, 1); } g.drawImage(canvas, 0, 0, old.width, old.height);      // the old picture fades over the new one
+    const old = $('swap'), k = Math.min(1, 900 / Math.max(canvas.width, canvas.height)), g = (old.width = canvas.width * k, old.height = canvas.height * k, old.getContext('2d')); draw(); if (flip) { g.translate(old.width, 0); g.scale(-1, 1); } g.drawImage(canvas, 0, 0, old.width, old.height);      // the old picture fades over the new one
     old.hidden = false; old.getAnimations?.().forEach(a => a.cancel()); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).onfinish = () => { old.hidden = true; };
     const { s, t, stateT } = ride, { broke, amp } = wave; setSide(right); wave = new Wave(going(SPOTS[spot], flip), Math.random, LEAD); ride = new Ride(wave, onEvent); Object.assign(wave, { broke, amp }); Object.assign(ride, { s, t, stateT }); ride.place(); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true;
   }
@@ -393,7 +395,7 @@ function onEvent(kind, e) {
   if (kind === 'spit') { for (let i = 0; i < (phone ? 60 : 110); i++) foam.drop(-1 - Math.random() * 5, .6 + Math.random() * wave.H * .5, 1.5 + Math.random() * 2.5, .012 + Math.random() * Math.random() * .05, 14 + Math.random() * 14, Math.random() * 3, Math.random() * 3, .7 + Math.random() * .5); audio.whoosh(1); }
   if (kind === 'wipe') { foam.burst(...p, phone ? 14 : 24, 1.1); ending = e.why + '.' + (e.lost > 1 ? ` The bonus for ${e.lost} linked moves went with you.` : ''); }
   if (kind === 'out') ending = e.how + '.';
-  if (kind === 'land') foam.burst(p[0] - .8, p[1], p[2], 5, .3);
+  if (kind === 'land') { foam.burst(p[0] - .8, p[1], p[2], 5, .3); ripple.drop(p[0], p[1], p[2], .8, 2.2, .6); }
   if (!live) return;
   if (taped()) tape.event(kind, typeof e === 'string' ? e : [e?.name, e?.why, e?.how, e?.note].filter(v => typeof v === 'string' && v).join(', '));
   task?.coach?.event(kind, e); task?.goal?.event(kind, e);
@@ -426,8 +428,8 @@ function coach() {
   if (ride.sig || ride.call?.sign || ride.laid > .1 || ride.arch > .1) t = '';
   else if (forking()) t = body.classList.contains('touch') ? 'Which way? Tap, or push the stick' : 'Which way? Press ← or →';
   else if (ride.state === 'paddle') t = `${key.act} to stand up when the ring fills`;
-  else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -2 ? '' : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
-  else if (ride.state === 'ride' && ahead > .6 && h < .95 && sn < 5) t = `Hollow section: ${key.stall} and let the lip come over you`;
+  else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -2 ? (taught < 9 && ride.tubeT > .4 && lastIn.y < -.5 ? 'You are in. Let go of the stick' : '') : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
+  else if (ride.state === 'ride' && ahead > .6 && h < .95 && sn > .1 && sn < 5) t = `Hollow section: ${key.stall} and let the lip come over you`;
   else if (ride.state === 'ride' && taught < 9 && !ride.call && SAY[next] && next !== wave.kind(wave.broke + ride.s) && ride.rideT > 3) t = SAY[next];
   else if (ride.state === 'ride' && ride.ready && !(ride.wishT > 0) && !ride.call?.sign && store.get('signed', 0) < 3) t = `${body.classList.contains('touch') ? 'Tap' : 'Press E for'} ${SIGNS[ride.sign].name}`;
   else if (ride.state === 'ride' && taught < 12 && ride.line?.names.length && ride.quiet > 1.7 && ride.quiet < 3.2) t = 'Keep your flow. Link the next move';
@@ -445,7 +447,7 @@ function coach() {
     else if (pct < 32) t = body.classList.contains('touch') ? 'In the air: hold Legs to grab, steer to spin, pull the stick down to flip' : 'In the air: hold Space, Z, X or C to grab, steer to spin, ↓ to flip';
     else if (pct < 37) t = body.classList.contains('touch') ? 'Tap Snap or Carve twice to spin all the way round' : 'Press Z or C twice to spin all the way round';
   }
-  if (t !== shown.tip) { if (!t && clock - tipT < 1.2 && ride.state !== 'wipe' && !ride.sig && !ride.call?.sign) return; shown.tip = t; tipT = clock; if (t) $('tip').textContent = t; $('tip').classList.toggle('on', !!t); }
+  if (t !== shown.tip) { if (!t && clock - tipT < 1.2 && ride.state !== 'wipe' && ride.state !== 'out' && !ride.sig && !ride.call?.sign) return; shown.tip = t; tipT = clock; if (t) $('tip').textContent = t; $('tip').classList.toggle('on', !!t); }
 }
 let legsUp = 0, pushT = 0;
 function hud() {
@@ -528,6 +530,7 @@ function moveCamera(dt) {
   want.set(cs, cy, cz); aim.set(s + lerp(4.2, 7, inside) * T.camLead, lerp(y, H * .45, .5) + lerp(.6, .35, inside), lerp(z - .3, z + 1.4, inside));
   const film = T.beach && !down; if (film) { const far = (H * 2.6 + 7 + tall * 5) * T.camDist; want.set(s + 1.5 * T.camLead, H * .55 + 1.2 + T.camHeight, far + T.camSide); aim.set(s + .8 * T.camLead, lerp(y, H * .45, .45) + .3, 0); }
   if (film !== wasFilm) { wasFilm = film; camInit = true; }
+  if (ride.gone) { const C = rider.C; want.set(C.x - 3.4, C.y + 2.1, C.z + 4.6); want.y = Math.max(want.y, ride.sea(want.x, want.z) + 1.1); aim.set(C.x + .9, C.y + .5, C.z - .6); }      // over the back: the camera comes along and leaves the wave to itself
   if (ride.foamy) { const C = rider.C; want.set(C.x - 5.5, C.y + 2.3, C.z + 6.5); aim.set(C.x + 1.2, C.y + .6, C.z - .5); }      // riding the foam to the beach
   if (down) { const C = rider.C, out = 5.4 + tall * 2.5 + (wave.closing ? H * .5 : 0), dx = C.x - 1.6, dh = wave.hollowS(dx), dz = Math.max(C.z + out, (lipReach(wave.sn(dx), dh) > .1 ? lipAt(wave.sn(dx), 1, dh)[0] : 0) * H + 4.2); want.set(dx, Math.max(C.y * .55 + 2.1, heightAt(wave.sn(dx), dz / H, dh) * H * wave.size(wave.broke + dx) + .8), dz); aim.set(C.x + .3, C.y + .35, C.z); if (inside > .25) { inside = 0; camInit = true; } }      // cut to the beach angle
   const pose = posing() && ride.state !== 'wipe';
@@ -589,12 +592,12 @@ function advance(dt, control) {
     lastIn = i; { const x = i.raw || 0, to = Math.abs(x) > .55 ? Math.sign(x) : Math.abs(x) < .3 ? 0 : pushed; if (to && to !== pushed && forking() && wantWay === null) wantWay = to < 0; pushed = to; }      // one push, one choice
     ride.step(1 / 90, i); if (taped()) tape.step(1 / 90, ride, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
   }
-  if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : 1.9)) result(); }
+  if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : ride.gone ? 2.5 : 1.9)) result(); }
   }
   if (reelOn && reel.stop) slow = 0;
   guide(dt);
-  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); scenery.update(wave, clock, camera.position);
-  { const f = ride.state === 'wipe' && rider.fall; if (f?.splash) { const c = rider.C; if (f.splash > .6) foam.burst(c.x, c.y, c.z, phone ? 12 : 20, .9); for (let i = 0; i < 26; i++) foam.drop(c.x, c.y, c.z, .02 + Math.random() * .05, wave.peel + Math.random() * 5 - 2.5, 2 + Math.random() * 4, Math.random() * 5 - 1.5, .5 + Math.random() * .5); audio.whoosh(.9); } if (f && f.wet > .5 && f.wet < 1.15) for (let k = dt * slow * (phone ? 16 : 26); k > Math.random(); k--) foam.puff(rider.C.x + Math.random() * 2.4 - 1.2, rider.C.y - .15, rider.C.z + Math.random() * 1.4 - .9, .16 + Math.random() * .3, wave.peel + Math.random() * 2 - 1, .5 + Math.random(), 2.2 + Math.random(), .5 + Math.random() * .5); }
+  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); ripple.step(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); scenery.update(wave, clock, camera.position);
+  { const f = ride.state === 'wipe' && rider.fall; if (f?.splash) { const c = rider.C; ripple.drop(c.x, c.y, c.z, .7 * f.splash + .2, 2.4 * f.splash, .5); if (f.splash > .6) foam.burst(c.x, c.y, c.z, phone ? 12 : 20, .9); for (let i = 0; i < 26; i++) foam.drop(c.x, c.y, c.z, .02 + Math.random() * .05, wave.peel + Math.random() * 5 - 2.5, 2 + Math.random() * 4, Math.random() * 5 - 1.5, .5 + Math.random() * .5); audio.whoosh(.9); } if (f && f.wet > .5 && f.wet < 1.15) for (let k = dt * slow * (phone ? 16 : 26); k > Math.random(); k--) foam.puff(rider.C.x + Math.random() * 2.4 - 1.2, rider.C.y - .15, rider.C.z + Math.random() * 1.4 - .9, .16 + Math.random() * .3, wave.peel + Math.random() * 2 - 1, .5 + Math.random(), 2.2 + Math.random(), .5 + Math.random() * .5); }
   rain.update(scenery.look.rain || 0, dt * slow, wave.peel, inside);
   water.U.uRider.value.set(ride.s, ride.state === 'air' ? ride.point(ride.s, .6)[1] : ride.pos[1], ride.state === 'air' ? ride.point(ride.s, .6)[0] : ride.pos[0]); water.U.uShadowR.value = ride.state === 'wipe' ? .01 : ride.state === 'air' ? .6 : .85;
   { const on = ride.state === 'ride' || ride.state === 'popup', sh = Math.sin(ride.head);      // the board shoves water aside: harder with speed and rail
@@ -608,7 +611,7 @@ function frame(now) {
   if (raw < .2 && now - (born ||= now) > 1600) { spent += raw; if (raw > .024) slowFrames++; frames++; }
   if (frames >= (trial || known !== null ? 90 : 45)) { const avg = spent / frames; if (trial) { if (avg > trial.avg * .88) { ratio = trial.ratio; settled = true; resize(); } else try { localStorage.setItem(PIXELS, JSON.stringify({ ratio, at: Date.now() })); } catch {} trial = null; } else if (!settled && slowFrames > frames / 2 && ratio > .9) { trial = { avg, ratio }; ratio = Math.max(.9, ratio * .68); resize(); } frames = slowFrames = spent = 0; }
   if (still) { /* a comment is being placed: nothing moves */ } else if (frozen || paused || posing() && mode !== 'play') { const d = clamp(raw, .001, .05); if (looking()) { env.uTime.value += d; rain.update(scenery.look.rain || 0, d, 0, inside); scenery.update(wave, env.uTime.value, camera.position); } moveCamera(d); rider.update(ride, 0); water.update(wave, d); } else advance(clamp(raw, .001, .05));      // while tuning mid-ride the wave holds still but still shows every change
-  renderer.render(scene, camera); if (reeling()) drawReel(); if (taped() && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH }));
+  draw(); if (reeling()) drawReel(); if (taped() && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH }));
 }
 
 // --- wiring ---
@@ -659,12 +662,12 @@ function report(words, about, marks, i) {      // whatever goes wrong with the p
   catch (e) { let what = ''; try { const a = sceneNow(); what = `${a.title}. ${a.detail}`; } catch {} return { jpg: '', log: `${words}\n\nAbout: ${about}\n${what}\n\nNo picture: ${e?.message || e}\n${String(e?.stack || '').slice(0, 600)}` }; }
 }
 // A small picture of one moment as it will be sent, with what was drawn on it
-function preview(marks, i, long) { const p = tape.pics[i], now = p?.c || (renderer.render(scene, camera), tape.now(flip)), ui = p ? { w: p.w, h: p.h, boxes: [] } : screenNow(viewH), k = long / Math.max(now.width, now.height), c = document.createElement('canvas'); c.width = now.width * k; c.height = now.height * k; paint(c.getContext('2d'), now, ui, marks, 0, 0, c.width, c.height); return c; }
+function preview(marks, i, long) { const p = tape.pics[i], now = p?.c || (draw(), tape.now(flip)), ui = p ? { w: p.w, h: p.h, boxes: [] } : screenNow(viewH), k = long / Math.max(now.width, now.height), c = document.createElement('canvas'); c.width = now.width * k; c.height = now.height * k; paint(c.getContext('2d'), now, ui, marks, 0, 0, c.width, c.height); return c; }
 function picture(words, about, marks, i) {
   const then = tape.pics[i], a = then?.about || sceneNow(), inset = ['t', 'b', 'l', 'r'].map(k => { const e = document.createElement('i'); e.style.cssText = `position:fixed;height:env(safe-area-inset-${{ t: 'top', b: 'bottom', l: 'left', r: 'right' }[k]},0px)`; document.body.append(e); const h = e.offsetHeight; e.remove(); return h; });
   const o = { words, about, marks, detail: `${a.title}. ${a.detail}`, screen: `screen ${screen.width}x${screen.height}, page ${innerWidth}x${innerHeight}, drawn ${viewH}, doc ${page.clientHeight}, edges ${inset.join('/')}, ${navigator.standalone ? 'home screen' : matchMedia('(display-mode: browser)').matches ? 'browser' : 'app'}, pixels ${ratio.toFixed(2)}, ${(navigator.userAgent.match(/OS [\d_]+|Android [\d.]+/) || ['desktop'])[0]}` };
   if (then) return { image: tape.sheet({ ...o, now: then.c, ui: { w: then.w, h: then.h, boxes: [] } }, i), log: tape.log(o, i) };
-  const ui = screenNow(viewH); renderer.render(scene, camera); const now = tape.now(flip); if (!rewindable()) tape.clear();
+  const ui = screenNow(viewH); draw(); const now = tape.now(flip); if (!rewindable()) tape.clear();
   return { image: tape.sheet({ ...o, now, ui }), log: tape.log(o) };
 }
 const rewindable = () => tape?.pics.length > 1 && (mode === 'play' || mode === 'result' || tape.idle < 9e4);
@@ -686,5 +689,5 @@ function useSaved(s) {      // the account knew better than this browser: take i
 if (STYLES[FACE.style].real) await Promise.race([loadHead(who), new Promise(ok => setTimeout(ok, 5000))]);      // the surfer's own skin and hair before the curtain goes up
 { const kept = store.get('face', ''); if (kept && store.get('faceOf', '') === lookOf(who)) { $('face-' + who).src = kept; redraw.delete(who); } }      // their picture from last time, so the start stays smooth
 setSpot(spot, true); menu(); if (SPOTS[spot].real) $('spots').scrollLeft = $('go-' + spot).offsetLeft - $('go-pipeline').offsetLeft; connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); Object.keys(PEOPLE).forEach((id, i) => setTimeout(() => loadHead(id), 3500 + i * 1500));
-if (location.hash === '#debug') window.surf = { way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); renderer.render(scene, camera); }, result, render: () => { renderer.render(scene, camera); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
+if (location.hash === '#debug') window.surf = { T, sees, ripple, renderer, water, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
 else requestAnimationFrame(frame);

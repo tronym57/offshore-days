@@ -37,7 +37,7 @@ void main(){
 }`;
 const FRAG = `
 uniform vec3 uSun, uHaze, uCam, uDeep, uMid, uLight, uGlowW, uLagoon, uSky, uFoamShade, uRider, uSunCol, uLit; uniform float uRain;
-uniform vec3 uFwd, uUp; uniform float uPush, uFlow;
+uniform vec3 uFwd, uUp; uniform float uPush, uFlow, uRipOn; uniform sampler2D uRip; uniform vec4 uRipAt;
 uniform float uLand, uCel, uTime, uLines, uGlint, uH, uAim; uniform vec3 uAimP; uniform float uBroke, uShadowR;
 varying vec3 vP, vN; varying float vBand, vS, vArc, vTau, vHol;
 ${NOISE}
@@ -68,6 +68,14 @@ void main(){
     push = (ridge - dip * .8) * live; N = normalize(N + side * sign(dot(rb, side)) * (ac - arm) / wide * ridge * live * .35);
   }
 
+  // The simulated patch around the surfer (ripple.js): its slopes tip the light, its foam goes into the net below
+  float rip = 0., churn = 0.;
+  if (uRipOn > .01 && (vBand < 1.02 || vBand > 3.)) {
+    vec2 rp = (vec2(x, a) - uRipAt.xy) / uRipAt.z + .5; float q = uRipAt.w * 1.2;
+    if (rp.x > .01 && rp.x < .99 && rp.y > .01 && rp.y < .99) { vec4 t0 = textureLod(uRip, rp, 0.);
+      vec2 gr = vec2(textureLod(uRip, rp + vec2(q, 0.), 0.).r - textureLod(uRip, rp - vec2(q, 0.), 0.).r, textureLod(uRip, rp + vec2(0., q), 0.).r - textureLod(uRip, rp - vec2(0., q), 0.).r) / (2. * q * uRipAt.z);
+      float seen = smoothstep(46., 12., dist) * uRipOn; rip = clamp(dot(gr, vec2(-.55, .83)) * 2.2 + t0.r * 1.2, -1., 1.) * seen; churn = t0.b * smoothstep(60., 20., dist) * min(1., uRipOn); N = normalize(N - vec3(gr.x, 0., -gr.y) * .8 * seen); } }
+
   // Body colour in flat steps, brightest where the sun comes through the thin top of the wave
   float g = hy + (mid - .5) * .22 + (big - .5) * .12 + chop * .035 + push * .10;
   vec3 c = mix(uDeep, uMid, wash(.17, g));
@@ -89,6 +97,8 @@ void main(){
   c = mix(c, c * vec3(.8, .92, .97), wash(.66, dark) * onWall * near);
 
   c = mix(c, mix(c, uGlowW, .62), wash(.26, push + (fine - .5) * .22)); c = mix(c, c * vec3(.62, .80, .90), wash(.20, -push + (fine - .5) * .14));
+  // Ripples in two flat tones, a lit side and a shaded one, broken up a little like a dry brush
+  { float br = (fine - .5) * .10 + (mid - .5) * .06; c = mix(c, mix(c, uGlowW, .55), wash(.15, rip + br)); c = mix(c, mix(c, uLit, .5), wash(.36, rip + br)); c = mix(c, c * vec3(.68, .84, .93), wash(.15, -rip + br)); }
 
   // Broad strokes of the brush, following the water up the face and lying flat in front of it
   { bool up = onWall > .5; float seam = abs(onWall - .5) * 2., zf = vP.z + big * 1.5; float br = (vnoise(up ? vec2(draw * 1.9, a * .16) : vec2(x * .16, zf * .8)) - .5) * seam, br2 = (vnoise(up ? vec2(draw * 4.6, a * .34) : vec2(x * .45, zf * 2.)) - .5) * seam; float b1 = 1. - smoothstep(14., 52., dist), b2 = 1. - smoothstep(5., 20., dist); c *= 1. + br * .16 * b1 + br2 * .09 * b2; c = mix(c, mix(c, uLight, .5), smoothstep(.14, .34, br) * .35 * b1); }
@@ -155,6 +165,9 @@ void main(){
       f = max(f, (1. - smoothstep(wd - soft, wd + soft, l)) * smoothstep(soft * .4, soft * 1.2, wd)); }
   }
 
+  // Foam the board left: thick at first, then a net that opens up and breaks apart
+  if (churn > .02) { float soft = clamp(px * .9, .02, .2), l = lace(vec2(x, a) * 1.35 + bend * .75), wd = churn * churn * .75; f = max(f, max((1. - smoothstep(wd - soft, wd + soft, l)) * smoothstep(.02, .10, churn), smoothstep(.62, .80, churn + (fine - .5) * .3))); }
+
   float fl = dot(N, uSun) * .45 + puff * .75;
   if (top) fl = mix(vnoise(vec2(x * 2.4 + mid, a * .20)) * .5 + vnoise(vec2(x * 6., a * .45)) * .55, fl, shut);      // the falling curtain is streaked, not blotched
   { float solid = max(max(shut * step(-.02, vBand) * (1. - step(3.35, vBand)), vBand < .22 ? apron : 0.), vBand > 1. && vBand < 3. ? 1. : 0.), dry = vnoise(vec2(x * 2.3 + 40., a * 1.1)) * .55 + vnoise(vec2(x * 7., a * 3.6)) * .45; f *= mix(.25 + .65 * smoothstep(.30, .62, dry), 1., smoothstep(.12, .45, solid)); }      // loose threads are dry brush: they break and fade
@@ -199,15 +212,24 @@ export function makeWater(quality) {
   }
   const attr = (n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(a, s));
   // Each break has its own cross-sections, worked out the first time it is shown
-  const wear = shape => { let t = made.get(shape); if (!t) { M = buildTables(quality); made.set(shape, t = [['position', M.a.pos, 3], ['aB', M.b.pos, 3], ['normal', normals(M.a.pos), 3], ['aNB', normals(M.b.pos), 3], ['aArc', arcs(M), 4]].map(([n, a, s]) => [n, new THREE.BufferAttribute(a, s)])); } for (const [n, a] of t) g.setAttribute(n, a); drawn = shape; };
+  const wear = shape => { let t = made.get(shape); if (!t) { M = buildTables(quality); made.set(shape, t = Object.assign([['position', M.a.pos, 3], ['aB', M.b.pos, 3], ['normal', normals(M.a.pos), 3], ['aNB', normals(M.b.pos), 3], ['aArc', arcs(M), 4]].map(([n, a, s]) => [n, new THREE.BufferAttribute(a, s)]), { M })); } M = t.M; for (const [n, a] of t) g.setAttribute(n, a); drawn = shape; };
   wear(drawn); attr('aInfo', info, 3); g.setIndex(idx);
   const data = new Float32Array(ns * 4), tex = new THREE.DataTexture(data, ns, 1, THREE.RGBAFormat, THREE.FloatType);
-  const U = { ...env, uCols: { value: tex }, uH: { value: 3 }, uLand: { value: 1.95 }, uBroke: { value: 0 }, uRider: { value: new THREE.Vector3() }, uShadowR: { value: .9 }, uTime: { value: 20 }, uCel: { value: 8 }, uLines: { value: 1 }, uGlint: { value: 1 }, uAim: { value: 0 }, uAimP: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uPush: { value: 0 }, uFlow: { value: 0 } };
+  const U = { ...env, uCols: { value: tex }, uH: { value: 3 }, uLand: { value: 1.95 }, uBroke: { value: 0 }, uRider: { value: new THREE.Vector3() }, uShadowR: { value: .9 }, uTime: { value: 20 }, uCel: { value: 8 }, uLines: { value: 1 }, uGlint: { value: 1 }, uAim: { value: 0 }, uAimP: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uPush: { value: 0 }, uFlow: { value: 0 }, uRip: { value: null }, uRipAt: { value: new THREE.Vector4(0, 0, 1, 1) }, uRipOn: { value: 0 } };
   for (const n of ['uDeep', 'uMid', 'uLight', 'uGlowW', 'uLagoon', 'uSky', 'uFoamShade', 'uSunCol']) U[n] = { value: new THREE.Color() };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: U, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
   return {
     mesh, U,
+    // Which bit of water lies here: its place along the way the water travels (the shader's a), for a point on or behind the wall
+    along(s, z, y) {
+      let i = 0, j = ns - 1; while (j - i > 1) { const m = i + j >> 1; if (data[m * 4 + 2] <= s) i = m; else j = m; }
+      const f = clamp((s - data[i * 4 + 2]) / Math.max(1e-4, data[j * 4 + 2] - data[i * 4 + 2])), h = data[i * 4], amp = data[i * 4 + 1], H = U.uH.value, mix = (A, B, k) => A[k] + (B[k] - A[k]) * h;
+      const at = k => [(mix(M.a.pos, M.b.pos, k * 3 + 2) + (mix(M.a.pos, M.b.pos, (k + nr) * 3 + 2) - mix(M.a.pos, M.b.pos, k * 3 + 2)) * f) * H, (mix(M.a.pos, M.b.pos, k * 3 + 1) + (mix(M.a.pos, M.b.pos, (k + nr) * 3 + 1) - mix(M.a.pos, M.b.pos, k * 3 + 1)) * f) * H * amp, (mix(M.a.tau, M.b.tau, k) + (mix(M.a.tau, M.b.tau, k + nr) - mix(M.a.tau, M.b.tau, k)) * f) * H];
+      let best = 1e9, tau = NaN, was = null;
+      for (let r = 0; r < nr; r++) { if (M.band[r] > 1.001 && M.band[r] < 3) { was = null; continue; } const p = at(i * nr + r); if (was) { const dz = p[0] - was[0], dy = p[1] - was[1], t = clamp(((z - was[0]) * dz + (y - was[1]) * dy) / (dz * dz + dy * dy || 1)), d = (was[0] + dz * t - z) ** 2 + (was[1] + dy * t - y) ** 2; if (d < best) { best = d; tau = was[2] + (p[2] - was[2]) * t; } } was = p; }
+      return tau - U.uTime.value * U.uCel.value;
+    },
     palette(p) { for (const [k, v] of Object.entries(p)) if (U[k]) U[k].value.set(v); },
     update(wave, dt = 0) {
       wave.use(); if (drawn !== wave.shape) wear(wave.shape); U.uLand.value = wave.shape.tube[3][0] + wave.shape.throw;
@@ -243,8 +265,13 @@ export function makeWake(n = 80) {
     update(ride, dt) {
       const w = ride.wave, on = ride.state === 'ride' || ride.state === 'popup' || ride.state === 'float', life = 2.7 * T.trail;
       const x = w.broke + ride.s - Math.cos(ride.head) * .72;
-      if (on && (!pts.length || (clock += dt) > .034)) { clock = 0; run += ride.v * .034; pts.unshift({ x, u: ride.u - Math.sin(ride.head) * .72 / ride.metric, p: clamp(Math.abs(ride.turn) * ride.v / 26), t: 0, d: run }); }
-      else if (on && pts.length) { pts[0].x = x; pts[0].u = ride.u - Math.sin(ride.head) * .72 / ride.metric; }
+      const u = clamp(ride.u - Math.sin(ride.head) * .72 / Math.max(ride.metric, w.H * .8), -1.4, 1), was = pts[0];
+      if (on && (!was || (clock += dt) > .034)) {
+        clock = 0; run += ride.v * .034; const p = { x, u, p: clamp(Math.abs(ride.turn) * ride.v / 26), t: 0, d: run };
+        if (was && (was.cut || Math.hypot(x - was.x, (u - was.u) * w.H * 1.6) > 1.8)) { was.cut = true; pts.unshift({ ...p, cut: true }); }      // the board was in the air, or leapt: no line across the gap
+        pts.unshift(p);
+      }
+      else if (on && pts.length) { if (Math.hypot(x - was.x, (u - was.u) * w.H * 1.6) < 1.8) { was.x = x; was.u = u; } }
       if (!on && pts.length) pts[0].cut = true;
       if (pts.length > n) pts.length = n;
       for (const p of pts) { p.t += dt; if (p.u < 1) p.u += dt * T.flow * flowUp(p.y || 0, w.H) * .8 / (p.u < 0 ? w.H * 3 : w.H * 1.9); else p.t += dt * 1.5; }      // carried up the face by the same water, gone over the top

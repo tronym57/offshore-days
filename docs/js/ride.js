@@ -10,7 +10,7 @@
 // Heading: 0 is straight down the line, positive points up the face, negative points down it.
 import { T } from './tune.js';
 import { FEEL } from './boards.js';
-import { clamp, lerp, smooth, face, lipAt, lipReach, faceUnder, lipLine, bend, unbend } from './wave.js';
+import { clamp, lerp, smooth, face, heightAt, lipAt, lipReach, faceUnder, lipLine, bend, unbend } from './wave.js';
 
 const G = 9.8, DEG = Math.PI / 180;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -41,7 +41,13 @@ export class Ride {
     const { H } = this.wave, h = this.wave.hollowS(s), sn = this.wave.sn(s), p = face(sn, lerp(bend(u, lipLine(sn, h)), Math.min(1, u), this.top), h);      // top: 0 on the wall, 1 up on the crest (floaters, kick-outs)
     return [p[0] * H, p[1] * H * this.sizeHere(s)];
   }
+  // The water behind the wave, where there is no wall to ride: height at x along the crest, z toward the beach
+  sea(x, z) { const w = this.wave, sn = w.sn(x), h = w.hollowS(x); return Math.max(0, heightAt(sn, z / w.H, h) * w.H * w.size(w.broke + x)); }
   place() {
+    if (this.gone) {
+      const z = this.gone.z, e = .4, y = (this.sea(this.s, z - e) + this.sea(this.s, z) + this.sea(this.s, z + e)) / 3, k = (this.sea(this.s, z + e) - this.sea(this.s, z - e)) / (2 * e), l = Math.hypot(1, k), g = this.gone; g.y += (y - g.y) * g.ease;
+      this.pos = [z, g.y - g.sink]; this.tan = [-1 / l, -k / l]; this.normal = [-k / l, 1 / l]; this.slope = 0; this.room = null; return;
+    }
     const e = .02, p = this.point(this.s, this.u), q = this.point(this.s, this.u + e);
     const dz = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dz, dy) || 1e-4;
     this.metric = l / e; this.pos = p; this.tan = [dz / l, dy / l]; this.normal = [dy / l, -dz / l];
@@ -100,7 +106,7 @@ export class Ride {
   }
   flowing(dt) {
     const s = this.state; if (s !== 'ride' && s !== 'float' && s !== 'air') return;
-    if (this.tubed) { this.quiet = 0; this.fill(dt * (.13 + .2 * this.tubeDepth)); return; }
+    if (this.tubed) { this.quiet = 0; this.fill(dt * (.09 + .15 * this.tubeDepth)); return; }
     if (s !== 'ride') return; this.quiet += dt; if (this.quiet > 1.6) { this.vibe = Math.max(0, this.vibe - dt * .085); if (this.vibe < .5) this.ready = false; } if (this.line && this.quiet > this.patience) this.bank();
   }
   // A turn is one continuous arc in one direction. It is named by where and how it was drawn.
@@ -173,7 +179,7 @@ export class Ride {
     // Waves never peel evenly. Here they wait a little for a surfer in the pocket and hurry one who runs away.
     w.H = w.H0 * T.height; const sn = w.sn(this.s), rush = clamp((w.pace(w.broke + 2) - 1) * 3), wait = 1 + (1 - rush * .55) * (lerp(.54, 1.12, smooth(-.5, 3.2, sn)) - 1) * T.patience * w.patience * (input.y < 0 ? 1 + .72 * input.y : 1);      // stalling asks for the foam, so then the wave does not wait
     // The hollow stretch is about to end while you are still deep: the closing barrel blows you out of it, rather than burying you
-    this.spat = this.tubed && this.state === 'ride' && !w.closing && (this.spat || w.hollowS(0) < .92 && w.hollowS(this.s) > .5);
+    this.spat = this.tubed && this.state === 'ride' && !w.closing && (this.spat || this.tubeT > .5 && w.hollowS(0) < Math.min(.92, this.tubeH - .1) && w.hollowS(this.s) > .4); this.tubeH = this.tubed ? Math.max(this.tubeH || 0, w.hollowS(0)) : 0;      // only once the section is past its best: not every barrel is a perfect one
     this.clear += dt; { const goal = w.spot.peel * T.peel * w.pace(w.broke + 2) * (w.closing ? 1 : live && this.clear < 1.4 && w.shutAt - w.broke < w.spot.peel * 1.6 ? .3 : this.spat ? .12 : this.tubed ? 1 : live ? lerp(Math.max(.15, wait), 1.03, smooth(.4, .8, w.hollowS(this.s)) * (input.y < 0 ? 1 : .3)) : 1); w.peel += (goal - w.peel) * Math.min(1, dt * 4); }      // eased, or the break would lurch toward the surfer
     if (w.closing && this.state === 'out') this.runOut();
     if (released && live && this.beat && this.held > .06) { const good = this.held > .2 && this.held < .95; this.beats = good ? this.beats + 1 : 0; this.emit('pump', { good, late: this.held >= .95 }); }
@@ -294,7 +300,8 @@ export class Ride {
     if (w.closing && this.shut(dt, input, sn)) return;
     this.crit = Math.exp(-Math.pow((sn - .55) / 1.2, 2));      // 1 beside the breaking lip, near 0 out on the shoulder
     const reach = lipReach(sn, h), covered = h > .5 && reach > (this.tubed ? .08 : .14) && sn > -4.9;
-    let x = clamp(input.x, -1, 1), y = clamp(input.y, -1, 1); if (input.call) this.ask(input.call); if (this.archT > 0) { this.call = null; this.popT = 0; x *= .3; input = { ...input, x, call: '' }; released = false; } const asked = this.call; if (asked) { x = this.calling(dt, x); y = this.call?.kind === 'float' && sn > 1.4 && this.v > 7 ? -1 : Math.min(y, 0); } const turning = this.call?.turning && MOVES[this.call.kind];
+    let x = clamp(input.x, -1, 1), y = clamp(input.y, -1, 1); if (input.call) this.ask(input.call); if (this.archT > 0) { this.call = null; this.popT = 0; x *= .3; input = { ...input, x, call: '' }; released = false; } const pull = !this.call && y < -.5 && !w.closing && (this.tubed || sn > -.5 && (h > .45 || w.hollowS(this.s + H * 2.5) > .6)); if (pull && Math.abs(x) < .4) x = 0;      // a thumb pulling down is never quite straight
+    const asked = this.call; if (asked) { x = this.calling(dt, x); y = this.call?.kind === 'float' && sn > 1.4 && this.v > 7 ? -1 : Math.min(y, 0); } const turning = this.call?.turning && MOVES[this.call.kind];
 
     // Tube
     if (covered && !this.tubed) {
@@ -317,7 +324,7 @@ export class Ride {
     const hard = !this.tubed && T.feet && (this.call && !this.call.low || Math.abs(want) > 2 && Math.abs(x) > .5 && (this.u > .5 || this.head < -1) || this.head < -1.6); this.tail += clamp((hard ? 1 : 0) - this.tail, -dt * 2.6, dt * 6.5);
     want *= (this.stance > 0 ? lerp(1.03, .86, this.stance) : 1.03 - this.stance * .1) * T.turn * FEEL.turn;
     if (this.tubed) {
-      const line = .37 - x * .3 + Math.sin(this.t * 1.9) * .05;      // inside, steering picks a line
+      const line = .43 - x * .33 + Math.sin(this.t * 1.9) * .03;      // inside, steering picks a line
       want = clamp((clamp((line - this.u) * 2.2, -.5, .5) - this.head) * 6, -4, 4);
     } else if (Math.abs(x) < .12) {                                   // hands off: the board finds its trim
       this.weave = y > 0 ? this.weave + dt * 6.1 : 0;                  // pumping: a small S-line high on the wall, about one pump a second
@@ -359,10 +366,10 @@ export class Ride {
     // Turning off the top: the breaking lip throws you back down with speed; out on the shoulder there is nothing to push on.
     if (this.turn < -1 && this.u > .68 && !this.tubed) a += lerp(-3.4, 4.2 * FEEL.pocket, this.crit) * Math.min(1, -this.turn / 3);
     if (this.sling > 0) a += 12 * smooth(0, .5, this.sling) * clamp(.3 + along);
-    if (y < 0) a += y * 6.5 * smooth(3.5, 7, this.v);
+    if (y < 0) a += y * (pull ? 11 : 6.5) * smooth(3.5, 7, this.v); if (pull && !this.tubed && sn > -.3 && sn < 2) this.s -= dt * 1.5 * smooth(.45, .75, h);
     a -= T.drag * FEEL.drag * .042 * this.v * this.v;
     if (this.tubed) {                                                // in the tube you hold, creep forward or sink back
-      const hold = w.peel - .35 + (this.u - .37) * 1.6 + (y > 0 ? y * (w.broke + w.spot.peel * 2.8 > w.shutAt ? 5.5 : 2.5) : y * 2);
+      const hold = w.peel - .35 + (this.u - .43) * 1.6 + (y > 0 ? y * (w.broke + w.spot.peel * 2.8 > w.shutAt ? 5.5 : 2.5) : y * 2 * lerp(.45, 1, smooth(-2.6, -1.2, sn)));
       a = ((this.spat ? Math.max(hold, w.spot.peel * T.peel + 1.5) : hold) / Math.max(.6, along) - this.v) * 3;
     }
 
@@ -484,7 +491,12 @@ export class Ride {
       this.u += (-.35 - this.u) * Math.min(1, dt * 1.6); this.head += (-1.35 - this.head) * Math.min(1, dt * 4); this.course = this.head; this.turn = 0; this.lean *= .94; this.crouch += (.45 - this.crouch) * dt * 3;
       this.v += (6 - this.v) * dt * 1.2; this.s += (this.v * .3 - this.wave.peel) * dt; return;
     }
-    this.u = Math.min(1, this.u + dt * .7); this.head += (.5 - this.head) * dt * 3; this.turn = 0; this.lean *= .95;
+    if (this.u >= .995 && !this.gone && this.stateT > .15) this.gone = { z: this.pos[0], y: this.pos[1], sink: 0, t: 0, ease: 0 };
+    if (this.gone) {      // Over the back: the wave runs on toward the beach without you. The board glides a little, loses its speed and settles into the water
+      const g = this.gone, on = smooth(0, .7, g.t += dt); g.ease = Math.min(1, dt * 14); g.z -= (1.2 + 3.6 * on) * dt; this.v *= Math.exp(-dt * .95); this.s += (this.v * Math.cos(this.head) - this.wave.peel) * .7 * on * dt;
+      g.sink = .04 + .5 * smooth(.55, 1.7, g.t); this.head += (.75 - this.head) * dt * 2; this.course = this.head; this.turn = 0; this.lean *= .95; this.crouch += (lerp(.42, .12, smooth(.3, 1.4, g.t)) - this.crouch) * dt * 5; return;
+    }
+    this.u = Math.min(1, this.u + dt * 1.3); this.head += (.7 - this.head) * dt * 4; this.turn = 0; this.lean *= .95;
     this.v += (this.wave.peel + 1 - this.v) * dt; this.s += dt; this.crouch += (.1 - this.crouch) * dt * 3;
   }
 }

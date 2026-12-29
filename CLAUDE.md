@@ -14,3 +14,5 @@
 - Beaches: one entry per spot in `beaches`/`makeScenery` (scenery.js). `beach.cjs OUT spots` shows the ride view and the land; card pictures come from `art.cjs OUT spot`.
 - Flow and lines (`link`, `flowing`, `bank` in ride.js): moves without a pause make a line, its bonus is paid when the line ends and lost in a fall. `flow.cjs OUT W H` checks the rules and pictures the bar, the call-outs and the card.
 - Signature moves (`SIGNS`, `signing`, `flourish` in ride.js): full flow readies one move per surfer, shown as a button (`#sign`, key E, top gamepad button). It waits for its moment, and is paid for with most of the flow. `signature.mjs [n]` checks that they start and land, `signature.cjs OUT W H [who]` taps the button and pictures them.
+- Simulated water (`ripple.js`): a 256 x 256 patch in the water shader's own coordinates (`water.along` finds them on the wall), worked out just before each picture. It only draws; it does not push the board yet. `ripple.cjs OUT [spot]` measures the waves and foam and runs a phone that cannot do it.
+- Leaving over the back (`gone` in ride.js): `back.cjs OUT W H [spots]`. Barrels by following the tip: `barrel.mjs`.

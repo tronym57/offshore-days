@@ -325,8 +325,8 @@ export function makeRider(who, cold, wear = {}) {
         if (st === 'air') { const k = clamp(r.stateT * 2.2); a.set(ch, sh * lerp(ty, .35, k), sh * lerp(tz, -.95, k)); b.set(0, lerp(r.normal[1], 1, k), lerp(r.normal[0], .55, k)); if (G) { a.normalize(); b.addScaledVector(a, -a.dot(b)).normalize(); a.addScaledVector(b, G.pitch * gr).normalize(); b.addScaledVector(a, -a.dot(b)).normalize(); b.addScaledVector(t1.crossVectors(a, b), G.roll * gr); } }
         else {
           const e = .5, p0 = r.point(r.s - ch * e, clamp(r.u - sh * e / r.metric, -1.3, 1)), p1 = r.point(r.s + ch * e, clamp(r.u + sh * e / r.metric, -1.3, 1));
-          a.set(ch * e * 2, p1[1] - p0[1], p1[0] - p0[0]); if (a.lengthSq() < .1) a.set(ch, sh * ty, sh * tz); b.set(0, r.normal[1], r.normal[0]);
-          if (r.top > 0) { a.y *= 1 - r.top; a.z *= 1 - r.top * .7; }
+          a.set(ch * e * 2, p1[1] - p0[1], p1[0] - p0[0]); if (r.gone) a.set(ch * e * 2, r.sea(r.s + ch * e, r.pos[0] - sh * e) - r.sea(r.s - ch * e, r.pos[0] + sh * e), -sh * e * 2); if (a.lengthSq() < .1) a.set(ch, sh * ty, sh * tz); b.set(0, r.normal[1], r.normal[0]);
+          if (r.top > 0 && !r.gone) { a.y *= 1 - r.top; a.z *= 1 - r.top * .7; }
         }
         a.normalize(); b.addScaledVector(a, -a.dot(b)).normalize(); a.addScaledVector(b, -(r.foot || 0) * .07 + (st === 'ride' && r.turn < 0 && r.u > .7 ? -r.turn * .035 : 0)).normalize(); b.addScaledVector(a, -a.dot(b)).normalize();   // back-foot weight lifts the nose
         const k = fresh ? 1 : Math.min(1, dt * 16); fresh = false;
