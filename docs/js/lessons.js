@@ -208,6 +208,7 @@ export const CHALLENGES = [
   { id: 'link', name: 'No gaps', text: 'Link 8 manoeuvres without a pause', spot: 'point', goal: 8, value: (r, l) => l.link },
   { id: 'mix', name: 'Full bag', text: 'Land 6 different manoeuvres on one wave', spot: 'point', goal: 6, value: (r, l) => new Set(l.moves.map(m => m.name)).size },
   { id: 'days', name: 'Long way in', text: 'Spend 8 seconds in barrels on one wave', spot: 'reef', goal: 8, unit: 's', learn: 'tube', value: (r, l) => l.tubes },
+  { id: 'sign', name: 'All yours', text: 'Fill your flow and land your signature move', spot: 'point', goal: 1, value: (r, l) => l.moves.filter(m => m.sign).length },
   { id: 'nine', name: 'Excellent', text: 'Score 9 or better and ride it to the end', spot: 'reef', goal: 9, unit: 'points', value: (r, l) => r.state === 'wipe' ? 0 : r.state === 'out' ? r.score : Math.min(8.99, r.score) },
 ];
 export class Goal {

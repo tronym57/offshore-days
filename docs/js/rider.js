@@ -29,6 +29,8 @@ const POSES = {
   drop:    [-.10,   .34, -.04, -.04,    -.02, -.14, -.28,    -.42, .45, -.12],
   tube:    [ .34,   .37, -.13, -.07,    -.19, -.17, -.34,     .32, .70,  .02],   // over the front foot, back hand in the wall
   air:     [ .05,   .33,  .10, -.22,    -.33,  .20,  .14,     .20, .60, -.25],
+  lay:     [ .22,   .30,  .20, -.16,    -.10, -.12,  .43,    -.25, .05,  .10],   // stretched out on the water behind the board, the back hand down, the front arm up
+  arch:    [ .10,  -.12, -.33,  .24,    -.02, -.34,  .25,    -.10, -1.15, .30],   // hips forward, chest up, both hands behind the back
   float:   [ .05,   .34,  .06, -.10,    -.08, -.02, -.32,    -.36, .32, -.08],
 };
 // Grabs, from photos and the skateboard names surfers use. hand: f front, b back. x: where on the rail, side: - toes, + heels.
@@ -367,7 +369,7 @@ export function makeRider(who, cold, wear = {}) {
       const riding = st === 'ride', live = riding && !r.tubed, sgn = clamp((turns * .5 + wants * .5) / 2.2, -1, 1), td = Math.max(dt, .004);
       crV += ((clamp(r.crouch, -.04, 1) - lastCr) / td - crV) * Math.min(1, dt * 14); lastCr = clamp(r.crouch, -.04, 1);
       after = Math.max(after * Math.exp(-dt * 2.6), Math.max(0, -sgn));
-      const w = { neutral: .5 + (riding && !r.tubed ? 1.5 * (1 - Math.min(1, Math.abs(sgn) * 1.6)) : 0), sink: 0, rise: 0, bottom: 0, drive: 0, climb: 0, top: 0, cut: 0, settle: 0, drop: 0, tube: 0, air: 0, float: 0 };
+      const w = { neutral: .5 + (riding && !r.tubed ? 1.5 * (1 - Math.min(1, Math.abs(sgn) * 1.6)) : 0), sink: 0, rise: 0, bottom: 0, drive: 0, climb: 0, top: 0, cut: 0, settle: 0, drop: 0, tube: 0, air: 0, float: 0, lay: 9 * (r.laid || 0), arch: 9 * (r.arch || 0) };
       if (riding && r.tubed) w.tube = 3;
       else if (riding) {
         const wrap = smooth(-1.1, -1.7, r.head), up = smooth(.15, .75, r.course), low = 1 - smooth(.5, .85, r.u), into = Math.max(0, sgn), off = Math.max(0, -sgn), calm = 1 - Math.abs(sgn) * .7;
@@ -386,12 +388,15 @@ export function makeRider(who, cold, wear = {}) {
       eyes += (lead - eyes) * Math.min(1, dt * 15 / T.loose); twist += (lead - twist) * Math.min(1, dt * 9 / T.loose); hipTurn += (lead - hipTurn) * Math.min(1, dt * 5.5 / T.loose);
 
       const air = st === 'air', cr = clamp(r.crouch, -.04, 1), wf = shift + foot * .22 + (riding ? wav(1.1, 0) * .05 : 0), roll = live ? sgn * .05 + wav(.8, 2) * .012 : wav(.9, 2) * .014;
-      B.copy(N).multiplyScalar(.66).addScaledVector(UP, air ? .35 : .42).addScaledVector(R, lean * .95 * T.lean).normalize(); B.set(soft('bx', B.x, 34), soft('by', B.y < .70 ? .46 + .24 * Math.exp((B.y - .70) / .24) : B.y, 34), soft('bz', B.z, 34)).normalize(); D.copy(R).negate();   // nobody lies flatter than this and stays on
+      B.copy(N).multiplyScalar(.66).addScaledVector(UP, air ? .35 : .42).addScaledVector(R, lean * .95 * T.lean).normalize(); B.set(soft('bx', B.x, 34), soft('by', B.y < .70 ? .46 + .24 * Math.exp((B.y - .70) / .24) : B.y, 34), soft('bz', B.z, 34)).normalize(); if (r.laid > .01) {      // lying back: stretched out along the water itself, wherever the wall goes, and never into it
+        t2.copy(F).setY(0).normalize(); t1.crossVectors(t2, UP).addScaledVector(t2, -.25).normalize(); let up = -9; for (const f of [.5, 1, 1.4]) up = Math.max(up, (r.below(C.x + t1.x * S * f, C.z + t1.z * S * f)[1] + .3 * S - C.y) / (S * f));
+        t1.y = soft('lay', clamp(up, .1, 1.6), 26); B.lerp(t1.normalize(), .85 * smooth(0, 1, r.laid)).normalize(); }
+       D.copy(R).negate();   // nobody lies flatter than this and stays on
       // Back foot over the fins, front foot just behind the middle of the board; in the tube the back foot steps up
       // and in trim, forward to hold speed; hard on the tail to stall. It lifts a little while it travels.
       const pivot = soft('tail', st === 'ride' ? r.tail || 0 : 0, 24), back = lerp(Math.max(Bd.foot, -.64 * LEN / 1.82 + (stance > 0 ? stance * .24 : stance * .13)), Bd.foot, pivot), moved = Math.abs(back - lastBack) / Math.max(dt, .004); lastBack = back; hop += (clamp(moved * .5) - hop) * Math.min(1, dt * 14);
       J.ff.copy(C).addScaledVector(F, FRONT).addScaledVector(N, deckAt(FRONT / LEN + .485) + rig.anR[1] - .004); J.fb.copy(C).addScaledVector(F, back).addScaledVector(N, deckAt(back / LEN + .485) + rig.anL[1] + .004 + hop * .05);
-      loc(J.hip, C, (FRONT + back) / 2 + wf * .32, lerp(.735, .34, cr) * scale + (stance > 0 ? stance * .015 : 0), .03 + cr * .17 - roll);      // the hips slide into the turn, the shoulders stay over the board
+      loc(J.hip, C, (FRONT + back) / 2 + wf * .32, lerp(.735, .34, cr) * scale + (stance > 0 ? stance * .015 : 0), .03 + cr * .17 - roll + .11 * (r.arch || 0));      // the hips slide into the turn, the shoulders stay over the board
       a.copy(B).addScaledVector(D, (.12 + cr * .55) * (.55 + fold) - roll * .8).addScaledVector(F, .08 + cr * .28 + wf * .3 + hipTurn * .10 + wav(1.3, 4) * .02).normalize(); J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
       b.copy(a).multiplyScalar(.4).addScaledVector(B, .7).addScaledVector(F, .28).normalize(); J.head.copy(J.chest).addScaledVector(b, .208 * scale);
       if (gr > 0) {      // curl over the rail that is being held

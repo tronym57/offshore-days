@@ -1,13 +1,14 @@
 // Keyboard, gamepad and touch, all reduced to: x (-1..1 screen left/right), y (-1 stall..1 pump), act.
 export function makeInput(stick, knob, button, picks) {
   const keys = new Set(), touch = { x: 0, y: 0, act: false, press: 0 }, listeners = [];
-  const map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'a', ShiftLeft: 'a', ShiftRight: 'a' }, ask = { KeyZ: 'r', KeyX: 'u', KeyC: 'l', KeyJ: 'r', KeyK: 'u', KeyL: 'l', KeyV: 'air', KeyB: 'float', KeyN: 'cut', KeyM: 'lay' };      // ask for a move: r snap, u re-entry, l carve
+  const map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'a', ShiftLeft: 'a', ShiftRight: 'a' }, ask = { KeyZ: 'r', KeyX: 'u', KeyC: 'l', KeyJ: 'r', KeyK: 'u', KeyL: 'l', KeyV: 'air', KeyB: 'float', KeyN: 'cut', KeyM: 'lay' }; let sign = false;      // ask for a move: r snap, u re-entry, l carve
   const heldKeys = new Set(); let call = '', padFlick = false, tapped = false;      // tapped: a press shorter than one frame still counts
   let active = false, padWas = {}, smoothX = 0;
   addEventListener('keydown', e => {
     if (e.target.closest?.('input[type=text],input[type=password],input:not([type]),textarea')) return;      // typing is not playing
     if (active && map[e.code] && !e.target.closest?.('textarea')) { keys.add(map[e.code]); if (map[e.code] === 'a' && !e.repeat) tapped = true; e.preventDefault(); }
     if (active && !e.repeat && ask[e.code] && !e.ctrlKey && !e.metaKey && !e.target.closest?.('textarea')) { call = 'key ' + ask[e.code]; heldKeys.add(e.code); }
+    if (active && !e.repeat && e.code === 'KeyE' && !e.ctrlKey && !e.metaKey) sign = true;
     if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) fire('pause');
   });
   addEventListener('keyup', e => { keys.delete(map[e.code]); heldKeys.delete(e.code); });
@@ -48,9 +49,9 @@ export function makeInput(stick, knob, button, picks) {
   zone.addEventListener('contextmenu', e => e.preventDefault());
 
   return {
-    on: f => listeners.push(f),
+    on: f => listeners.push(f), sign() { sign = active; },
     get point() { return point; }, get resting() { return leg !== null ? performance.now() - downAt : 0; },
-    set active(v) { active = v; call = ''; tapped = false; keys.clear(); heldKeys.clear(); point = null; touch.press = 0; leg = null; button.classList.remove('on'); smoothX = 0; },
+    set active(v) { active = v; call = ''; sign = false; tapped = false; keys.clear(); heldKeys.clear(); point = null; touch.press = 0; leg = null; button.classList.remove('on'); smoothX = 0; },
     read(dt) {
       let x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), y = (keys.has('u') ? 1 : 0) - (keys.has('d') ? 1 : 0), act = keys.has('a');
       smoothX += (x - smoothX) * Math.min(1, dt * (x ? 9 : 16)); x = Math.abs(smoothX) < .05 ? 0 : smoothX;   // keys ease in like a rail
@@ -63,9 +64,9 @@ export function makeInput(stick, knob, button, picks) {
         const px = dz(pad.axes[0] || 0) || (b(15) ? 1 : 0) - (b(14) ? 1 : 0), py = -dz(pad.axes[1] || 0) || (b(12) ? 1 : 0) - (b(13) ? 1 : 0) || (b(7) ? 1 : b(6) ? -1 : 0);
         if (px) x = px; if (py) y = py; if (b(0) || b(2)) { act = true; press = 1; }
         const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, far = Math.hypot(rx, ry) > .7; if (far && !padFlick && !(ry > .5 && Math.abs(rx) < .35)) call = 'w' + (Math.atan2(rx, -ry) * 180 / Math.PI + 360) % 360; padFlick = far; if (ry > .5) { act = true; press = Math.min(1, ry); }      // right stick: down sinks, a flick picks the turn
-        for (const [i, n] of [[9, 'pause'], [0, 'confirm']]) { if (b(i) && !padWas[i]) fire(n); padWas[i] = b(i); }
+        for (const [i, n] of [[9, 'pause'], [0, 'confirm'], [3, 'sign']]) { if (b(i) && !padWas[i]) { if (n === 'sign') sign = active; else fire(n); } padWas[i] = b(i); }
       }
-      const c = call; call = ''; return { x, y, act, press, call: c, point, hold: point !== null || heldKeys.size > 0 || padFlick };
+      const c = call, own = sign; call = ''; sign = false; return { sign: own, x, y, act, press, call: c, point, hold: point !== null || heldKeys.size > 0 || padFlick };
     },
   };
 }

@@ -316,3 +316,9 @@ body:not([data-mode=play]) #fork{display:none}
 #flow{display:flex;align-items:center;gap:7px;height:20px;margin-top:3px}#flow small{font-size:13px}#flow .bar{width:74px;height:9px;margin:0}#flow .bar i{transform:scaleX(0);background:var(--paper);transition:transform .2s}#flow b{font-size:17px;line-height:1;font-variant-numeric:tabular-nums}#flow.full .bar{box-shadow:0 0 12px var(--sun);border-color:var(--sun)}#flow.full .bar i{background:var(--sun)}#flow.thin b{animation:thin .35s infinite alternate}@keyframes thin{to{opacity:.25}}
 .tasked.lesson #flow,.forking #flow{display:none}#rLine{margin:0;font-size:14px;line-height:1.35}#rLine[hidden]{display:none}.pop span{max-width:min(330px,78vw)}.pop.chain{flex-direction:column-reverse;align-items:center;gap:0;text-align:center}
 @media(max-height:520px){#result #rLine{grid-column:1/-1;font-size:13px}}
+
+/* the surfer's own move, ready at full flow */
+#sign{position:absolute;right:calc(var(--r) + 106px);transform:translateX(50%);bottom:calc(208px + var(--b));min-height:44px;padding:0 20px;border-radius:22px;border:2px solid var(--ink);background:var(--sun);color:var(--ink);font:700 17px/1 "Zen Maru Gothic",sans-serif;white-space:nowrap;text-shadow:none;box-shadow:0 0 0 3px #efcf7d66,0 0 22px var(--sun);display:flex;align-items:center;gap:8px;opacity:0;visibility:hidden;pointer-events:none;touch-action:none}#sign.on{opacity:1;visibility:visible;pointer-events:auto;animation:signin .35s}#sign.busy{background:var(--paper);box-shadow:none}@keyframes signin{0%{scale:.6}60%{scale:1.1}100%{scale:1}}
+#sign kbd{font:700 14px/1 "Zen Maru Gothic",sans-serif;border:2px solid currentColor;border-radius:6px;padding:3px 6px}.touch #sign kbd{display:none}body:not(.touch) #sign{right:var(--r);transform:none;bottom:calc(64px + var(--b))}
+@media(max-height:520px){.touch #sign{transform:none;right:calc(var(--r) + 204px);bottom:calc(24px + var(--b))}}
+.carded #sign,body:not([data-mode=play]) #sign{display:none}

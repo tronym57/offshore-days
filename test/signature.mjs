@@ -1,0 +1,9 @@
+// Signature moves: every surfer's own move, asked for at many moments of a ride. Does it happen, does it land, is it paid for once? [n]
+import { Wave, SPOTS } from '../docs/js/wave.js'; import { Ride, Bot, SIGNS } from '../docs/js/ride.js';
+const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647, N = +process.argv[2] || 30; let bad = 0;
+for (const sign in SIGNS) for (const id of ['point', 'jbay', 'pipeline', 'supertubos']) { let asked = 0, started = 0, landed = 0, fell = 0, wait = 0; const why = {};
+  for (let k = 1; k <= N; k++) { const ev = [], r = new Ride(new Wave(SPOTS[id], rng(k * 977)), (a, e) => ev.push([a, e])), b = new Bot(rng(k * 31)), at = 3 + k % 10 * .7; r.sign = sign; let q = false, t0 = 0;
+    for (let i = 0; i < 9000 && !['wipe', 'out'].includes(r.state); i++) { const x = b.input(r); x.sign = false; if (!q && r.rideT > at && r.state === 'ride') { r.vibe = 1; r.ready = true; x.sign = q = true; asked++; t0 = r.t; } r.step(1 / 90, x); if (ev.some(e => e[0] === 'sign') && t0) { wait += r.t - t0; t0 = 0; started++; } if (![r.s, r.u, r.v, r.head, r.flip].every(Number.isFinite)) throw Error('NaN'); if (ev.some(e => e[1]?.sign)) break; if (started && r.t - at > 25) break; }
+    if (ev.filter(e => e[0] === 'sign').length > 1) { bad++; console.log('FAIL twice'); } if (ev.some(e => e[1]?.sign)) landed++; else if (r.state === 'wipe' && ev.some(e => e[0] === 'sign')) { fell++; why[r.why] = (why[r.why] || 0) + 1; } }
+  const ok = started > asked * (id === 'pipeline' || id === 'supertubos' ? .3 : .75) && landed > started * .6; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', SIGNS[sign].name.padEnd(13), id.padEnd(10), `asked ${asked} started ${started} after ${(wait / Math.max(1, started)).toFixed(1)} s, landed ${landed}, fell ${fell}`, JSON.stringify(why)); }
+process.exit(bad ? 1 : 0);

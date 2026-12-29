@@ -13,3 +13,4 @@
 - Lessons draw the line to ride and body cues (`guide.js`, `way.js`): `guide.cjs OUT W H lessons [right]` pictures every step and checks nothing is covered.
 - Beaches: one entry per spot in `beaches`/`makeScenery` (scenery.js). `beach.cjs OUT spots` shows the ride view and the land; card pictures come from `art.cjs OUT spot`.
 - Flow and lines (`link`, `flowing`, `bank` in ride.js): moves without a pause make a line, its bonus is paid when the line ends and lost in a fall. `flow.cjs OUT W H` checks the rules and pictures the bar, the call-outs and the card.
+- Signature moves (`SIGNS`, `signing`, `flourish` in ride.js): full flow readies one move per surfer, shown as a button (`#sign`, key E, top gamepad button). It waits for its moment, and is paid for with most of the flow. `signature.mjs [n]` checks that they start and land, `signature.cjs OUT W H [who]` taps the button and pictures them.
