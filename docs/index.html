@@ -19,7 +19,7 @@
 </head>
 <body data-mode="menu">
 <canvas id="view" aria-label="Surfing game view"></canvas><canvas id="swap" aria-hidden="true" hidden></canvas>
-<div id="pad" aria-hidden="true"><div id="stick"><div id="knob"></div></div><button id="act" type="button" tabindex="-1"><svg viewBox="0 0 60 60" width="58" height="58"><path id="legShape" d="M24 10L36 27L27 46L38 46" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 54H50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span id="actSay">Legs</span></button><div id="picks"><button type="button" tabindex="-1" data-go="l">Carve</button><button type="button" tabindex="-1" data-go="u">Re-entry</button><button type="button" tabindex="-1" data-go="r">Snap</button></div></div>
+<div id="pad" aria-hidden="true"><div id="stick"><div id="knob"></div></div><button id="act" type="button" tabindex="-1"><svg viewBox="0 0 60 60" width="58" height="58"><path id="legShape" d="M24 10L36 27L27 46L38 46" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 54H50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span id="actSay">Legs</span></button><div id="picks"></div></div>
 
 <button id="tuneBtn" type="button" aria-controls="tune" aria-expanded="false">Settings</button>
 
@@ -77,6 +77,7 @@
   <div id="tube"><small>In the barrel</small><b id="tubeT">0.0 s</b></div>
   <div id="fork"><button type="button" data-way="left" tabindex="-1"><strong>← Left</strong><small></small></button><button type="button" data-way="right" tabindex="-1"><strong>Right →</strong><small></small></button></div>
   <div id="ring"><div id="ringIn"></div></div>
+  <div id="pose" aria-hidden="true"></div>
   <p id="tip"></p>
   <div id="task"><small id="tKind"></small><strong id="tName"></strong><p id="tText"></p><p id="tNote"></p><div id="tDots"></div></div>
   <div id="caps" aria-hidden="true"><kbd data-k="left">←</kbd><kbd data-k="right">→</kbd><kbd data-k="pump">↑</kbd><kbd data-k="stall">↓</kbd><kbd data-k="snap">Z</kbd><kbd data-k="lip">X</kbd><kbd data-k="carve">C</kbd><kbd data-k="act" class="wide">Space</kbd></div>

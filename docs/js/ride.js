@@ -79,7 +79,8 @@ export class Ride {
     if (a.call && a.hi > .58 && deg > 50) {                     // the turn you asked for
       this.dip = 1; const q = speed * pocket;
       if (this.whirl > 0 && this.whirled === a.call) { this.whirled = ''; return this.award(a.call === 'snap' ? 'Snap reverse' : 'Carving 360', 3.3, a.call === 'snap' ? q : speed * lerp(.85, 1.25, a.crit), where); }
-      if (a.call === 'snap') this.award('Snap', 2.4, q, where); else if (a.call === 'lip') this.award('Re-entry', 2.4, q * (a.hi > .9 ? 1 : .8), where); else this.award('Carve', 2, speed * lerp(.8, 1.25, a.crit), '');
+      if (a.call === 'cut') { this.back = this.rideT; return this.award('Cutback', 1.9, speed * clamp(deg / 130, .8, 1.3)); }
+      if (a.call === 'lay') this.award('Layback hack', 3, q, where); else if (a.call === 'snap') this.award('Snap', 2.4, q, where); else if (a.call === 'lip') this.award('Re-entry', 2.4, q * (a.hi > .9 ? 1 : .8), where); else this.award('Carve', 2, speed * lerp(.8, 1.25, a.crit), '');
       return;
     }
     if (a.hi > .8 && from > 22 && deg > 60 && to > -150) {      // further round than that it is no turn off the top but the first half of a roundhouse, wherever it began
@@ -187,12 +188,15 @@ export class Ride {
 
   // A turn you asked for by name. The board gets itself to the right height on the wall and then turns the way that move is
   // drawn: a snap whips round short of the lip, a re-entry goes straight up and comes back down with it, a carve is one long arc.
-  ask(kind) { const c = this.call; if (c && c.kind === kind && kind !== 'lip' && c.t > .12 && !c.whirl) { c.whirl = true; if (c.turning) this.whirlNow(kind); return; }      // asked for twice: keep it going, all the way round
+  ask(kind) { if (kind === 'spin') { if (this.call?.kind === 'carve') { if (!this.call.whirl) this.ask('carve'); } else { this.ask('carve'); if (this.call?.kind === 'carve') this.call.whirl = true; } return; }
+    const c = this.call; if (c && c.kind === kind && (kind === 'snap' || kind === 'carve') && c.t > .12 && !c.whirl) { c.whirl = true; if (c.turning) this.whirlNow(kind); return; }      // asked for twice: keep it going, all the way round
     if (this.state === 'ride' && !this.tubed && MOVES[kind] && !this.call?.turning) { this.call = { kind, t: 0, turning: false, low: this.u > .6 && this.head < .3 }; this.beat = 0; this.emit('call', { kind }); } }
   whirlNow(kind) { this.whirl = Math.PI * 2; this.whirled = kind; this.spray = 1; }
   calling(dt, x) {
     const c = this.call, m = MOVES[c.kind]; c.t += dt;
-    if (this.tubed || c.t > (c.turning ? 1.6 : 3.4) || !c.turning && x > .7 && c.t > .5 && !c.low) { this.call = null; return x; }
+    if (this.tubed || c.t > (c.turning ? 1.6 : c.kind === 'float' ? 6 : 3.4) || !c.turning && x > .7 && c.t > .5 && !c.low) { this.call = null; return x; }
+    if (c.kind === 'air' && !c.low && this.u > .8 && this.course > .3) { this.popT = .15; this.popAt = 1; if (this.u > .95) { c.kind = 'lip'; } return 0; }      // up and off the lip; too slow for that, and it becomes a re-entry
+    if (c.kind === 'float' && !c.low) { const near = this.wave.sn(this.s) < 2; return clamp((this.head - (near ? .75 : clamp((.62 - this.u) * 2.5, -.4, .4))) * 3, -1, 1); }      // wait high on the wall for the lip to come, then up onto it
     if (c.turning) { if (this.head < m.end) { this.call = null; return x; } return 1; }
     if (c.low) { if (this.u < .46) c.low = false; return clamp((this.head + .8) * 3, -1, 1); }
     if (this.u > m.at && this.head > .3) { c.turning = true; c.t = 0; if (c.whirl) this.whirlNow(c.kind); return 1; }
@@ -242,7 +246,7 @@ export class Ride {
     if (w.closing && this.shut(dt, input, sn)) return;
     this.crit = Math.exp(-Math.pow((sn - .55) / 1.2, 2));      // 1 beside the breaking lip, near 0 out on the shoulder
     const reach = lipReach(sn, h), covered = h > .5 && reach > (this.tubed ? .08 : .14) && sn > -4.9;
-    let x = clamp(input.x, -1, 1), y = clamp(input.y, -1, 1); if (input.call) this.ask(input.call); const asked = this.call; if (asked) { x = this.calling(dt, x); y = Math.min(y, 0); } const turning = this.call?.turning && MOVES[this.call.kind];
+    let x = clamp(input.x, -1, 1), y = clamp(input.y, -1, 1); if (input.call) this.ask(input.call); const asked = this.call; if (asked) { x = this.calling(dt, x); y = this.call?.kind === 'float' && sn > 1.4 && this.v > 7 ? -1 : Math.min(y, 0); } const turning = this.call?.turning && MOVES[this.call.kind];
 
     // Tube
     if (covered && !this.tubed) {
@@ -337,7 +341,8 @@ export class Ride {
     // The lip: launch, float, kick out, or be turned back down
     if (released && this.held > .1 && this.pressU < .7 && this.u > .7 && this.course > .3 && !asked) { this.popT = .4; this.popAt = this.u; }        // springing off the lip
     if (!this.tubed && this.u > .9 && sn < 3.2 && this.course > .3 && vp > 1.8 && this.popT > 0 && (x < .35 || this.popAt > .86)) return this.launch(vp);
-    if (!this.tubed && this.u > .9 && h < .55 && sn < 1.15 && sn > -2.4 && this.course > -.1 && this.course < 1 && this.v > 6.5 && input.x < -.2 && !asked && this.clear > 1.8) {      // only if you steer for it
+    if (!this.tubed && this.u > .9 && h < .55 && sn < (this.call?.kind === 'float' ? 2.3 : 1.15) && sn > -2.4 && this.course > -.1 && this.course < 1 && this.v > 6.5 && (input.x < -.2 && !asked || this.call?.kind === 'float') && this.clear > 1.8) {
+      this.sought = !!this.call; this.call = null;      // only if you steer for it
       this.set('float'); this.floatT = 0; this.climb = false; this.emit('float', {}); return;
     }
     // Foam climb: the whitewater has caught up. With speed and the nose pointed up you ride over the top of it and drop back down in front
@@ -364,7 +369,7 @@ export class Ride {
     this.u = Math.min(1, this.u + dt * .8); this.turn = 0; this.lean *= 1 - dt * 6; this.crouch += (.6 - this.crouch) * dt * 6;
     this.head += (.02 - this.head) * dt * 7; this.course = this.head;
     this.v += (this.wave.peel + (this.climb ? 3.4 : 1.7) - this.v) * dt * (this.climb ? 2.4 : 1.4); this.s += (this.v - this.wave.peel) * dt; this.spray = Math.max(this.spray, .25);
-    if (this.floatT > (this.climb ? 2.4 : 1.7) || input.x > .3 && this.floatT > (this.climb ? .3 : .12) || sn > (this.climb ? .1 : 1.5)) {
+    if (this.floatT > (this.climb ? 2.4 : 1.7) || input.x > .3 && this.floatT > (this.climb ? .3 : .12) || sn > (this.climb ? .1 : this.sought ? 2.6 : 1.5)) {
       const t = this.floatT; this.set('ride'); this.head = this.course = -.85; this.u = .9; this.v += 1.5; this.arc = null;
       if (this.climb) { this.foamT = 0; this.climbed = this.t; if (t > .25) this.award('Foam climb', 1.1 + .7 * t, 1); } else if (t > .4) this.award('Floater', .9 + 1.1 * t, 1); if (this.wave.closing) { this.foamy = true; this.finish('You floated over the close-out'); }
     } else if (sn < (this.wave.closing ? -14 : this.climb ? -4.2 : -3)) this.wipe('The section swallowed you');
@@ -434,10 +439,11 @@ export class Ride {
   }
 }
 // The turn you would have asked for on the wall names the grab once you are in the air. Legs alone is a mute.
-export const GRABS = { snap: 'Indy', lip: 'Method', carve: 'Stalefish' };
+export const GRABS = { snap: 'Indy', lip: 'Method', carve: 'Stalefish', air: 'Mute' };
 const TUBE_LIMIT = -4.1, DEEP = -.62;
 // up: how steeply to climb, at: how high to start turning, rate: how fast, slide: how far the tail lets go, end: where the nose points when it is done
-const MOVES = { snap: { up: .95, at: .66, rate: 5.2, slide: 2.6, end: -.95 }, lip: { up: 1.2, at: .92, rate: 4.4, slide: 0, end: -1.1 }, carve: { up: .75, at: .6, rate: 2.5, slide: 0, end: -1.45 } };
+const MOVES = { snap: { up: .95, at: .66, rate: 5.2, slide: 2.6, end: -.95 }, lip: { up: 1.2, at: .92, rate: 4.4, slide: 0, end: -1.1 }, carve: { up: .75, at: .6, rate: 2.5, slide: 0, end: -1.45 },
+  lay: { up: 1, at: .7, rate: 4.6, slide: 1.3, end: -1.9 }, cut: { up: .5, at: .58, rate: 2.9, slide: 0, end: -2.6 }, air: { up: 1.25, at: 9, rate: 4, slide: 0, end: -1.1 }, float: { up: .7, at: 9, rate: 4, slide: 0, end: -1 } };
 // "wipe" is both the state's name and the call that starts it, so route the per-frame step.
 const step = Ride.prototype.step;
 Ride.prototype.step = function (dt, input) {

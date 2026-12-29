@@ -237,9 +237,9 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 @media(max-height:520px){#learn header .back{top:-3px}#goals header .back{position:relative;top:2px}}
 
 /* The turns you can ask for, round the Legs button: flick toward one or tap it */
-.touch #act{right:calc(var(--r) + 76px)}#picks{position:absolute;right:calc(var(--r) + 76px);bottom:calc(56px + var(--b));width:108px;height:108px;pointer-events:none}#picks button{position:absolute;pointer-events:auto;height:44px;min-width:0;padding:0;background:none;border:0;box-shadow:none;color:#fff;font-size:14px;line-height:44px;white-space:nowrap;touch-action:none;text-shadow:0 1px 4px #12363fcc}
-#picks button::before{content:"";position:absolute;inset:7px 0;border-radius:15px;background:#2d4f58b8;z-index:-1}#picks button.on::before{background:var(--sun)}#picks button.on{color:var(--ink);text-shadow:none}#picks button.need::before{background:var(--sun);animation:ripe .4s infinite alternate}#picks button.need{color:var(--ink);text-shadow:none}
-#picks [data-go=u]{left:14px;width:80px;bottom:110px}#picks [data-go=l]{right:114px;width:60px;top:32px}#picks [data-go=r]{left:114px;width:60px;top:32px}
+.touch #act{right:calc(var(--r) + 52px)}#picks{position:absolute;right:calc(var(--r) + 22px);bottom:calc(26px + var(--b));width:168px;height:168px;pointer-events:none}#picks svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#picks .tick{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;opacity:.75;transition:opacity .12s}#picks .seg{fill:#2d4f58d0}#picks .seg,#picks text{opacity:0;transition:opacity .12s}#picks text{fill:#fff;font:700 12.5px "Zen Maru Gothic",sans-serif}#picks.open .tick{opacity:0}#picks.open .seg,#picks.open text{opacity:1}#picks .on .seg{fill:var(--sun)}#picks .on text{fill:var(--ink)}
+#pickName{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:5px;padding:6px 14px;border-radius:16px;background:var(--sun);color:var(--ink);font:700 18px/1.2 "Zen Maru Gothic",sans-serif;white-space:nowrap;opacity:0}#pickName.on{opacity:1}
 #pad{isolation:isolate}.lesson #picks,.lesson #caps [data-k=snap],.lesson #caps [data-k=lip],.lesson #caps [data-k=carve]{display:none}.lesson.asking #picks{display:block}.lesson.asking #caps [data-k=snap],.lesson.asking #caps [data-k=lip],.lesson.asking #caps [data-k=carve]{display:inline-grid}
 @media(max-height:520px){.touch #tip{right:calc(var(--r) + 256px)}}
 .pop strong{white-space:nowrap}
@@ -257,7 +257,6 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 @media(max-height:520px){#postSetup b{display:none}#noteForm{gap:5px;padding:10px 14px;max-height:calc(100% - 20px);overflow-y:auto}}
 /* Home Screen on an iPhone: everything hangs on a page as high as the screen, not on the shorter one the phone reports */
 .short,.short body{height:var(--full)}.short body{position:absolute;top:0;left:0;width:100%;contain:layout}
-.airing #picks button{font-size:13.5px;letter-spacing:-.01em}
 
 /* players */
 #players{align-content:start;gap:12px}
@@ -293,3 +292,7 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 .wide header #side u{text-decoration:none;white-space:pre}
 @media(max-width:700px){.wide header #side u{display:none}.wide header #side span{padding:0;width:36px;font-size:17px}#learn header{gap:8px}#learn header h2{font-size:20px;white-space:nowrap}.wide header #side~.back{padding:0 12px}}
 body:not([data-mode=play]) #fork{display:none}
+
+/* lessons: which way the body goes */
+#pose{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .2s}#pose.on{opacity:1}#pose svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#pose b{position:absolute;left:0;top:0;padding:4px 10px;border-radius:12px;background:var(--ink);color:var(--paper);font:700 14px/1.25 "Zen Maru Gothic",sans-serif;white-space:nowrap}#pose b[hidden]{display:none}
+@media(max-height:520px){.touch .pop strong{font-size:22px}.touch .pop.big strong{font-size:30px}}

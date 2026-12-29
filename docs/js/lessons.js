@@ -50,7 +50,7 @@ export const LESSONS = [
     goal: TOPS, near: { Carve: 'Too low. Climb all the way to the lip before you turn.' },
     steps: [{ ...drop('Steer {down} and drop. Far from the foam? Hold {stall} too'), input: r => ({ x: to(r, -.95), y: r.s / r.wave.H > .9 ? -1 : 0, act: r.u < .5 }) }, load(.55),
       { name: 'Ride up to the lip', why: 'The higher you go, the more the wave throws you back down.', text: 'Let go of {act} and ride up to the lip', need: [], at: [.9, .95], done: r => r.u > .8, input: r => ({ x: to(r, .95), y: 0, act: false }) },
-      { name: 'Throw it', why: 'Head and shoulders turn first. The board follows.', text: 'Now throw it: steer hard {down} and hold {act}', need: ['down', 'act'], at: [1, .9], done: r => r.head < -.9, input: () => ({ x: 1, y: 0, act: true }) }],
+      { name: 'Throw it', why: 'Head and shoulders turn first. The board follows.', text: 'Now throw it: steer {down} as far as it goes and hold {act}', need: ['down', 'act'], at: [1, .9], done: r => r.head < -.9, input: () => ({ x: 1, y: 0, act: true }) }],
   },
   {
     id: 'choose', level: 'Turns', after: 'snap', name: 'Choose your turn', what: 'Asking for the turn you want. The surfer sets it up and draws it the way that move is drawn.', where: 'Anywhere on the open wall. It scores most right beside the foam.',
@@ -65,8 +65,8 @@ export const LESSONS = [
     steps: [
       { name: 'Race ahead', why: 'You need speed and room, or the turn dies halfway.', text: 'Pump with {act} and race ahead onto the open shoulder', need: pulse, at: [3.4, .6], limit: 14, done: (r, c) => r.s / r.wave.H > 2.7 && r.u > .45 && c.weave > .6, input: r => ({ x: 0, y: 0, act: beat(r) }) },
       { name: 'Lean back round', why: 'A long, patient turn keeps your speed.', text: 'Hold {act} and steer {down}. Keep turning until you face the foam', need: ['down', 'act'], at: [2.2, .4], done: r => r.head < -2.6, input: () => ({ x: 1, y: 0, act: true }) },
-      { name: 'Climb at the curl', why: 'Coming back up the wave is what makes it a roundhouse.', text: 'Do not let go of the stick: stay {down} and the board climbs back up at the curl', need: ['down'], at: [.3, .9], done: r => r.head < -3.2 && (r.u > .82 || r.s / r.wave.H < -.4), input: () => ({ x: 1, y: 0, act: false }) },
-      { name: 'Smack it', why: 'The lip or the foam knocks you down the line again.', text: 'Now steer hard {up}: hit the lip and come back round', need: ['up'], at: [.6, .5], done: r => r.head > -.4, input: () => ({ x: -1, y: 0, act: false }) }],
+      { name: 'Climb at the curl', why: 'Coming back up the wave is what makes it a roundhouse.', text: 'Do not let go: keep steering {down} and the board climbs back up at the curl', need: ['down'], at: [.3, .9], done: r => r.head < -3.2 && (r.u > .82 || r.s / r.wave.H < -.4), input: () => ({ x: 1, y: 0, act: false }) },
+      { name: 'Smack it', why: 'The lip or the foam knocks you down the line again.', text: 'Now steer {up}, quickly: hit the lip and come back round', need: ['up'], at: [.6, .5], done: r => r.head > -.4, input: () => ({ x: -1, y: 0, act: false }) }],
   },
   {
     id: 'floater', level: 'Riding the lip', after: 'snap', name: 'Floater', what: 'Gliding along the top of the wave as it breaks underneath you.', where: 'On the lip, exactly where it is folding over.',

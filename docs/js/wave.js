@@ -199,7 +199,7 @@ export const SPOTS = {
     sections: [[1.2, 'steep', 1, 'Take-off'], [2, 'barrel', 1, 'The bowl'], [2.6, 'slab', 1, 'The bowl'], [1, 'close', .4, 'Dry reef'], [1.4, 'fat', 1, 'The channel']], par: 8,
   },
   jbay: {
-    name: 'Jeffreys Bay', where: 'South Africa', kind: 'Long right point', line: 'Long and fast', H: 3.1, peel: 8.3, side: 'right', real: true, patience: .8, shape: 'almond', land: 'coast',
+    name: 'Jeffreys Bay', where: 'South Africa', kind: 'Long right point', line: 'Long and fast', H: 3.1, peel: 8.3, side: 'right', real: true, patience: .8, shape: 'almond', land: 'jbay',
     sections: [[3, 'bowl', 1, 'Boneyards'], [2.6, 'fat', 1, 'Boneyards'], [3.4, 'race', 1, 'Supertubes'], [4.5, 'barrel', .75, 'Supertubes'], [3, 'wall', 1, 'Supertubes'], [1, 'close', .12, 'Supertubes'], [3, 'steep', 1, 'Supertubes'], [2.4, 'cup', .7, 'Supertubes'], [3, 'race', 1, 'Impossibles'], [1, 'close', .5, 'Impossibles'], [3, 'cup', .6, 'Impossibles'], [4, 'wall', 1, 'Tubes'], [3, 'fat', 1, 'The Point'], [3, 'bowl', 1, 'The Point']], par: 20,
   },
   uluwatu: {
@@ -207,10 +207,16 @@ export const SPOTS = {
     sections: [[2.5, 'bowl', 1, 'The Peak'], [3.5, 'wall', 1, 'The Peak'], [1, 'close', .15, 'The Peak'], [2, 'fat', 1, 'The Peak'], [2.4, 'race', 1, 'Racetrack'], [2.4, 'cup', 1, 'Racetrack'], [2, 'barrel', 1, 'Racetrack'], [2.2, 'steep', 1, 'Racetrack'], [1, 'close', .6, 'Racetrack'], [2, 'bowl', 1, 'Racetrack']], par: 13,
   },
   trestles: {
-    name: 'Lower Trestles', where: 'California', kind: 'Cobblestone point', line: 'Small and soft', H: 2.2, peel: 6.5, side: 'right', real: true, patience: 1, shape: 'ramp', land: 'coast',
+    name: 'Lower Trestles', where: 'California', kind: 'Cobblestone point', line: 'Small and soft', H: 2.2, peel: 6.5, side: 'right', real: true, patience: 1, shape: 'ramp', land: 'trestles',
     sections: [[2.4, 'bowl', 1, 'The peak'], [3.5, 'wall', 1], [2, 'fat', 1], [2.6, 'bowl', 1], [3, 'wall', 1], [1.6, 'fat', .7], [2.4, 'bowl', 1, 'Inside'], [1, 'close', .35, 'Inside'], [2, 'wall', 1, 'Inside']], par: 15,
     call: 'Long, open wall', other: { call: 'Short and hollow', H: 2.3, peel: 7.3, par: 10.5, patience: .8, shape: 'almond',
       sections: [[1.8, 'steep', 1, 'The peak'], [2.4, 'cup', 1], [2, 'race', 1], [2.2, 'bowl', 1], [1, 'close', .4, 'Inside'], [1.6, 'wall', 1, 'Inside']] },
+  },
+  supertubos: {
+    name: 'Supertubos', where: 'Peniche', kind: 'Beach break', line: 'Fast, heavy barrels', H: 3.3, peel: 9, side: 'left', real: true, patience: .7, shape: 'round', land: 'tubos',
+    sections: [[1.1, 'steep', 1, 'Take-off'], [4.6, 'barrel', 1, 'The tube'], [1, 'close', .2, 'Sandbar'], [1.2, 'race', 1, 'Sandbar'], [2.6, 'barrel', .8, 'Sandbar'], [1, 'close', .55, 'Shorebreak'], [1.4, 'bowl', 1, 'Shorebreak']], par: 8,
+    call: 'Long, deep barrel', other: { call: 'Short and intense', H: 3.1, peel: 9.4, patience: .62, par: 7,
+      sections: [[.9, 'steep', 1, 'Take-off'], [2.6, 'barrel', 1, 'The tube'], [1, 'slab', .7, 'Sandbar'], [1, 'close', .6, 'Shorebreak'], [1.4, 'bowl', 1, 'Shorebreak']] },
   },
   graviere: {
     name: 'La Gravière', where: 'Hossegor', kind: 'Beach break', line: 'Often closes out', H: 3.2, peel: 8.7, side: 'right', real: true, patience: .6, shape: 'wedge', land: 'dune',

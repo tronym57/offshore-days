@@ -1,7 +1,7 @@
 // When a wave closes out: does steering for the beach after the warning get you out, also from inside the barrel? And does doing nothing not?
 import { Wave, SPOTS } from '../docs/js/wave.js'; import { Ride, Bot } from '../docs/js/ride.js';
 const old = process.argv[2] === 'old';
-for (const plan of ['beach', 'nothing']) for (const spot of ['pipeline', 'teahupoo', 'graviere', 'jbay']) {
+for (const plan of ['beach', 'nothing']) for (const spot of ['pipeline', 'teahupoo', 'supertubos', 'graviere', 'jbay']) {
   const out = { tube: {}, open: {} };
   for (let k = 1; k <= 160; k++) {
     let s = k * 7919; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, w = new Wave(SPOTS[spot], rnd); if (w.shutAt === Infinity) continue;
