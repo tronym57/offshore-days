@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split(
   await Promise.all([(async () => {
     const p = await open(); await go(p, 20); const a = await read(p); await go(p, 40); const c = await read(p); await p.screenshot({ path: `${out}/ripple-ride.png` });
     ok('the board makes waves', a.top > .03 && a.top < .5, a.top.toFixed(3) + ' m'); ok('they run out from it', c.cells > a.cells * 1.15, `${a.cells} then ${c.cells} cells`); ok('it leaves foam', c.foam > 60 && c.white > .15, `${c.foam} cells`); ok('nothing runs away', !a.odd && !c.odd);
-    await p.evaluate(() => { surf.ride.finish('Clean kick-out'); }); await go(p, 110); const d = await read(p); ok('it calms down afterwards', d.top < c.top * .7, d.top.toFixed(3));
+    await p.evaluate(() => { surf.ride.finish('Clean kick-out'); }); await go(p, 220); const d = await read(p); ok('it calms down afterwards', d.top < .1 && d.top < c.top * .7, d.top.toFixed(3));
     await p.close(); })(), (async () => {
     const p = await open(); await go(p, 40); const on = [], off = []; for (let i = 0; i < 5; i++) { on.push(await go(p, 1)); } await p.evaluate(() => { surf.T.ripples = 0; }); await go(p, 2); ok('the setting switches it off', await p.evaluate(() => surf.water.U.uRipOn.value === 0)); for (let i = 0; i < 5; i++) off.push(await go(p, 1)); const mid = a => a.sort((x, y) => x - y)[2]; console.log(`     a picture takes ${mid(on).toFixed(0)} ms with ripples and ${mid(off).toFixed(0)} without, on this slow computer`); await p.close(); })(), (async () => {
     const p = await open(true); await go(p, 30); ok('a phone that cannot do it just goes without', await p.evaluate(() => !surf.ripple.can && surf.water.U.uRipOn.value === 0)); await p.close(); })()]);

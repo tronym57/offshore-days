@@ -1,4 +1,4 @@
-// Surf school and challenges. No graphics here.
+// Surf school and the goals of every spot. No graphics here.
 //
 // A lesson is a list of steps. Each has the words, the keys to show, where on the wave to aim [s in wave heights, u],
 // done(r, c) to move on, and input(r, c) so the same lesson can also be demonstrated. Words in {braces} become the right keys.
@@ -80,7 +80,7 @@ export const LESSONS = [
   {
     id: 'tube', level: 'Riding the lip', after: 'pump', name: 'Barrel', what: 'Riding inside the wave while the lip falls over you.', where: 'On a hollow section, tucked close under the lip.',
     mistake: 'Racing away from it. Slow down and let the wave cover you.', path: [[.8, .42], [.6, .4], [.4, .38], [.25, .36], [.45, .4], [.7, .45]], marks: [1, 3, 5], sections: mixed, spot: 'reef', patience: 1.1,
-    goal: ['Barrel', 'Deep barrel'], near: { 'Cover-up': 'A quick cover-up. Stall a little longer to stay inside.' },
+    goal: ['Barrel', 'Deep barrel', 'Double barrel'], near: { 'Cover-up': 'A quick cover-up. Stall a little longer to stay inside.' },
     steps: [
       { name: 'Slow down', why: 'The lip has to catch up and pass over you.', text: 'When the wall turns hollow, stay mid-face and hold {stall}', need: ['stall'], at: [.2, .42], limit: 30, done: r => r.tubed, input: (r, c) => { const h = r.wave.hollowS(r.s), sn = r.s / r.wave.H; return { x: clamp((r.head - clamp((.42 - r.u) * 2, -.5, .5)) * 3, -1, 1), y: h > .5 ? -1 : sn > 1.6 ? -.5 : sn < 1 ? 1 : 0, act: false }; } },
       { name: 'Hold your line', why: 'Any turn in here touches the wall and costs you the ride.', text: 'Inside. Let go and hold your line', need: [], pass: (r, c) => c.tube > .9, miss: 'You came out early. Stall a little longer before it covers you.', done: r => r.tubeT > 1.8 || !r.tubed, input: r => ({ x: 0, y: r.s / r.wave.H < -1.6 ? 1 : 0, act: false }) },
@@ -190,32 +190,30 @@ export class Coach {
   need(r) { if (this.judge > 0) return []; const n = this.step.need; return typeof n === 'function' ? n(r) : n; }
 }
 
-// --- challenges -------------------------------------------------------------
-// value(r, log) counts toward goal. log collects what happened on this wave.
-const n = (log, names) => log.moves.filter(m => names.includes(m.air || m.name)).length;
-export const CHALLENGES = [
-  { id: 'stand', name: 'Clean entry', text: 'Get a perfect take-off', spot: 'point', goal: 1, value: (r, l) => n(l, ['Perfect take-off']) },
-  { id: 'stay', name: 'Stay with it', text: 'Ride one wave for 30 seconds', spot: 'point', goal: 30, unit: 's', value: r => r.rideT },
-  { id: 'fast', name: 'Down the line', text: 'Reach 45 km/h by pumping', spot: 'reef', goal: 45, unit: 'km/h', learn: 'pump', value: r => r.maxV * 3.6 },
-  { id: 'pocket', name: 'In the pocket', text: 'Land 2 top turns right beside the foam', spot: 'point', goal: 2, learn: 'snap', value: (r, l) => l.moves.filter(m => m.note === 'In the pocket').length },
-  { id: 'round', name: 'Full circle', text: 'Land 2 roundhouse cutbacks', spot: 'point', goal: 2, learn: 'cutback', value: (r, l) => n(l, ['Roundhouse cutback']) },
-  { id: 'over', name: 'Over the top', text: 'Land 2 floaters on one wave', spot: 'point', goal: 2, learn: 'floater', value: (r, l) => n(l, ['Floater']) },
-  { id: 'shade', name: 'Shade', text: 'Spend 3 seconds in one barrel', spot: 'reef', goal: 3, unit: 's', learn: 'tube', value: (r, l) => l.tube },
-  { id: 'fly', name: 'Lift off', text: 'Land an air', spot: 'point', goal: 1, learn: 'air', value: (r, l) => n(l, AIRS) },
-  { id: 'spin', name: 'Come around', text: 'Land 2 airs with a spin', spot: 'point', goal: 2, learn: 'reverse', value: (r, l) => n(l, AIRS.filter(a => /reverse|rotation|540|oop|Rodeo/.test(a))) },
-  { id: 'rail', name: 'Hands on', text: 'Land 3 different grabs on one wave', spot: 'point', goal: 3, learn: 'grab', value: (r, l) => new Set(l.moves.map(m => m.grab).filter(Boolean)).size },
-  { id: 'over2', name: 'Upside down', text: 'Land a flip', spot: 'point', goal: 1, learn: 'flip', value: (r, l) => n(l, ['Backflip', 'Rodeo flip']) },
-  { id: 'link', name: 'No gaps', text: 'Link 8 manoeuvres without a pause', spot: 'point', goal: 8, value: (r, l) => l.link },
-  { id: 'mix', name: 'Full bag', text: 'Land 6 different manoeuvres on one wave', spot: 'point', goal: 6, value: (r, l) => new Set(l.moves.map(m => m.name)).size },
-  { id: 'days', name: 'Long way in', text: 'Spend 8 seconds in barrels on one wave', spot: 'reef', goal: 8, unit: 's', learn: 'tube', value: (r, l) => l.tubes },
-  { id: 'sign', name: 'All yours', text: 'Fill your flow and land your signature move', spot: 'point', goal: 1, value: (r, l) => l.moves.filter(m => m.sign).length },
-  { id: 'nine', name: 'Excellent', text: 'Score 9 or better and ride it to the end', spot: 'reef', goal: 9, unit: 'points', value: (r, l) => r.state === 'wipe' ? 0 : r.state === 'out' ? r.score : Math.min(8.99, r.score) },
-];
+// --- goals ------------------------------------------------------------------
+// Five at every spot, about what that wave is good for. All of them count at once while you surf there, one wave at a time.
+// value(r, log) counts toward goal; log collects what happened on this wave. learn: the lesson that teaches it.
+const n = (log, names) => log.moves.filter(m => names.includes(m.air || m.name)).length, TUBES = ['Barrel', 'Deep barrel', 'Double barrel'], SPINS = AIRS.filter(a => /reverse|rotation|540|oop|Rodeo/.test(a));
+const score = (id, goal) => ({ id, text: `Score ${goal} or better without falling`, goal, unit: 'points', value: r => r.state === 'wipe' ? 0 : r.state === 'out' ? r.score : Math.min(goal - .01, r.score) });
+const tube = (id, goal) => ({ id, text: `Spend ${goal} seconds in one barrel`, goal, unit: 's', learn: 'tube', value: (r, l) => l.tube }), hand = (id, goal) => ({ id, text: `Drag a hand in the barrel for ${goal === 1 ? 'a second' : goal + ' seconds'}`, goal, unit: 's', learn: 'tube', value: (r, l) => l.hand });
+const twice = id => ({ id, text: 'Come out of a barrel and go back in', goal: 1, learn: 'tube', value: (r, l) => n(l, ['Double barrel']) });
+const tops = (l, from = 0) => l.moves.filter((m, i) => i >= from && TOPS.includes(m.name)).length;
+export const GOALS = {
+  pipeline: [tube('pipe-tube', 3), hand('pipe-hand', 1.5), { id: 'pipe-deep', text: 'Ride deep in the barrel for 1 second', goal: 1, unit: 's', learn: 'tube', value: (r, l) => l.deep }, { id: 'pipe-after', text: 'Come out of the barrel and hit the lip', goal: 1, learn: 'snap', value: (r, l) => { const i = l.moves.findIndex(m => TUBES.includes(m.name)); return i < 0 ? 0 : tops(l, i); } }, score('pipe-score', 7)],
+  teahupoo: [{ id: 'chopes-out', text: 'Make it out of a barrel', goal: 1, learn: 'tube', value: (r, l) => n(l, TUBES) }, tube('chopes-tube', 3), hand('chopes-hand', 1.5), { id: 'chopes-end', text: 'Get barrelled and ride out to the channel', goal: 1, value: (r, l) => +(r.state === 'out' && n(l, TUBES) > 0) }, score('chopes-score', 7.5)],
+  jbay: [{ id: 'jbay-fast', text: 'Reach 55 km/h', goal: 55, unit: 'km/h', learn: 'pump', value: r => r.maxV * 3.6 }, { id: 'jbay-round', text: 'Land a roundhouse cutback', goal: 1, learn: 'cutback', value: (r, l) => n(l, ['Roundhouse cutback']) }, tube('jbay-tube', 2), { id: 'jbay-long', text: 'Ride one wave for 30 seconds', goal: 30, unit: 's', value: r => r.rideT }, score('jbay-score', 9)],
+  uluwatu: [{ id: 'ulu-over', text: 'Land a floater', goal: 1, learn: 'floater', value: (r, l) => n(l, ['Floater']) }, { id: 'ulu-tops', text: 'Land 4 top turns on one wave', goal: 4, learn: 'snap', value: (r, l) => tops(l) }, tube('ulu-tube', 2), { id: 'ulu-sign', text: 'Fill your flow and land your signature move', goal: 1, value: (r, l) => l.moves.filter(m => m.sign).length }, score('ulu-score', 8)],
+  trestles: [{ id: 'tres-fly', text: 'Land an air', goal: 1, learn: 'air', value: (r, l) => n(l, AIRS) }, { id: 'tres-spin', text: 'Land an air with a spin', goal: 1, learn: 'reverse', value: (r, l) => n(l, SPINS) }, { id: 'tres-grab', text: 'Land 2 different grabs on one wave', goal: 2, learn: 'grab', value: (r, l) => new Set(l.moves.map(m => m.grab).filter(Boolean)).size }, { id: 'tres-flip', text: 'Land a flip', goal: 1, learn: 'flip', value: (r, l) => n(l, ['Backflip', 'Rodeo flip']) }, { id: 'tres-mix', text: 'Land 6 different moves on one wave', goal: 6, value: (r, l) => new Set(l.moves.map(m => m.name)).size }],
+  supertubos: [tube('tubos-tube', 2.5), twice('tubos-twice'), hand('tubos-hand', 1), { id: 'tubos-stand', text: 'Get a perfect take-off', goal: 1, learn: 'takeoff', value: (r, l) => n(l, ['Perfect take-off']) }, score('tubos-score', 7)],
+  graviere: [{ id: 'grav-stand', text: 'Get a perfect take-off', goal: 1, learn: 'takeoff', value: (r, l) => n(l, ['Perfect take-off']) }, { id: 'grav-tube', text: 'Make it out of a barrel', goal: 1, learn: 'tube', value: (r, l) => n(l, TUBES) }, { id: 'grav-tops', text: 'Land 2 top turns on one wave', goal: 2, learn: 'snap', value: (r, l) => tops(l) }, { id: 'grav-end', text: 'Ride a wave to the end without falling', goal: 1, value: r => +(r.state === 'out' && r.rideT > 6) }, score('grav-score', 6)],
+  reef: [{ ...tube('shade', 3) }, { id: 'fast', text: 'Reach 45 km/h by pumping', goal: 45, unit: 'km/h', learn: 'pump', value: r => r.maxV * 3.6 }, { id: 'days', text: 'Spend 8 seconds in barrels on one wave', goal: 8, unit: 's', learn: 'tube', value: (r, l) => l.tubes }, twice('reef-twice'), score('nine', 9)],
+  point: [{ id: 'stay', text: 'Ride one wave for 30 seconds', goal: 30, unit: 's', value: r => r.rideT }, { id: 'pocket', text: 'Land 2 top turns right beside the foam', goal: 2, learn: 'snap', value: (r, l) => l.moves.filter(m => m.note === 'In the pocket').length }, { id: 'round', text: 'Land 2 roundhouse cutbacks', goal: 2, learn: 'cutback', value: (r, l) => n(l, ['Roundhouse cutback']) }, { id: 'over', text: 'Land 2 floaters on one wave', goal: 2, learn: 'floater', value: (r, l) => n(l, ['Floater']) }, { id: 'link', text: 'Link 8 moves without a pause', goal: 8, value: (r, l) => l.link }],
+};
 export class Goal {
-  constructor(c) { this.c = c; this.done = false; this.best = 0; this.log = { moves: [], tube: 0, tubes: 0, link: 0 }; }
+  constructor(c) { this.c = c; this.done = false; this.best = 0; this.log = { moves: [], tube: 0, tubes: 0, link: 0, hand: 0, deep: 0 }; }
   event(kind, e) { if (kind === 'move') { this.log.moves.push(e); this.log.link = Math.max(this.log.link, e.combo + 1); } }
   update(r, dt) {
-    if (r.tubed) { this.log.tubes += dt; this.log.tube = Math.max(this.log.tube, r.tubeT); }
+    if (r.tubed) { const l = this.log; l.tubes += dt; l.tube = Math.max(l.tube, r.tubeT); if (r.hand > .5) l.hand += dt; if (r.wave.sn(r.s) < -1.9) l.deep += dt; }
     this.best = Math.max(this.best, this.c.value(r, this.log)); if (!this.done && this.best >= this.c.goal) return this.done = true; return false;
   }
 }

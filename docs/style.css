@@ -85,12 +85,12 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 #tune footer .plain{font-size:14px;padding:0}#code{width:100%;font:13px/1.4 ui-monospace,monospace;border:var(--edge);border-radius:10px;padding:6px;user-select:text;-webkit-user-select:text;resize:none}
 #presets button,#tabs button{color:var(--ink)}
 
-/* school and challenges */
+/* school */
 .wide{width:min(860px,calc(100% - 24px))}.wide header{margin:-4px 0 0}.wide{top:calc(50% + 30px + var(--t)/2);max-height:calc(100% - 84px - var(--t))}
 .split{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px}.list{display:grid;gap:4px;align-content:start}
 .panel .list button{background:none;color:var(--ink);border:0;border-radius:10px;min-height:44px;font-size:16px;text-align:left;padding:0 12px;display:flex;align-items:center;justify-content:space-between}.panel .list button:not([aria-current]):hover{background:#e7e6d0}.panel .list [aria-current=true]{background:var(--ink);color:var(--paper)}.list i{font-style:normal;color:#3f7452}.list [aria-current=true] i{color:var(--sun)}
 #move{display:grid;gap:10px;align-content:start}#move h3{font:400 24px/1.1 "Kaisei Decol",sans-serif;margin:0}#mArt{width:100%;height:auto;border-radius:14px;display:block}#mSteps{margin:0;padding-left:22px;display:grid;gap:4px}#mSteps li::marker{font-weight:700}#mWhere b,#mMiss b{font:800 16px/1.4 "Zen Maru Gothic",sans-serif}
-#goalList{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:8px}.panel #goalList button{background:#f4eed9;color:var(--ink);text-align:left;font-size:15px;font-weight:500;padding:10px 14px;min-height:78px;display:grid;gap:2px;align-content:center;border-width:2px}.panel #goalList button:hover{background:var(--sun)}.panel #goalList .done{background:var(--ink);color:var(--paper)}.panel #goalList .done:hover{background:#48606a}#goalList strong{font-weight:700;font-size:17px}#goalList .done small{color:var(--sun)}#goalList small{font-weight:700;font-size:14px}#gCount{font-size:18px}
+#gCount{font-size:18px}
 
 /* in the water: what you are working on */
 #task{position:absolute;left:var(--l);bottom:calc(20px + var(--b));width:min(380px,calc(100% - 32px));background:var(--paper);color:var(--ink);text-shadow:none;border:var(--edge);border-radius:16px;padding:12px 16px;display:none;gap:2px}.tasked #task{display:grid}.tasked #tip{display:none}
@@ -309,7 +309,8 @@ body:not([data-mode=play]) #fork{display:none}
 #menu .foot{position:absolute!important;top:calc(14px + var(--t));right:calc(var(--r) + 52px);gap:8px}#menu .foot .plain,[data-mode=menu] #tuneBtn{width:44px;height:44px;min-height:44px;padding:0!important;display:inline-grid;place-items:center;border-radius:50%}
 #menu .foot .plain[hidden]{display:none}[data-mode=menu] #tuneBtn span,body:not([data-mode=menu]) #tuneBtn svg{display:none}#pName{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--sun);color:var(--ink);font:700 16px/1 "Zen Maru Gothic",sans-serif}
 .mute .no,.mute.off .on{display:none}.mute.off .no{display:inline}#menu .more{margin-top:20px}
-@media(max-width:759px) and (min-height:521px){#menu h1{font-size:32px;line-height:44px;margin-top:-2px}#menu:has(.full:not([hidden])) h1{font-size:21px}.dock{gap:20px}#menu .more{margin-top:24px}}
+@media(max-width:759px) and (min-height:521px){#menu h1{font-size:clamp(18px,calc((100vw - 204px)/6.9),32px);line-height:44px;margin-top:-2px}#menu:has(.full:not([hidden])) h1{font-size:clamp(14px,calc((100vw - 256px)/6.9),32px)}.dock{gap:20px}#menu .more{margin-top:24px}}
+@media(max-width:345px){#menu:has(.full:not([hidden])) h1{font-size:28px;padding-top:50px}}
 @media(max-height:520px){#menu .more{margin-top:14px}}
 
 /* flow: fills with clean, varied moves; the number is how many are linked */
@@ -322,3 +323,12 @@ body:not([data-mode=play]) #fork{display:none}
 #sign kbd{font:700 14px/1 "Zen Maru Gothic",sans-serif;border:2px solid currentColor;border-radius:6px;padding:3px 6px}.touch #sign kbd{display:none}body:not(.touch) #sign{right:var(--r);transform:none;bottom:calc(64px + var(--b))}
 @media(max-height:520px){.touch #sign{transform:none;right:calc(var(--r) + 204px);bottom:calc(24px + var(--b))}}
 .carded #sign,body:not([data-mode=play]) #sign{display:none}
+
+/* goals: five at every spot, ticked off while you surf there */
+.goals{list-style:none;margin:0;padding:0;display:grid;gap:7px;text-align:left}.goals li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:9px;align-items:center;font-size:15px;line-height:1.3;font-weight:500}.goals i{width:20px;height:20px;border-radius:50%;border:2px solid #22363d66;display:grid;place-items:center;font:800 12px/1 "Zen Maru Gothic",sans-serif;box-sizing:border-box}.goals .done i{background:#3f7452;border-color:#3f7452;color:#fff}.goals small{font-weight:700;font-size:13px;color:var(--sea);white-space:nowrap}.goals .new span{font-weight:700}.goals .new i{background:var(--coral);border-color:var(--coral)}
+#goalList{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px 28px}#goalList article{display:grid;gap:10px;align-content:start}#goalList header{display:flex;align-items:center;gap:10px;margin:0;position:static;padding:0}#goalList h3{font:700 19px/1.2 "Kaisei Decol",serif;margin:0}#goalList header small{font-weight:700;color:var(--sea);margin-right:auto}#goalList button{min-height:44px;padding:0 18px;border-radius:22px;font-size:15px}
+#pGoals{margin:4px 0 6px}#pGoals[hidden]{display:none}#pause:has(#pGoals:not([hidden])){width:min(380px,calc(100% - 24px))}
+#rGoalBox{grid-column:1/-1;display:grid;gap:7px}#rGoalN{font-size:14px}
+.spots .dots{position:absolute;top:9px;left:10px;display:flex;gap:4px}.dots b{width:8px;height:8px;border-radius:50%;background:#22363d66;box-shadow:0 0 0 1.5px var(--paper)}.dots .on{background:var(--sun)}
+@media(max-height:520px){#rGoalBox{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline}#rGoals li:nth-child(n+2){display:none}#rGoals li{font-size:14px}.goals{gap:5px}#pause:has(#pGoals:not([hidden])){width:min(560px,calc(100% - 24px))}#pGoals{grid-template-columns:1fr 1fr;gap:5px 18px}#pGoals li{font-size:14px}}
+@media(max-width:759px) and (min-height:521px){#result #rMoves li:nth-child(n+5){display:none}}

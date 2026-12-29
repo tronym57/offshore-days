@@ -37,7 +37,7 @@
   <div class="dock">
     <div><div class="spots" id="spots" role="group" aria-label="Choose a wave"></div></div>
     <div><fieldset id="who"><legend>Tap a surfer to see and dress them</legend></fieldset>
-      <div class="row more"><button id="toLearn" type="button">Learn the moves</button><button id="toGoals" type="button">Challenges</button></div></div>
+      <div class="row more"><button id="toLearn" type="button">Learn the moves</button><button id="toGoals" type="button">Goals</button></div></div>
   </div>
 </main>
 
@@ -48,8 +48,8 @@
       <div class="row cta"><button id="practise" type="button">Practise it</button><button id="showMe" class="second" type="button">Show me</button></div></article></div>
 </section>
 
-<section id="goals" class="panel wide" aria-label="Challenges">
-  <header><h2>Challenges</h2><b id="gCount"></b><button class="back second" type="button">Back</button></header>
+<section id="goals" class="panel wide" aria-label="Goals">
+  <header><h2>Goals</h2><b id="gCount"></b><button class="back second" type="button">Back</button></header>
   <div id="goalList"></div>
 </section>
 
@@ -88,12 +88,13 @@
 <section id="brief" class="panel" aria-live="polite"><small id="bKind"></small><ol id="bTrail" aria-label="Order of the steps"></ol><h2 id="bName"></h2><p id="bText"></p><p id="bWhy"></p>
   <div class="row cta"><button id="bGo" type="button">Try again</button><button id="bShow" class="second" type="button">Show me</button></div></section>
 
-<section id="pause" class="panel"><h2>Paused</h2><div class="row cta"><button id="resume" type="button">Keep surfing</button><button id="quit" class="second" type="button">Leave</button></div></section>
+<section id="pause" class="panel"><h2>Paused</h2><ul id="pGoals" class="goals" aria-label="Goals at this spot"></ul><div class="row cta"><button id="resume" type="button">Keep surfing</button><button id="quit" class="second" type="button">Leave</button></div></section>
 
 <section id="result" class="panel">
   <div class="big"><b id="rScore">0.00</b><div><h2 id="rWord">Solid</h2><p id="rHow"></p></div></div>
   <ul id="rMoves"></ul><p id="rLine" hidden></p>
   <div id="rHeat"></div><p id="rTotal"></p>
+  <div id="rGoalBox"><b id="rGoalN"></b><ul id="rGoals" class="goals"></ul></div>
   <div class="row cta"><button id="next" type="button">Next wave</button><button id="toMenu" class="second" type="button">Change spot</button></div>
 </section>
 <p id="fail" hidden>This game needs WebGL 2, which this browser has turned off. Try another browser or turn on hardware acceleration.</p>

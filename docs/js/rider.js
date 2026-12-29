@@ -273,7 +273,7 @@ export function makeRider(who, cold, wear = {}) {
   const mask = new THREE.Group(); mask.rotation.y = Math.PI / 2; head.add(mask); let looks;
   if (real) { const geo = headGeometry(id, { N: BP.N, boneOf, weightOf, t4: BP.t4}); skinned(geo.g, 0, {}, { uSkin: { value: skinMap(id) } }); looks = realHead(id, L, rig, geo, [0, rig.eyeC[1] + .022, BP.cz]); looks.group.position.set(-rig.head[0], -rig.head[1], -rig.head[2]); mask.add(looks.group); mats.push(...looks.mats); own.push(...looks.own); }
   else { looks = drawnFace(L, BP.P, BP.N, BP.n, rig.eyeC, S); looks.mesh.position.set(-rig.head[0], -rig.head[1], -rig.head[2]); mask.add(looks.mesh); mats.push(looks.mat); own.push(looks.g); }
-  let mood = 0, moodT = 0, blink = 2;
+  let mood = 0, moodT = 0, blink = 2, handOn = false;
   const hairInk = hull(.0045, '#' + new THREE.Color(L.hairC).multiplyScalar(.52).getHexString()); inks.push(hairInk);
   const own0 = who.length * 3.1; const skull = V(...hl(0, rig.eyeC[1] + .022, BP.cz)), H = L.hairC;
   if (L.hair === 'pony' && !real) add(paint([[sph, L.trim, at(skull.x - .112, skull.y + .035, 0, .017, .024, .024)]]), null, head, { ink: thin });
@@ -315,7 +315,7 @@ export function makeRider(who, cold, wear = {}) {
   const loc = (out, o, f, u, r) => out.copy(o).addScaledVector(F, f).addScaledVector(B, u).addScaledVector(R, r);
 
   return {
-    group, rope: rope.points, J, F, N, R, B, C, looks, name: L.name, get fall() { return wipeAt; }, dispose() { group.traverse(o => o.geometry && o.geometry !== sph && o.geometry !== BP.g && o.geometry.dispose()); for (const m of mats) m.dispose(); }, reset() { for (const k in ease) delete ease[k]; wipeAt = null; duck = shove = aside = 0; fresh = true; group.visible = true; },
+    group, rope: rope.points, J, F, N, R, B, C, looks, name: L.name, get fall() { return wipeAt; }, get handOn() { return handOn; }, hand: () => J.hb, dispose() { group.traverse(o => o.geometry && o.geometry !== sph && o.geometry !== BP.g && o.geometry.dispose()); for (const m of mats) m.dispose(); }, reset() { for (const k in ease) delete ease[k]; wipeAt = null; duck = shove = aside = 0; fresh = true; group.visible = true; },
     update(r, dt) {
       time += dt; const st = r.state, H = r.wave.H;
       const tz = r.tan[0], ty = r.tan[1], G = st === 'air' ? GRAB[r.grabKind] : null, gr = G ? smooth(0, 1, r.grab) : 0, shown = r.head + (r.revert || 0) + (r.whirl || 0) + (G ? G.yaw * gr : 0), ch = Math.cos(shown), sh = Math.sin(shown);
@@ -425,6 +425,12 @@ export function makeRider(who, cold, wear = {}) {
         const far = a.subVectors(at, sh).length() * S - (RJ['el' + s].distanceTo(RJ['sh' + s]) + RJ['wr' + s].distanceTo(RJ['el' + s])) * .92; if (far > 0) { a.setLength(far / S * gr); for (const k of ['chest', 'head', 'sf', 'sb', G.hand === 'f' ? 'hb' : 'hf']) J[k].add(a); J.hip.addScaledVector(a, .30); }
         J['h' + G.hand].lerp(at, gr);
       }
+      handOn = false; if (r.hand > .02 && riding) {      // a hand in the wall of the barrel: beside the shoulder, a little behind, right at the surface
+        const wy = C.y + (J.sb.y - C.y) * S, wz = C.z + (J.sb.z - C.z) * S, sx = C.x - .14; let best = [C.z, wy], far = 9; for (let u = r.u; u < .97; u += .02) { const q = r.point(sx, u), d = Math.hypot(q[1] - wy + .12, q[0] - wz); if (q[1] > C.y + .35 && d < far) { far = d; best = q; } }
+        const at = t1.set(sx, best[1], best[0]).sub(C).divideScalar(S).add(C), k = smooth(0, 1, r.hand), reach = (RJ.elL.distanceTo(RJ.shL) + RJ.wrL.distanceTo(RJ.elL)) / S * .95, gapTo = a.subVectors(at, J.sb), miss = gapTo.length() - reach;
+        if (miss > 0) { gapTo.setLength(Math.min(miss + .03, .46) * k); for (const j of ['chest', 'head', 'sf', 'sb', 'hf']) J[j].add(gapTo); J.hip.addScaledVector(gapTo, .45); }
+        J.hb.lerp(at, k); handOn = k > .6 && miss < .62;
+      }
       const kick = air ? smooth(0, 1, r.kick || 0) : 0; if (kick > 0) {      // superman: stretched out behind a board held in both hands
         const P = (k, f, u, s) => J[k].lerp(t1.copy(C).addScaledVector(F, f).addScaledVector(N, u).addScaledVector(R, s), kick), e = .02 / LEN + .485, w = outline(e) - .012;
         P('hip', -.98, .42, 0); P('chest', -.50, .44, 0); P('head', -.30, .60, 0); P('ff', -1.72, .52, .13); P('fb', -1.70, .38, -.13); P('sf', -.48, .44, .17); P('sb', -.48, .44, -.17); P('hf', .02, deckAt(e), w); P('hb', .02, deckAt(e), -w);
@@ -462,7 +468,7 @@ export function makeRider(who, cold, wear = {}) {
         const clav = 'clav' + s, UA = RJ['el' + s].distanceTo(RJ['sh' + s]), FA = RJ['wr' + s].distanceTo(RJ['el' + s]);
         go(X[clav], X.hi, 'hi', 'hi', clav); Q[clav].copy(Q.hi); go(sh, X[clav], clav, clav, 'sh' + s);
         t1.subVectors(hd, was[i]).normalize(); t2.copy(RJ['wr' + s]).sub(RJ['sh' + s]).normalize().applyQuaternion(Q.hi); q2.setFromUnitVectors(t2, t1); q1.identity().slerp(q2, .16); Q[clav].premultiply(q1); go(sh, X[clav], clav, clav, 'sh' + s);      // the shoulder blade follows the arm
-        if (!(kick > .3 || holds && gr > .4 && (G.hand === 'f') === (i === 0))) hd.add(t1.subVectors(sh, was[i])); if (prone) hd.sub(t1.multiplyScalar(.5));
+        if (!(kick > .3 || i === 1 && r.hand > .3 || holds && gr > .4 && (G.hand === 'f') === (i === 0))) hd.add(t1.subVectors(sh, was[i])); if (prone) hd.sub(t1.multiplyScalar(.5));
         const raise = clamp((i ? hb : hf).y / .3), pole = V().copy(B).multiplyScalar(-1 + raise * 1.1).addScaledVector(chestF, -.35 - raise * .4).addScaledVector(across, (i ? -1 : 1) * (.25 + raise * .5)); if (prone) pole.copy(N).addScaledVector(across, i ? -.6 : .6);
         ik(el, sh, hd, UA, FA, pole);
         limb('ua1' + s, 'ua2' + s, 'la1' + s, clav, sh, el, hd, pole, 'sh' + s, 'el' + s, 'wr' + s, s === 'R' ? armN.R : armN.L); Q['la2' + s].copy(Q['la1' + s]); X['la2' + s].copy(el);
