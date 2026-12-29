@@ -2,7 +2,7 @@
 export function makeInput(stick, knob, button, picks) {
   const keys = new Set(), touch = { x: 0, y: 0, act: false, press: 0 }, listeners = [];
   const map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'a', ShiftLeft: 'a', ShiftRight: 'a' }, ask = { KeyZ: 'r', KeyX: 'u', KeyC: 'l', KeyJ: 'r', KeyK: 'u', KeyL: 'l', KeyV: 'air', KeyB: 'float', KeyN: 'cut', KeyM: 'lay' }; let sign = false;      // ask for a move: r snap, u re-entry, l carve
-  const heldKeys = new Set(); let call = '', padFlick = false, tapped = false;      // tapped: a press shorter than one frame still counts
+  const heldKeys = new Set(); let call = '', padFlick = false, tapped = false, actT = 0, aimed = false;      // tapped: a press shorter than one frame still counts
   let active = false, padWas = {}, smoothX = 0;
   addEventListener('keydown', e => {
     if (e.target.closest?.('input[type=text],input[type=password],input:not([type]),textarea')) return;      // typing is not playing
@@ -66,7 +66,8 @@ export function makeInput(stick, knob, button, picks) {
         const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0, far = Math.hypot(rx, ry) > .7; if (far && !padFlick && !(ry > .5 && Math.abs(rx) < .35)) call = 'w' + (Math.atan2(rx, -ry) * 180 / Math.PI + 360) % 360; padFlick = far; if (ry > .5) { act = true; press = Math.min(1, ry); }      // right stick: down sinks, a flick picks the turn
         for (const [i, n] of [[9, 'pause'], [0, 'confirm'], [3, 'sign']]) { if (b(i) && !padWas[i]) { if (n === 'sign') sign = active; else fire(n); } padWas[i] = b(i); }
       }
-      const c = call, own = sign; call = ''; sign = false; return { sign: own, x, y, act, press, call: c, point, hold: point !== null || heldKeys.size > 0 || padFlick };
+      let drop = false; if (act) { actT += dt; aimed ||= point !== null; } else { drop = actT > 0 && actT < .26 && !aimed && !call; actT = 0; aimed = false; }      // a short tap that points nowhere: never mind
+      const c = call, own = sign; call = ''; sign = false; return { sign: own, drop, x, y, act, press, call: c, point, hold: point !== null || heldKeys.size > 0 || padFlick };
     },
   };
 }

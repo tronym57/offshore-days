@@ -2,7 +2,7 @@
 // on that spot. Outside Claude the whole screen shrinks, with the last seconds as pictures below it: slide to one, circle what you
 // mean with a finger, press Next and write. The words, the marked picture and the seconds around it go to a private repository.
 import { post, KEY_PAGE, REPO } from './post.js';
-import { drawMarks } from './tape.js';
+import { drawMarks, paint } from './tape.js';
 const $ = id => document.getElementById(id);
 
 export function makeNotes({ freeze, thaw, spotAt, scene, report, preview, rewind }) {
@@ -55,7 +55,7 @@ export function makeNotes({ freeze, thaw, spotAt, scene, report, preview, rewind
   }
   function go(j) {
     i = Math.max(0, Math.min(film.pics.length, Math.round(j))); const p = then(); past.hidden = !p; $('when').textContent = p ? `${secs().toFixed(1)} s ago` : 'Now'; $('reelAt').style.left = i / film.pics.length * 100 + '%'; bar.setAttribute('aria-valuenow', i); bar.setAttribute('aria-valuetext', $('when').textContent);
-    if (p) { past.width = p.c.width; past.height = p.c.height; past.getContext('2d').drawImage(p.c, 0, 0); } redraw();
+    if (p) { past.width = p.c.width; past.height = p.c.height; paint(past.getContext('2d'), p.c, { w: p.w, h: p.h, boxes: p.boxes || [] }, [], 0, 0, past.width, past.height); } redraw();
   }
   const slide = e => { const r = bar.getBoundingClientRect(); go((e.clientX - r.left) / r.width * film.pics.length); };
   bar.addEventListener('pointerdown', e => { e.preventDefault(); bar.setPointerCapture(e.pointerId); bar.dataset.on = 1; slide(e); }); bar.addEventListener('pointermove', e => { if (bar.dataset.on) slide(e); }); for (const k of ['pointerup', 'pointercancel']) bar.addEventListener(k, () => { delete bar.dataset.on; });
@@ -65,7 +65,7 @@ export function makeNotes({ freeze, thaw, spotAt, scene, report, preview, rewind
   // What did they touch? A button or a line of text, or something out on the water.
   function find(x, y) {
     pick.style.visibility = 'hidden'; const e = document.elementFromPoint(x, y); pick.style.visibility = '';
-    const ui = e?.closest('button,label,h1,h2,h3,li,p,svg,kbd,small,strong,#score,#stick,#task,.bar,.knob,.panel');
+    const ui = e?.closest('button,label,#stick') || e?.closest('h1,h2,h3,li,p,svg,kbd,small,strong,#score,#stick,#task,.bar,.knob,.panel');
     if (!ui) { const name = spotAt(x, y); return { label: name, name }; }
     const words = (ui.getAttribute("aria-label") || ui.innerText || ui.textContent).trim().replace(/\s+/g, ' ').slice(0, 48);
     return { label: words || ui.id || 'the screen', name: 'screen: ' + (ui.closest('[id]')?.id || ui.tagName.toLowerCase()) };

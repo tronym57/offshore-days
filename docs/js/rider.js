@@ -428,7 +428,7 @@ export function makeRider(who, cold, wear = {}) {
       handOn = false; if (r.hand > .02 && riding) {      // a hand in the wall of the barrel: beside the shoulder, a little behind, right at the surface
         const wy = C.y + (J.sb.y - C.y) * S, wz = C.z + (J.sb.z - C.z) * S, sx = C.x - .14; let best = [C.z, wy], far = 9; for (let u = r.u; u < .97; u += .02) { const q = r.point(sx, u), d = Math.hypot(q[1] - wy + .12, q[0] - wz); if (q[1] > C.y + .35 && d < far) { far = d; best = q; } }
         const at = t1.set(sx, best[1], best[0]).sub(C).divideScalar(S).add(C), k = smooth(0, 1, r.hand), reach = (RJ.elL.distanceTo(RJ.shL) + RJ.wrL.distanceTo(RJ.elL)) / S * .95, gapTo = a.subVectors(at, J.sb), miss = gapTo.length() - reach;
-        if (miss > 0) { gapTo.setLength(Math.min(miss + .03, .46) * k); for (const j of ['chest', 'head', 'sf', 'sb', 'hf']) J[j].add(gapTo); J.hip.addScaledVector(gapTo, .45); }
+        if (miss > 0) { gapTo.setLength(Math.min(miss + .03, .46) * k); for (const j of ['chest', 'head', 'sf', 'sb', 'hf']) J[j].add(gapTo); J.hip.addScaledVector(gapTo, .45); const low = .46 * scale - t2.subVectors(J.hip, C).dot(N); if (low > 0) J.hip.addScaledVector(N, low * k); }
         J.hb.lerp(at, k); handOn = k > .6 && miss < .62;
       }
       const kick = air ? smooth(0, 1, r.kick || 0) : 0; if (kick > 0) {      // superman: stretched out behind a board held in both hands

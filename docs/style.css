@@ -273,6 +273,7 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 .sent #noteShut{display:none}
 
 /* the wave is closing out: a warning that runs down, and why you fell */
+.touch #hud:has(#tube.on) #tip.on{pointer-events:auto}
 #tip.warn{background:var(--coral);color:#fff;overflow:hidden;font-size:17px;padding:10px 18px 13px}.touch #tip.warn{font-size:16px}
 #tip.warn::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:var(--sun);transform-origin:0 0;transform:scaleX(var(--left,0))}
 /* how the wave went, on a phone held sideways: a small card, the sea around it stays in view */
