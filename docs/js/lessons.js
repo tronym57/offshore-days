@@ -132,7 +132,7 @@ export function setUp(r, lesson) {
   if (lesson.paddle) return; const emit = r.emit; r.emit = () => {}; const far = lesson.id === 'cutback' ? 1.4 : lesson.id === 'floater' ? 1.3 : 9, high = lesson.steps[0].name === 'Drop in' ? .72 : .5; let n = 0;
   while (n++ < 900 && r.state === 'ride' && (r.u < high || r.s / r.wave.H > far)) r.step(1 / 90, { x: to(r, clamp((high + .1 - r.u) * 3, -.6, .8)), y: r.s / r.wave.H > far ? -1 : 0, act: false });
   while (n++ < 1000 && r.state === 'ride' && Math.abs(r.head) > .12) r.step(1 / 90, { x: to(r, 0), y: 0, act: false });
-  r.arc = null; r.moves.length = 0; r.combo = 0; r.emit = emit;
+  r.arc = null; r.moves.length = 0; r.combo = 0; r.line = null; r.vibe = 0; r.emit = emit;
 }
 
 // The clip on each lesson page. The lesson's own rider surfs the move on a wave that can be repeated exactly; what is kept

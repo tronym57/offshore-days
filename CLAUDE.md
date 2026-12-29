@@ -12,3 +12,4 @@
 - Peaks: a spot with `other` in `SPOTS` breaks both ways, chosen while paddling (`goWay` in main.js). `test/fork.cjs OUT W H` plays it, `test/sides.mjs` compares the two sides, `test/broken.cjs` sends feedback from a phone whose storage or picture fails.
 - Lessons draw the line to ride and body cues (`guide.js`, `way.js`): `guide.cjs OUT W H lessons [right]` pictures every step and checks nothing is covered.
 - Beaches: one entry per spot in `beaches`/`makeScenery` (scenery.js). `beach.cjs OUT spots` shows the ride view and the land; card pictures come from `art.cjs OUT spot`.
+- Flow and lines (`link`, `flowing`, `bank` in ride.js): moves without a pause make a line, its bonus is paid when the line ends and lost in a fall. `flow.cjs OUT W H` checks the rules and pictures the bar, the call-outs and the card.

@@ -311,3 +311,8 @@ body:not([data-mode=play]) #fork{display:none}
 .mute .no,.mute.off .on{display:none}.mute.off .no{display:inline}#menu .more{margin-top:20px}
 @media(max-width:759px) and (min-height:521px){#menu h1{font-size:32px;line-height:44px;margin-top:-2px}#menu:has(.full:not([hidden])) h1{font-size:21px}.dock{gap:20px}#menu .more{margin-top:24px}}
 @media(max-height:520px){#menu .more{margin-top:14px}}
+
+/* flow: fills with clean, varied moves; the number is how many are linked */
+#flow{display:flex;align-items:center;gap:7px;height:20px;margin-top:3px}#flow small{font-size:13px}#flow .bar{width:74px;height:9px;margin:0}#flow .bar i{transform:scaleX(0);background:var(--paper);transition:transform .2s}#flow b{font-size:17px;line-height:1;font-variant-numeric:tabular-nums}#flow.full .bar{box-shadow:0 0 12px var(--sun);border-color:var(--sun)}#flow.full .bar i{background:var(--sun)}#flow.thin b{animation:thin .35s infinite alternate}@keyframes thin{to{opacity:.25}}
+.tasked.lesson #flow,.forking #flow{display:none}#rLine{margin:0;font-size:14px;line-height:1.35}#rLine[hidden]{display:none}.pop span{max-width:min(330px,78vw)}.pop.chain{flex-direction:column-reverse;align-items:center;gap:0;text-align:center}
+@media(max-height:520px){#result #rLine{grid-column:1/-1;font-size:13px}}

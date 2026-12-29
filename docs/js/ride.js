@@ -17,6 +17,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const FAR = -4.35;    // the furthest a cutback comes round: past level, pointing up the wave at the curl
 const PUSH = 9;       // how much speed the legs can make
+const partOf = n => /arrel|Cover-up/.test(n) ? 'tube' : /air|oop|540|flip|rotation/i.test(n) ? 'air' : /Cutback|cutback|Carv/.test(n) ? 'face' : /Floater|Doggy/.test(n) ? 'over' : 'lip';
 export class Ride {
   constructor(wave, onEvent = () => {}) {
     this.wave = wave; this.emit = onEvent;
@@ -25,7 +26,7 @@ export class Ride {
     this.s = 15 + 3.1 * (wave.lead || 0); this.u = .8; this.v = 5; this.head = -.5; this.course = -.5; this.turn = 0;
     this.top = 0; this.revert = 0; this.whirl = 0; this.grab = 0; this.grabKind = ''; this.flip = 0; this.kick = 0; this.pos = [0, 0]; this.normal = [0, 1]; this.slope = 0;
     this.crouch = 0; this.lean = 0; this.act = false; this.spray = 0;
-    this.points = 0; this.moves = []; this.combo = 0; this.lastMoveT = -9;
+    this.points = 0; this.moves = []; this.combo = 0; this.vibe = 0; this.line = null; this.best = null; this.quiet = 9;
     this.tubeT = 0; this.tubed = false; this.tubeDepth = 0; this.foamT = 0; this.bestTube = 0;
     this.kickT = 0; this.comp = 1; this.compV = 0; this.held = 0; this.sprung = 9; this.popT = 0; this.dip = 0; this.stance = 0; this.flow = 0; this.coil = 0; this.drive = 0; this.driveSum = 0; this.want = 0; this.foot = 0; this.weave = 0; this.crit = 0; this.arc = null; this.back = -9; this.call = null; this.clear = 9; this.sling = 0; this.tail = 0; this.pump = 0; this.y3 = 0; this.maxV = 0; this.beat = 0; this.beatT = 9; this.beats = 0;
     wave.broke = 0; wave.amp = .62;
@@ -50,12 +51,32 @@ export class Ride {
   // --- judging -------------------------------------------------------------
   award(name, base, quality = 1, note = '', more = {}) {
     const seen = this.moves.filter(m => m.name === name).length;
-    this.combo = this.rideT - this.lastMoveT < 4 ? this.combo + 1 : 0;
-    const pts = base * quality * Math.pow(.72, seen) * (1 + .12 * Math.min(this.combo, 6));
-    this.points += pts; this.lastMoveT = this.rideT;
+    const pts = base * quality * Math.pow(.72, seen); this.points += pts; this.link(name, pts, base);
     if (/Snap|Re-entry|Layback|Top turn/.test(name) && this.wave.up > .6) this.hitT = this.t;
     this.moves.push({ name, pts, ...more });
     this.emit('move', { name, pts, combo: this.combo, quality, note, ...more });
+  }
+  // --- flow and lines ------------------------------------------------------
+  // Moves that follow each other without a pause make a line. Its bonus is only yours once the line has ended and you are still
+  // standing: fall and it is gone. Flow (vibe, 0..1) fills with clean and varied moves and with time in the barrel, runs out while
+  // you do nothing, and gives you longer to find the next move and more for the line.
+  get patience() { return 3.4 + 1.6 * this.vibe; }
+  link(name, pts, base) {
+    const L = this.line ||= { names: [], sum: 0, parts: new Set(), count: -1 }; this.combo = ++L.count; this.quiet = 0;
+    const small = /^(Bottom turn|Perfect take-off|Foam climb)$/.test(name), again = L.names.includes(name); L.sum += pts;      // a bottom turn keeps the line alive, and that is all it does
+    if (!small) { L.names.push(name); L.parts.add(partOf(name)); } const full = this.vibe >= 1;
+    this.vibe = clamp(this.vibe + (small ? .025 : .055 + .075 * Math.min(2, pts / 1.6)) * (again ? .45 : 1) * (small ? clamp(pts / .45) : 1)); if (this.vibe >= 1 && !full) this.emit('flow', {});
+  }
+  // What the line is worth on top of its moves: more for every link, and for every other part of the wave it takes in
+  get bonus() { const L = this.line; return !L || L.names.length < 2 ? 0 : L.sum * (.06 * Math.min(L.names.length - 1, 6) + .05 * (L.parts.size - 1)) * (.7 + .6 * this.vibe); }
+  bank() {
+    const L = this.line, b = this.bonus; this.line = null; this.combo = 0; if (!b) return; const before = this.score; this.points += b;
+    const o = { names: L.names, bonus: this.score - before, n: L.names.length }; if (!this.best || o.bonus > this.best.bonus) this.best = o; this.emit('line', o);
+  }
+  flowing(dt) {
+    const s = this.state; if (s !== 'ride' && s !== 'float' && s !== 'air') return;
+    if (this.tubed) { this.quiet = 0; const full = this.vibe >= 1; this.vibe = clamp(this.vibe + dt * (.05 + .09 * this.tubeDepth)); if (this.vibe >= 1 && !full) this.emit('flow', {}); return; }
+    if (s !== 'ride') return; this.quiet += dt; if (this.quiet > 1.6) this.vibe = Math.max(0, this.vibe - dt * .085); if (this.line && this.quiet > this.patience) this.bank();
   }
   // A turn is one continuous arc in one direction. It is named by where and how it was drawn.
   trackArc(dt) {
@@ -97,9 +118,9 @@ export class Ride {
 
   wipe(why) {
     if (this.state === 'wipe' || this.state === 'out') return;
-    this.tubed = false; this.why = why; this.set('wipe'); this.points *= .85; this.emit('wipe', { why });
+    this.tubed = false; this.why = why; this.set('wipe'); this.points *= .85; const lost = this.line?.names.length || 0; this.line = null; this.vibe = 0; this.emit('wipe', { why, lost });
   }
-  finish(how) { if (this.state !== 'out' && this.state !== 'wipe') { this.closeTube(true); this.set('out'); this.emit('out', { how }); } }
+  finish(how) { if (this.state !== 'out' && this.state !== 'wipe') { this.closeTube(true); this.bank(); this.set('out'); this.emit('out', { how }); } }
   closeTube(clean) {
     if (!this.tubed) return;
     this.tubed = false; const t = this.tubeT;
@@ -134,7 +155,7 @@ export class Ride {
     w.broke += w.peel * dt;
     if (live && this.state !== 'wipe' && this.state !== 'out') { this.rideT += dt; this.vMax = Math.max(this.vMax, this.v); }
     this.spray = Math.max(0, this.spray - dt * 4);
-    this[this.state](dt, input, pressed, released);
+    this[this.state](dt, input, pressed, released); this.flowing(dt);
     if (this.state !== 'ride') { this.comp = this.crouch; this.compV = 0; this.drive = 0; this.foot *= 1 - Math.min(1, dt * 4); }
     this.top = clamp(this.top + (this.state === 'float' || this.state === 'out' ? dt * 4 : -dt * 3.2)); this.revert -= this.revert * Math.min(1, dt * 5); this.whirl = Math.max(0, this.whirl - dt * (this.whirled === 'carve' ? 5.6 : 7.4)); if (this.state !== 'air') { this.grab = Math.max(0, this.grab - dt * 7); this.kick = 0; }
     if (this.state !== 'air') this.place();
