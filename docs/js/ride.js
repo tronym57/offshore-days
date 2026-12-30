@@ -246,7 +246,7 @@ export class Ride {
   // drawn: a snap whips round short of the lip, a re-entry goes straight up and comes back down with it, a carve is one long arc.
   ask(kind) { if (kind === 'spin') { if (this.call?.kind === 'carve') { if (!this.call.whirl) this.ask('carve'); } else { this.ask('carve'); if (this.call?.kind === 'carve') this.call.whirl = true; } return; }
     const c = this.call; if (c && c.kind === kind && (kind === 'snap' || kind === 'carve') && c.t > .12 && !c.whirl) { c.whirl = true; if (c.turning) this.whirlNow(kind); return; }      // asked for twice: keep it going, all the way round
-    if (this.state === 'ride' && !this.tubed && MOVES[kind] && !this.call?.turning) { this.call = { kind, t: 0, turning: false, low: this.u > .6 && this.head < .3 }; this.beat = 0; this.emit('call', { kind }); } }
+    if (this.state === 'ride' && !this.tubed && MOVES[kind] && !this.call?.turning) { this.call = { kind, t: 0, turning: false, low: kind !== 'cut' && this.u > .6 && this.head < .3 }; this.beat = 0; this.emit('call', { kind }); } }
   // Changed your mind: the board goes back to your thumb, wherever it is in the move. Only a signature move that has begun runs to its end.
   abort() {
     if (this.state === 'float') { this.drop = true; return this.emit('abort', {}); }
@@ -256,14 +256,29 @@ export class Ride {
   whirlNow(kind) { this.whirl = Math.PI * 2; this.whirled = kind; this.spray = 1; }
   calling(dt, x) {
     const c = this.call, m = MOVES[c.kind]; c.t += dt;
+    if (c.home) return this.homeward(dt, c, x);
     if (this.tubed || c.t > (c.turning ? 1.6 : c.kind === 'float' ? 4.5 : 3.4) || !c.turning && x > .7 && c.t > .5 && !c.low && !c.sign) { this.call = null; return x; }
     if (c.kind === 'air' && !c.low && this.u > .8 && this.course > .3) { this.popT = .15; this.popAt = 1; if (this.u > .95) { c.kind = 'lip'; c.sign = false; } return 0; }      // up and off the lip; too slow for that, and it becomes a re-entry
     if (c.kind === 'float' && !c.low) { const near = this.wave.sn(this.s) < 2; return clamp((this.head - (near ? .75 : clamp((.62 - this.u) * 2.5, -.4, .4))) * 3, -1, 1); }      // wait high on the wall for the lip to come, then up onto it
     if (c.sign && c.kind === 'air' && this.u > .3) this.v += dt * 2.2;      // you are in full flow: the speed is there
-    if (c.turning) { if (c.sign) { this.laidT = .3; this.spray = 1; } if (this.head < (c.sign ? -1.45 : m.end)) { this.call = null; return x; } return 1; }
+    if (c.turning) { if (c.sign) { this.laidT = .3; this.spray = 1; } if (this.head < (c.sign ? -1.45 : m.end)) { if (c.kind === 'cut' && this.wave.sn(this.s) > .7 && !this.wave.closing) { c.home = 1; c.t = 0; return this.homeward(dt, c, 0); } this.call = null; return x; } return 1; }
     if (c.low) { if (this.u < .46) c.low = false; return clamp((this.head + .8) * 3, -1, 1); }
-    if (this.u > m.at && this.head > .3) { c.turning = true; c.t = 0; if (c.sign) this.spend(); if (c.whirl) this.whirlNow(c.kind); return 1; }
+    if (this.u > m.at && this.head > .3 || c.kind === 'cut' && (this.u > .5 && this.head > .12 || this.u > .7)) { c.turning = true; c.t = 0; if (c.sign) this.spend(); if (c.whirl) this.whirlNow(c.kind); return 1; }
     return clamp((this.head - m.up) * 3, -1, 1);
+  }
+
+  // The second half of a roundhouse. Out on the shoulder a cutback is only worth it if it takes you all the way home: back along the
+  // wall to the foam (1), up at it, or only near it where the wave is hollow and the lip would land on you (2), and thrown round down the line again by the push of it (3). Too close to the curl for that, it stays a cutback.
+  // Steering up the wall sends you back at once: how close you let the foam come is yours to choose.
+  homeward(dt, c, x) {
+    const sn = this.wave.sn(this.s), w = this.wave, hollow = Math.max(w.hollowS(this.s), w.hollowS(0), w.hollowS(w.peel * 1.2)) > .5, to = v => { c.want = clamp((v - this.head) * 4, -3.2, 3.2); };
+    if (this.tubed || this.wave.closing || c.t > 5) { this.call = null; return 0; }
+    if (c.home < 3) this.v += Math.max(0, Math.max(w.peel * .8, 5.4) - this.v) * dt * 7;      // a drawn-out turn keeps its glide
+    if (c.home < 3 && x < -.6) { c.home = 3; c.t = 0; }
+    if (c.home === 1) { to(-Math.PI - clamp((.55 - this.u) * 2, -.4, 1)); if (sn < (hollow ? 2.1 : 2.3)) c.home = 2; }
+    if (c.home === 2) { to(hollow ? -3.85 : -4.2); if (this.u > .72 && this.head < -3.35 || sn < (hollow ? 1 : -.2)) { c.home = 3; c.t = 0; } }
+    if (c.home === 3) { c.want = 3.8; this.v += Math.max(0, this.wave.spot.peel * T.peel * 1.4 - this.v) * dt * 2.6; if (this.head > -.45 || c.t > 1.8) this.call = null; }
+    return 0;
   }
 
   // The whole wall is coming down. You can be out over the back already, take one last hit off it, or point at the beach and
@@ -326,7 +341,7 @@ export class Ride {
       else if (reach > .7) return this.wipe('The lip landed on you');
     }
     // A soft lip can fold over you as well. Too small to live in, but you were under it, and that counts
-    { const tip = !this.tubed && !w.closing && reach > .2 && sn < -.15 && lipAt(sn, 1, h), k = H * w.size(w.broke + this.s), on = tip && tip[0] * H > this.pos[0] + .5 && tip[1] * k > this.pos[1] + .8;
+    { const tip = !this.tubed && this.head > -2 && !w.closing && reach > .2 && sn < -.15 && lipAt(sn, 1, h), k = H * w.size(w.broke + this.s), on = tip && tip[0] * H > this.pos[0] + .5 && tip[1] * k > this.pos[1] + .8;
       if (on) this.coverT += dt; else this.uncover(); }
     // The lip weighs tons: if it lands on you, that is the end of the ride
     this.struck = !(exit && near) && (this.tubed && this.tubeT > .15 || !this.tubed && sn < -.6 && this.clear < .5) && this.lipGap(sn, h) < .24 ? (this.struck || 0) + dt : 0;
@@ -354,7 +369,7 @@ export class Ride {
     if (this.u < -.45 && this.head < .3 && Math.abs(this.head) < 1.9) want = Math.max(want, 1.7);     // flats: bring it back
     // About to close out: steering down means straight for the beach, not round into a cutback
     if (x > .3 && !this.tubed && !turning && w.broke + w.spot.peel * 2 > w.shutAt && this.head > -1.9) want = clamp((-1.3 - this.head) * 5, -4.5, 3);
-    if (turning) { want = -turning.rate * (this.call.sign ? .74 : 1); this.revert -= turning.slide * dt; }
+    if (this.call?.home) want = this.call.want; else if (turning) { want = -turning.rate * (this.call.sign ? .74 : 1); this.revert -= turning.slide * dt; }
     // The end of a roundhouse: the lip or foam slings you out of the turn, down the line and in front of it again
     if (this.rideT - this.back < 2.6 && this.turn > 1 && this.head > -2.3 && this.head < -.3 && !this.sling) { this.sling = 1; this.emit('drive', { power: 2.4 }); this.spray = 1; }
     this.sling = Math.max(0, this.sling - dt / 1.1);

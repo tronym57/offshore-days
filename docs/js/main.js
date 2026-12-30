@@ -411,6 +411,7 @@ function onEvent(kind, e) {
   if (kind === 'flow' && !task?.lesson) { pop('Full flow', `${SIGNS[ride.sign].name} is ready`, true); audio.chime(7); }
   if (kind === 'sign') { store.set('signed', store.get('signed', 0) + 1); audio.whoosh(.7); }
   if (kind === 'out' && String(e.how).includes('doggy')) store.set('doored', store.get('doored', 0) + 1);
+  if (kind === 'move' && e.name === 'Roundhouse cutback') store.set('rounded', store.get('rounded', 0) + 1);
   if (kind === 'wipe') { pop('Wipeout', '', true); audio.whoosh(1.2); }
   if (kind === 'air') audio.whoosh(.4);
   if (kind === 'drive') { audio.whoosh(.45); $('legs').classList.remove('hit'); void $('legs').offsetWidth; $('legs').classList.add('hit'); }
@@ -437,6 +438,8 @@ function coach() {
   else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -3.1 ? (taught < 9 && ride.tubeT > .4 && lastIn.y < -.5 ? 'You are in. Let go of the stick' : ride.tubeT > .7 && !ride.spat && ride.hand < .5 && store.get('handed', 0) < 3 ? `${body.classList.contains('touch') ? 'Hold Hand' : 'Hold Space'} to drag a hand and go deeper` : ride.tubeT > 2.6 && sn > -2 && store.get('doored', 0) < 2 ? `Want out? Hold ${off}, under the lip` : '') : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
   else if (ride.state === 'ride' && ride.lastTube > .7 && ride.clear < 2 && ahead > .7 && h > .7 && sn > -.2) t = `Still hollow. ${key.stall[0].toUpperCase() + key.stall.slice(1)} to go back in`;
   else if (ride.state === 'ride' && ahead > .6 && h < .95 && sn > .1 && sn < 5) t = `Hollow section: ${key.stall} and let the lip come over you`;
+  else if (ride.state === 'ride' && ride.call?.kind === 'cut' && !ride.tubed) t = store.get('rounded', 0) < 4 && ride.call.home ? ride.call.home < 3 ? 'All the way back to the foam' : 'Off the foam and down the line' : '';
+  else if (ride.state === 'ride' && !ride.call && !ride.tubed && sn > 2.8 && ride.rideT > 3 && store.get('rounded', 0) < 4) t = `Too far ahead. ${body.classList.contains('touch') ? 'Slide Legs to Cutback' : 'Press N'} for a roundhouse back to the foam`;
   else if (ride.state === 'ride' && taught < 9 && !ride.call && SAY[next] && next !== wave.kind(wave.broke + ride.s) && ride.rideT > 3) t = SAY[next];
   else if (ride.state === 'ride' && ride.ready && !(ride.wishT > 0) && !ride.call?.sign && store.get('signed', 0) < 3) t = `${body.classList.contains('touch') ? 'Tap' : 'Press E for'} ${SIGNS[ride.sign].name}`;
   else if (ride.state === 'ride' && clock - bumpT < 2.2 && store.get('bumped', 0) < 4 && ride.stiff > .5) t = `Bumpy: ${key.hold} and your knees soak it up`;
@@ -474,7 +477,7 @@ function hud() {
   if (up) { const [a, b] = Ride.WINDOW, k = clamp((15 - ride.s) / (15 - (a + b) / 2), 0, 1.4); $('ringIn').style.transform = `scale(${k})`; $('ring').classList.toggle('go', ride.s <= a && ride.s >= b); }
   const up2 = ride.state === 'air'; body.classList.toggle('airing', up2);
   { const p = input.point, aimed = p === null ? '' : pointed(p, flip, up2), own = ride.sig || ride.call?.sign, now = own ? '' : up2 ? ride.grab > .1 ? Object.keys(GRABS).find(k => GRABS[k] === ride.grabKind) || '' : '' : ride.call ? ride.call.whirl ? 'spin' : ride.call.kind : '';
-    drawWheel({ flip, up: up2, hot: aimed || now || askFor, lit: askFor, open: !ride.tubed && (p !== null || askFor || input.resting > 140 || !!now) }); }
+    drawWheel({ far: ride.call?.home > 0 || wave.sn(ride.s) > 1.2, flip, up: up2, hot: aimed || now || askFor, lit: askFor, open: !ride.tubed && (p !== null || askFor || input.resting > 140 || !!now) }); }
   const fork = forking(), key = fork + '' + flip; if (key !== shown.fork) {      // which side of the peak
     shown.fork = key; $('fork').classList.toggle('on', fork); body.classList.toggle('forking', fork); for (const b of $('fork').children) { const r = b.dataset.way === 'right', w = going(SPOTS[spot], r); b.classList.toggle('on', r === flip); b.lastElementChild.textContent = w.call ? (w.name !== SPOTS[spot].name ? w.name + ': ' + w.call.toLowerCase() : w.call) : ''; } }
   coach();
