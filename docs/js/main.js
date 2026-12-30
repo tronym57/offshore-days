@@ -1,7 +1,8 @@
 import { store, connect, players } from './save.js';
 import * as THREE from 'three';
 import { Wave, SPOTS, bothWays, going, LEAD, clamp, lerp, smooth, lipAt, lipReach, heightAt } from './wave.js';
-import { Ride, Bot, GRABS, SIGNS, signOf } from './ride.js';
+import { Ride, Bot, GRABS, SIGNS, TUBES, TRICKS, signOf } from './ride.js';
+import { Dares } from './dares.js';
 import { env } from './toon.js';
 import { makeWater, makeWake } from './water.js';
 import { makeRipple } from './ripple.js';
@@ -21,7 +22,7 @@ import { loadHead, loaded } from './head.js';
 import { makeWay } from './way.js';
 import { ahead, POSE, makePose } from './guide.js';
 import { clear as clearLine, above as waterAt } from './sight.js';
-import { makeWheel, pointed, icon, NAMES } from './wheel.js';
+import { makeWheel, pointed, icon, NAMES, DEEDS } from './wheel.js';
 import { SECTION, nextSection, fits } from './section.js';
 import { makeAudio } from './audio.js';
 import { makeProps } from './props.js';
@@ -56,7 +57,7 @@ const refit = () => { const h = viewH, s = page.classList.contains('short'); mea
 addEventListener('resize', resize); visualViewport?.addEventListener('resize', refit); addEventListener('pageshow', refit); for (const ms of [300, 1500]) setTimeout(refit, ms); addEventListener('focusout', () => { scrollTo(0, 0); for (const ms of [60, 400]) setTimeout(refit, ms); }); addEventListener('orientationchange', () => { for (const ms of [120, 500]) setTimeout(resize, ms); }); resize();
 
 // --- game state ---
-const input = makeInput($('stick'), $('knob'), $('act'), $('picks')), drawWheel = makeWheel($('picks'), GRABS), audio = makeAudio();
+const input = makeInput($('stick'), $('knob'), $('act'), $('picks')), drawWheel = makeWheel($('picks'), [GRABS, Object.fromEntries(Object.entries(TUBES).map(([k, v]) => [k, DEEDS[v]]))]), audio = makeAudio();
 let snap = false, shot = null; const props = makeProps(scene, thingDone);
 let mode = 'menu', paused = false, spot = store.get('spot', 'reef'), scenery, rider, wave, ride, bot, clock = 0, slow = 1, heat = [], taught = store.get('waves', 0), endT = 0;
 if (!SPOTS[spot]) spot = 'reef';
@@ -108,16 +109,16 @@ function portrait(id, w = 300, h = 330) {
   for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); big.getContext('2d').putImageData(im, 0, 0); const x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, w, h); return out.toDataURL('image/webp', .86);
 }
 const redraw = new Set(FACE.style === 'natural' ? Object.keys(wear).filter(id => PEOPLE[id]) : Object.keys(PEOPLE));      // surfers whose picture no longer matches their clothes
-const lookOf = id => JSON.stringify([id, wear[id] || 0, FACE.style]);
+const lookOf = id => JSON.stringify([id, wear[id] || 0, FACE.style, 2]);      // the last number goes up when the heads change, so no kept picture stays old
 function faces() { for (const id of redraw) { redraw.delete(id); (STYLES[FACE.style].real ? loadHead(id) : Promise.resolve()).then(() => setTimeout(() => { try { const p = $('face-' + id).src = portrait(id); if (id === who) { store.set('face', p); store.set('faceOf', lookOf(id)); if (mode === 'players') drawPlayers(true); } } catch {} }, 30)); return void setTimeout(faces, 250); } }
 function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id).src; store.set('face', p.startsWith('data:') ? p : ''); store.set('faceOf', ''); } who = id; store.set('who', id); dress(); for (const r of document.querySelectorAll('[name=who]')) r.checked = r.value === id; }
 let shutLast = false;
 function newWave() {
   const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], chop: 0, sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); if (!l && mode === 'play') { for (let n = 0; shutLast && wave.shutAt < Infinity && n < 9; n++) wave = new Wave(going(SPOTS[spot], flip), Math.random, bothWays(SPOTS[spot]) ? LEAD : 0); shutLast = wave.shutAt < Infinity; }      // never two close-outs in a row
   ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true; endT = 0; goals = l || mode !== 'play' ? [] : GOALS[spot].filter(g => !beaten[g.id]).map(g => new Goal(g)); if (mode === 'play') news = [];
-  $('pops').replaceChildren(); shown = {}; props.clear(); shot = null; snap = false;
+  $('pops').replaceChildren(); shown = {}; props.clear(); dares = l || mode !== 'play' ? null : new Dares(ride); shot = null; snap = false;
 }
-function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } setSide(mode === 'learn' ? lessonSide() : sideFor(spot)); newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); if (mode === 'players') drawPlayers(); drawPlayer(); }
+function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; sums = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } setSide(mode === 'learn' ? lessonSide() : sideFor(spot)); newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); if (mode === 'players') drawPlayers(); drawPlayer(); }
 function skipPaddle() { while (ride.state === 'paddle' || ride.state === 'popup') ride.step(1 / 60, bot.input(ride)); }
 function play() { if (idle() && tape?.idle > 9e4) tape.clear(); mode = 'play'; tape?.event('new wave', SPOTS[spot].name); paused = false; body.dataset.mode = 'play'; input.active = true; closeCard(); frozen = false; document.activeElement?.blur();
   setSide(task?.lesson ? lessonSide() : sideFor(spot));
@@ -125,12 +126,12 @@ function play() { if (idle() && tape?.idle > 9e4) tape.clear(); mode = 'play'; t
   if (task?.lesson && !task.demo && (!task.told || task.help)) showCard('step'); }
 function pause(v) { if (mode !== 'play') return; paused = v; body.dataset.mode = v ? 'pause' : 'play'; input.active = !v; if (v) { audio.quiet(); $('pGoals').hidden = !!task; $('pGoals').replaceChildren(...(task ? [] : goalRows(spot, true))); $('resume').focus(); } else { audio.start(); slow = .15; } }
 
-const fmt = n => n.toFixed(2), top2 = l => [...l].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
-function drawBest() { for (const id in SPOTS) { const b = best[id]; $('best-' + id).textContent = b?.wave ? `Best wave ${fmt(b.wave)}` : SPOTS[id].line; const n = goalsDone(id); $('dots-' + id).replaceChildren(...GOALS[id].map((g, i) => el('b', '', i < n ? 'on' : ''))); $('dots-' + id).setAttribute('aria-label', `${n} of ${GOALS[id].length} goals`); } }
+const many = n => (Math.round(n / 10) * 10).toLocaleString('en-US'), fmt = n => n.toFixed(2), top2 = l => [...l].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
+function drawBest() { for (const id in SPOTS) { const b = best[id]; $('best-' + id).textContent = b?.wave ? `Best wave ${b.cash ? many(b.cash) : fmt(b.wave)}` : SPOTS[id].line; const n = goalsDone(id); $('dots-' + id).replaceChildren(...GOALS[id].map((g, i) => el('b', '', i < n ? 'on' : ''))); $('dots-' + id).setAttribute('aria-label', `${n} of ${GOALS[id].length} goals`); } }
 // Five goals at every spot. All of them count while you surf there; there is nothing to switch on.
-let goals = [], news = []; const goalsDone = id => GOALS[id].filter(g => beaten[g.id]).length, allDone = () => Object.keys(GOALS).reduce((a, id) => a + goalsDone(id), 0), ALL = Object.values(GOALS).flat().length;
+let goals = [], news = [], dares = null, sums = []; const goalsDone = id => GOALS[id].filter(g => beaten[g.id]).length, allDone = () => Object.keys(GOALS).reduce((a, id) => a + goalsDone(id), 0), ALL = Object.values(GOALS).flat().length;
 function reached(dt) {
-  for (const g of goals) if (g.update(ride, dt)) { beaten[g.c.id] = 1; store.set('beaten', beaten); news.push(g.c.id); pop(goalsDone(spot) === GOALS[spot].length ? 'All goals done here' : 'Goal done', g.c.text, true); audio.chime(6); }
+  dares?.update(); for (const g of goals) if (g.update(ride, dt)) { beaten[g.c.id] = 1; store.set('beaten', beaten); news.push(g.c.id); pop(goalsDone(spot) === GOALS[spot].length ? 'All goals done here' : 'Goal done', g.c.text, true); audio.chime(6); }
 }
 // How far this wave got, for the ones that are still open and more than a yes or no
 function goalRows(id, live) { return GOALS[id].map(c => { const li = el('li', '', beaten[c.id] ? news.includes(c.id) && live ? 'done new' : 'done' : ''), g = live && goals.find(g => g.c === c); li.append(el('span', c.text)); if (g && !g.done && c.goal > 1 && g.best > 0) li.append(el('small', amount(c, Math.min(g.best, c.goal)))); li.prepend(el('i', beaten[c.id] ? '✓' : '')); if (beaten[c.id]) li.firstChild.setAttribute('aria-label', 'Done'); return li; }); }
@@ -149,17 +150,17 @@ function result() {
   if (task?.lesson) { if (!task.demo && ride.state === 'wipe') task.coach.fails++; struggling(); play(); return; }                          // practice never stops: straight onto the next wave
   mode = 'result'; body.dataset.mode = 'result'; input.active = false; audio.quiet();
   const s = ride.score; reached(0); heat.push(s); store.set('waves', ++taught);
-  tally(); const done = heat.length >= HEAT, b = best[spot] ||= { wave: 0, heat: 0 }, record = s > b.wave, before = b.heat || 0; b.wave = Math.max(b.wave, s); if (done) b.heat = Math.max(b.heat || 0, top2(heat)); store.set('best', best);
-  $('rScore').textContent = fmt(s);
+  tally(); const done = heat.length >= HEAT, b = best[spot] ||= { wave: 0, heat: 0 }, cash = ride.cash, record = cash > (b.cash || 0), before = b.heat || 0; b.wave = Math.max(b.wave, s); b.cash = Math.max(b.cash || 0, cash); sums.push(cash); if (done) b.heat = Math.max(b.heat || 0, top2(heat)); store.set('best', best);
+  $('rScore').textContent = many(cash);
   $('rWord').textContent = s >= 9 ? 'Near perfect' : s >= 8 ? 'Excellent' : s >= 6 ? 'Good wave' : s >= 4 ? 'Solid' : s >= 2 ? 'Fair' : 'Paddle back out';
-  $('rHow').textContent = ending + (record && s > 1 ? ' New personal best.' : '');
+  $('rHow').textContent = `${ending}${record && s > 1 ? ' New personal best.' : ''}`;
   const group = {}; for (const m of ride.moves) { const g = group[m.name] ||= { n: 0, p: 0 }; g.n++; g.p += m.pts; }
   const rows = Object.entries(group).sort((a, b) => b[1].p - a[1].p).slice(0, 6), max = rows[0]?.[1].p || 1;
   $('rMoves').replaceChildren(...(rows.length ? rows.map(([n, g]) => { const li = document.createElement('li'), a = document.createElement('span'), i = document.createElement('i'); a.textContent = n + (g.n > 1 ? ` ×${g.n}` : ''); i.style.width = Math.max(4, g.p / max * 100) + '%'; const w = document.createElement('b'); w.append(i); li.append(a, w); return li; }) : [Object.assign(document.createElement('li'), { textContent: 'No scoring manoeuvres on that one.' })]));
-  { const L = ride.best, on = L && L.n > 1; $('rLine').hidden = !on; if (on) { const l = L.names.slice(-4); $('rLine').replaceChildren(el('b', 'Best line:'), ` ${L.names.length > 4 ? '… ' : ''}${l.join(' + ')} `, el('b', `+${fmt(L.bonus)}`)); } }
+  { const L = ride.best, on = L && L.n > 1; $('rLine').hidden = !on; if (on) { const l = L.names.slice(-4); $('rLine').replaceChildren(el('b', 'Best line:'), ` ${L.names.length > 4 ? '… ' : ''}${l.join(' + ')} `, el('b', `${many(L.cash)}`)); } }
   const order = heat.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(e => e[1]);
   $('rHeat').replaceChildren(...Array.from({ length: HEAT }, (_, i) => { const d = document.createElement('div'); d.textContent = i < heat.length ? fmt(heat[i]) : 'Wave ' + (i + 1); d.className = i >= heat.length ? 'todo' : order.includes(i) ? 'counts' : ''; return d; }));
-  const left = HEAT - heat.length; $('rTotal').textContent = `Heat total ${fmt(top2(heat))} of 20. Best two count, ${left} to go.`; $('result').classList.toggle('done', done); $('result').classList.toggle('shot', !!shot); if (done) heatDone(before);
+  const left = HEAT - heat.length; $('rTotal').textContent = `Judges: ${fmt(top2(heat))} of 20. Best two count, ${left} to go.`; $('result').classList.toggle('done', done); $('result').classList.toggle('shot', !!shot); if (done) heatDone(before);
   { const L = goalRows(spot, true), won = L.filter(li => li.classList.contains('new')), open = L.filter(li => !li.className); $('rGoals').replaceChildren(...won, ...open.slice(0, Math.max(1, 3 - won.length))); } $('rGoalN').textContent = `Goals here, ${goalsDone(spot)} of ${GOALS[spot].length}`; $('next').textContent = done ? `Surf ${SPOTS[onward()].name}` : 'Next wave'; $('toMenu').textContent = done ? 'All spots' : 'Change spot'; $('again').hidden = !done;
   $('next').focus();
 }
@@ -169,17 +170,26 @@ const onward = () => { const L = Object.keys(SPOTS), i = L.indexOf(spot), rest =
 function heatDone(before) {
   const t = top2(heat), id = onward(), S = SPOTS[id], open = GOALS[id].find(g => !beaten[g.id]);
   $('rScore').textContent = fmt(t); $('rWord').textContent = t > before && before ? 'Your best heat here' : t >= 17 ? 'Outstanding heat' : t >= 13 ? 'Strong heat' : t >= 8 ? 'Solid heat' : 'Heat finished';
-  $('rHow').textContent = `Out of 20, your best two waves. ${t > before ? before ? `Best before: ${fmt(before)}.` : 'Your first heat here.' : `Best heat here: ${fmt(before)}.`}`;
+  $('rHow').textContent = `Out of 20, your best two waves. ${t > before ? before ? `Best before: ${fmt(before)}.` : 'Your first heat here.' : `Best heat here: ${fmt(before)}.`} ${many(sums.reduce((a, b) => a + b, 0))} points.`;
   $('rTotal').textContent = `Last wave: ${ending.replace(/\.$/, '').replace(/^./, c => c.toLowerCase())}.`;
   $('onward').replaceChildren(el('b', `Next: ${S.name}, ${S.where || S.kind}`), el('span', open ? `Goal there: ${open.text.replace(/^./, c => c.toLowerCase())}` : 'All goals done there. Beat your best heat.'));
 }
 const amount = (c, v) => (c.unit === 's' || c.unit === 'points' ? v.toFixed(1) : Math.floor(v)) + ` of ${c.goal}` + (c.unit ? ' ' + c.unit : '');
 
 // --- surf school ---
-const keysFor = () => { const u = flip ? 'right' : 'left', d = flip ? 'left' : 'right', arrow = { left: '←', right: '→' }, tch = body.classList.contains('touch'); return tch ? { up: `the stick ${u}`, down: `the stick ${d}`, pump: 'the stick up', stall: 'the stick down', act: 'Legs', asksnap: `slide Legs ${d}`, asklip: 'slide Legs to Re-entry', askcarve: `slide Legs ${u}` } : { up: arrow[u], down: arrow[d], pump: '↑', stall: '↓', act: 'Space', asksnap: 'press Z', asklip: 'press X', askcarve: 'press C' }; };
+const keysFor = () => { const u = flip ? 'right' : 'left', d = flip ? 'left' : 'right', arrow = { left: '←', right: '→' }, tch = body.classList.contains('touch'); return tch ? { up: `the stick ${u}`, down: `the stick ${d}`, pump: 'the stick up', stall: 'the stick down', act: 'Legs', askarms: 'Slide Legs up', asksnap: `slide Legs ${d}`, asklip: 'slide Legs to Re-entry', askcarve: `slide Legs ${u}` } : { up: arrow[u], down: arrow[d], pump: '↑', stall: '↓', act: 'Space', askarms: 'Press X', asksnap: 'press Z', asklip: 'press X', askcarve: 'press C' }; };
 // Snap is always on the side of the whitewater, carve on the side of the open wall. Keys keep their place either way.
+// In the air and in the barrel pointing is asking, for as long as you hold. A thumb that was already out there, choosing a turn, does not count,
+// and letting go of a hold is not a choice either.
+let stale = false, usedHold = false, wasOwn = false;
+const four = () => ride.state === 'air' || ride.state === 'ride' && ride.tubed;
+function held(k) {
+  const own = four(); if (own && !wasOwn && ride.tubed && k.point !== null) stale = true; wasOwn = own;
+  if (k.point === null) { const drop = (usedHold || stale && own) && k.call[0] === 'w'; usedHold = stale = false; return drop ? '' : asks(k.call); }
+  if (!own || stale) return asks(k.call); usedHold = true; return pointed(k.point, flip, true);
+}
 let askFor = '';      // the move a lesson wants now
-const asks = c => !c ? '' : c[0] === 'w' && c !== 'w' ? pointed(+c.slice(1), flip, ride.state === 'air') : c.length > 5 || ['air', 'float', 'cut', 'lay'].includes(c.replace('key ', '')) ? c.replace('key ', '') : c.endsWith('u') ? 'lip' : (c.endsWith('r')) === (!flip || c.startsWith('key')) ? 'snap' : 'carve';
+const asks = c => !c ? '' : c[0] === 'w' && c !== 'w' ? pointed(+c.slice(1), flip, four()) : c.length > 5 || ['air', 'float', 'cut', 'lay'].includes(c.replace('key ', '')) ? c.replace('key ', '') : c.endsWith('u') ? 'lip' : (c.endsWith('r')) === (!flip || c.startsWith('key')) ? 'snap' : 'carve';
 const words = s => { const k = keysFor(); return s.replace(/\{(\w+)\}/g, (_, w) => k[w] ?? w); };
 const byId = id => LESSONS.find(l => l.id === id), isNew = l => !learned[l.id];
 const nextUp = () => LESSONS.find(l => !learned[l.id]), el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -200,7 +210,7 @@ function drawLesson() {
   for (const [id, a, b] of [['mWhere', 'Where: ', lesson.where], ['mMiss', 'Common mistake: ', lesson.mistake]]) { $(id).replaceChildren(el('b', a), b); }
   $('practise').textContent = done ? 'Practise it' : 'Start'; reel = null; $('mClip').setAttribute('aria-label', `A surfer doing a ${lesson.name.toLowerCase()}, on a loop. Tap to pause`); { const want = lesson.spot || 'point'; if (spot !== want) setSpot(want, true); } $('move').scrollTop = 0; spin.yaw = spin.pitch = 0; rewind();
   // The line to draw on the wave, seen from the beach
-  const X = v => 20 + v * 280, Y = v => 112 - v * 74, p = lesson.path, hollow = lesson.id === 'tube', end = p.length - 1; let d = `M${X(p[0][0])} ${Y(p[0][1])}`;
+  const X = v => 20 + v * 280, Y = v => 112 - v * 74, p = lesson.path, hollow = lesson.id === 'tube' || lesson.id === 'inside', end = p.length - 1; let d = `M${X(p[0][0])} ${Y(p[0][1])}`;
   for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], e = p[Math.min(p.length - 1, i + 2)]; const seg = `C${X(b[0] + (c[0] - a[0]) / 6)} ${Y(b[1] + (c[1] - a[1]) / 6)} ${X(c[0] - (e[0] - b[0]) / 6)} ${Y(c[1] - (e[1] - b[1]) / 6)} ${X(c[0])} ${Y(c[1])}`; d += seg; }
   const e = end || 1, ang = Math.atan2(Y(p[e][1]) - Y(p[e - 1][1]), X(p[e][0]) - X(p[e - 1][0])) * 180 / Math.PI, foam = [[8, 48, 24], [30, 72, 26], [6, 92, 28], [46, 100, 20], [44, 46, 15], [62, 84, 13]];
   $('mArt').setAttribute('aria-label', `The line of a ${lesson.name.toLowerCase()} on the wave`);
@@ -269,7 +279,7 @@ function drawPlayers(same) {      // same: only a face has been drawn anew, so a
   if (players.list.length < 8) { const add = P('button'); add.type = 'button'; add.id = 'pAdd'; add.textContent = 'New player'; add.onclick = () => { players.add(); swap(); $('pEdit').focus(); $('pEdit').select(); }; cards.push(add); }
   $('playerList').replaceChildren(...cards); $('pEdit').value = players.now.name;
   const s = store.get('stats', {}), fav = Object.entries(s.moves || {}).filter(m => !/take-off|Bottom turn/.test(m[0])).sort((a, b) => b[1] - a[1])[0];
-  const rows = [['Waves', taught], ['Best wave', top(best) ? fmt(top(best)) : '–'], ['Best heat', Math.max(0, ...Object.values(best).map(b => b.heat || 0)) ? fmt(Math.max(...Object.values(best).map(b => b.heat || 0))) : '–'], ['Longest barrel', s.tube ? s.tube.toFixed(1) + ' s' : '–'], ['Top speed', s.fast ? s.fast + ' km/h' : '–'], ['Airs landed', s.airs || 0], ['Moves learned', `${LESSONS.filter(l => learned[l.id]).length} of ${LESSONS.length}`], ['Goals', `${allDone()} of ${ALL}`]]; if (fav) rows.push(['Favourite move', fav[0]]);
+  const rows = [['Waves', taught], ['Best wave', top(best) ? fmt(top(best)) : '–'], ['Most points', Math.max(0, ...Object.values(best).map(b => b.cash || 0)) ? many(Math.max(...Object.values(best).map(b => b.cash || 0))) : '–'], ['Best heat', Math.max(0, ...Object.values(best).map(b => b.heat || 0)) ? fmt(Math.max(...Object.values(best).map(b => b.heat || 0))) : '–'], ['Longest barrel', s.tube ? s.tube.toFixed(1) + ' s' : '–'], ['Top speed', s.fast ? s.fast + ' km/h' : '–'], ['Airs landed', s.airs || 0], ['Moves learned', `${LESSONS.filter(l => learned[l.id]).length} of ${LESSONS.length}`], ['Goals', `${allDone()} of ${ALL}`]]; if (fav) rows.push(['Favourite move', fav[0]]);
   $('pStats').replaceChildren(...rows.map(([k, v]) => { const d = P('div'); d.append(Object.assign(P('dt'), { textContent: k }), Object.assign(P('dd'), { textContent: v })); return d; }));
   const gone = $('pGone'); gone.hidden = players.list.length < 2; if (!same) { gone.textContent = `Remove ${players.now.name}`; delete gone.dataset.sure; }
 }
@@ -279,13 +289,13 @@ function swap() {      // someone else picks up the phone
   who = PEOPLE[store.get('who')] ? store.get('who') : 'maya'; spot = SPOTS[store.get('spot')] ? store.get('spot') : 'reef'; audio.mute(store.get('muted', false)); muteText(); setWho(who, true); for (const r of document.querySelectorAll('[name=side]')) r.checked = (r.value === 'right') === flip;
   light = store.get('light', 'own'); setSpot(spot, true); menu('players'); setTimeout(faces, 300);
 }
-function surfAt(id) { heat = []; task = null; if (id !== spot) setSpot(id); play(); }
+function surfAt(id) { heat = []; sums = []; task = null; if (id !== spot) setSpot(id); play(); }
 function drawGoals() {
   $('gCount').textContent = `${allDone()} of ${ALL}`;
   $('goalList').replaceChildren(...Object.keys(SPOTS).map(id => { const s = el('article', '', goalsDone(id) === GOALS[id].length ? 'all' : ''), h = el('header'), b = Object.assign(el('button', 'Surf'), { type: 'button' }), u = el('ul', '', 'goals'); b.setAttribute('aria-label', `Surf ${SPOTS[id].name}`); b.onclick = () => surfAt(id); h.append(el('h3', SPOTS[id].name), el('small', `${goalsDone(id)} of ${GOALS[id].length}`), b); u.append(...goalRows(id)); s.append(h, u); return s; }));
 }
 const lessonLine = () => task.demo ? `Show me: ${task.lesson.name}` : task.lesson.name;
-function tasked() { clearHands(); if (task) { task.at = null; task.hold = task.cheer = 0; } $('caps').lastElementChild.textContent = body.classList.contains('touch') ? 'Power' : 'Space'; body.classList.toggle('tasked', !!task); body.classList.toggle('lesson', !!task?.lesson); body.classList.toggle('asking', task?.lesson?.id === 'choose'); body.classList.toggle('demo', !!task?.demo); shown.task = null; if (!task) return; $('tKind').textContent = lessonLine(); $('tName').textContent = $('tNote').textContent = $('tText').textContent = ''; $('tDots').replaceChildren(...Array.from({ length: task.lesson ? 3 : 1 }, () => document.createElement('i'))); $('tDots').hidden = !!task.demo; }
+function tasked() { clearHands(); if (task) { task.at = null; task.hold = task.cheer = 0; } $('caps').lastElementChild.textContent = body.classList.contains('touch') ? 'Power' : 'Space'; body.classList.toggle('tasked', !!task); body.classList.toggle('lesson', !!task?.lesson); body.classList.toggle('asking', ['choose', 'inside'].includes(task?.lesson?.id)); body.classList.toggle('demo', !!task?.demo); shown.task = null; if (!task) return; $('tKind').textContent = lessonLine(); $('tName').textContent = $('tNote').textContent = $('tText').textContent = ''; $('tDots').replaceChildren(...Array.from({ length: task.lesson ? 3 : 1 }, () => document.createElement('i'))); $('tDots').hidden = !!task.demo; }
 // On a phone the lesson speaks through the stick and the button themselves: a yellow dot on the rim shows where to push,
 // and in a demo the real stick and button move by themselves.
 let handX = 0, handY = 0;
@@ -420,18 +430,20 @@ function pop(text, pts, big, fit) {
 // The line so far, above the name of the move that was just added to it
 function lineSaid(e) { const L = ride.line?.names || [], n = L.length; if (/^Too /.test(e.note) || n < 2 || L.at(-1) !== e.name) return e.note; return (n > 3 ? '… ' : '') + L.slice(-3, -1).join(' + ') + ' +'; }
 // The next stretch of wave, as a sign standing on it: what it is, and the turns that suit it. It comes to you as the wave does.
-const DO = { photo: ['Photo: big move', []], tube: ['Photo: get barrelled', []], spray: ['Spray them', ['snap']], buoy: ['Fly over it', ['air']], end: ['End section', ['lip']] };
+const DO = { photo: ['Photo: big move', []], tube: ['Photo: get barrelled', []], spray: ['Spray them', ['snap']], buoy: ['Fly over it', ['air']], dare: ['Bonus', []], end: ['End section', ['lip']] };
 // The peak that comes from the other end: named from far off, so there is time to line it up
 const endAhead = () => wave.meets && !ride.call && wave.gone(ride.s) < wave.spot.peel * 4 && wave.gone(ride.s) > wave.spot.peel * .8 ? { x: wave.broke + wave.far, kind: 'end', t: 1, end: true } : null;
 const nextThing = () => { let best = null; for (const g of goals) if (!g.done) for (const t of g.things || []) if (!t.hit && t.kind !== 'word') { const d = away(t, ride); if (d > wave.peel * .35 && d < wave.peel * AHEAD && (!best || t.x < best.x)) best = { x: t.x, kind: t.kind, t }; } return best; };
+const nextDare = () => { const d = dares && ride.dare; return d && d.x - wave.broke - ride.s > wave.peel * (d.tube ? .35 : 1.15) ? { x: d.x, kind: 'dare', t: d } : null; };
 const AHEAD = 2.6, nextV = new THREE.Vector3(); let nextK = '';
 function sign() {
-  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextThing() || endAhead() || nextSection(wave, x) : null, on = !!N && (N.end || (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * (N.t ? .35 : .25) && (N.t || !!SECTION[N.kind]));
+  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextThing() || endAhead() || nextDare() || nextSection(wave, x) : null, on = !!N && (N.end || (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * (N.t ? .35 : .25) && (N.t || !!SECTION[N.kind]));
   const show = on && !$('pops').querySelector('.big'); box.classList.toggle('on', show); if (!show) return;
-  const used = {}, turns = N.t ? DO[N.kind][1] : fits(N.kind, 1, used, ride.v), k = N.kind + turns + flip; if (k !== nextK) { nextK = k; box.firstElementChild.textContent = N.t ? DO[N.kind][0] : SECTION[N.kind]; box.lastElementChild.innerHTML = turns.map(t => icon(t, flip, 24)).join(''); }
+  const used = {}, turns = N.kind === 'dare' ? [N.t.move] : N.t ? DO[N.kind][1] : fits(N.kind, 1, used, ride.v), k = N.kind + turns + flip; if (k !== nextK) { nextK = k; box.firstElementChild.textContent = N.kind === 'dare' ? `Bonus: ${DEEDS[N.t.move] || NAMES[N.t.move]}` : N.t ? DO[N.kind][0] : SECTION[N.kind]; box.lastElementChild.innerHTML = turns.map(t => icon(t, flip, 24)).join(''); }
   const s = N.t ? N.x - wave.broke : N.x - wave.broke + wave.peel * .35, p = ride.point(s, .98); nextV.set(s, p[1], p[0]).project(camera); const w = box.offsetWidth / 2 + 10, sx = (flip ? 1 - nextV.x : nextV.x + 1) / 2 * innerWidth, behind = nextV.z > 1, W = innerWidth, low = viewH < 521, top = low ? 148 : Math.max(viewH * .36, 264), bot = low ? 172 : Math.max(viewH * .5, 270);
   box.style.transform = `translate(${clamp(behind ? (flip ? W : 0) : sx, w, W - w).toFixed(1)}px,${clamp((1 - nextV.y) / 2 * viewH - 14, top, bot).toFixed(1)}px) translate(-50%,-100%)`;
 }
+const countTrick = () => store.set('tricked', store.get('tricked', 0) + 1);
 let bumpT = -9, handT = 0, aimedAt = '';
 function onEvent(kind, e) {
   const live = mode === 'play', p = [ride?.s ?? 0, ride?.pos?.[1] ?? 0, ride?.pos?.[0] ?? 0];
@@ -445,11 +457,13 @@ function onEvent(kind, e) {
   task?.coach?.event(kind, e); for (const g of goals) g.event(kind, e);
   if (task?.lesson && (kind === 'move' || kind === 'takeoff') && !(typeof task.lesson.goal !== 'function' && task.lesson.goal.includes(e.air || e.name))) return;      // in a lesson only the move you are learning gets called out
   if (kind === 'call' && live) audio.tick(true);
-  if (kind === 'move') { if (e.name !== 'Bottom turn' || taught < 2) pop(e.name, lineSaid(e), e.pts > 2.2, e.fit); audio.chime(e.combo + (e.pts > 3 ? 2 : 0)); if (e.pts > 1.5) audio.whoosh(.5); }
+  const dare = dares?.event(kind, e); if (dare) { pop(`${dare.dead ? 'Perfect' : 'Bonus'}: ${e.name}`, `+${many(dare.pay)}${dare.row > 1 ? `, ${dare.row} in a row` : ''}`, true); audio.chime(5 + Math.min(4, dare.row)); audio.whoosh(.5); if (e.trick) countTrick(); return; }
+  if (kind === 'move') { if (e.trick) countTrick(); if (e.name !== 'Bottom turn' || taught < 2) pop(e.name, lineSaid(e), e.pts > 2.2, e.fit); audio.chime(e.combo + (e.pts > 3 ? 2 : 0)); if (e.pts > 1.5) audio.whoosh(.5); }
   if (kind === 'takeoff' && e.quality <= .97) pop(e.label);
-  if (kind === 'line' && !task?.lesson && e.n > 2 && ride.state !== 'out') { pop(`${e.n} linked`, `+${fmt(e.bonus)}`); audio.chime(4); }
+  if (kind === 'line' && !task?.lesson && e.n > 2 && ride.state !== 'out') { pop(`${e.n} linked`, `+${many(e.cash)}`); audio.chime(4); }
   if (kind === 'flow' && !task?.lesson) { pop('Full flow', `${SIGNS[ride.sign].name} is ready`, true); audio.chime(7); }
   if (kind === 'sign') { store.set('signed', store.get('signed', 0) + 1); audio.whoosh(.7); }
+  if (kind === 'move' && /arrel$/.test(e.name) && lastIn.y > .4) store.set('drove', store.get('drove', 0) + 1);
   if (kind === 'out' && String(e.how).includes('doggy')) store.set('doored', store.get('doored', 0) + 1);
   if (kind === 'move' && e.name === 'Roundhouse cutback') store.set('rounded', store.get('rounded', 0) + 1);
   if (kind === 'wipe') { pop('Wipeout', '', true); audio.whoosh(1.2); }
@@ -477,7 +491,8 @@ function coach() {
   else if (ride.state === 'paddle' && taught > 2 && ride.s > 9.6 && goals.length) t = `Goal: ${goals.find(g => g.c.thing)?.c.text || goals[0].c.text}`;
   else if (input.resting > 140 && ride.state === 'ride' && !ride.tubed && store.get('gold', 0) < 4) { t = 'Gold marks the moves that fit here'; if (!shown.gold) { shown.gold = 1; store.set('gold', store.get('gold', 0) + 1); } }
   else if (ride.state === 'paddle') t = `${key.act} to stand up when the ring fills`;
-  else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -3.1 ? (taught < 9 && ride.tubeT > .4 && lastIn.y < -.5 ? 'You are in. Let go of the stick' : ride.tubeT > .7 && !ride.spat && ride.hand < .5 && store.get('handed', 0) < 3 ? `${body.classList.contains('touch') ? 'Hold Hand' : 'Hold Space'} to drag a hand and go deeper` : ride.tubeT > 2.6 && sn > -2 && store.get('doored', 0) < 2 ? `Want out? Hold ${off}, under the lip` : '') : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
+  else if (ride.tubed && !ride.trick && ride.fits.length && ride.tubeT > .3 && sn > -3.1) t = `Bonus: ${DEEDS[ride.dare.move]}. ${body.classList.contains('touch') ? 'Slide Legs there and hold' : `Hold ${{ arms: 'X', both: 'Z', rail: 'V', free: 'C' }[ride.dare.move]}`}`;
+  else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -3.1 ? (taught < 9 && ride.tubeT > .4 && lastIn.y < -.5 ? 'You are in. Let go of the stick' : ride.tubeT > .7 && !ride.spat && ride.hand < .5 && !ride.trick && store.get('handed', 0) < 2 ? `${body.classList.contains('touch') ? 'Hold Hand' : 'Hold Space'} to drag a hand and go deeper` : ride.hand > .6 && !ride.trick && sn < -2.1 && store.get('drove', 0) < 4 ? `The hand slows you down. Let go, then ${key.pump} to drive out` : ride.tubeT > .5 && !ride.trick && sn > -2.6 && store.get('tricked', 0) < 4 ? body.classList.contains('touch') ? 'Slide Legs and hold: tricks in the barrel' : 'Hold Z, X, C or V: tricks in the barrel' : ride.tubeT > 2.6 && sn > -2 && store.get('doored', 0) < 2 ? `Want out? Hold ${off}, under the lip` : '') : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
   else if (ride.state === 'ride' && ride.lastTube > .7 && ride.clear < 2 && ahead > .7 && h > .7 && sn > -.2) t = `Still hollow. ${key.stall[0].toUpperCase() + key.stall.slice(1)} to go back in`;
   else if (ride.state === 'ride' && ahead > .6 && h < .95 && sn > .1 && sn < 5) t = `Hollow section: ${key.stall} and let the lip come over you`;
   else if (ride.state === 'ride' && ride.call?.kind === 'cut' && !ride.tubed) t = store.get('rounded', 0) < 4 && ride.call.home ? ride.call.home < 3 ? 'All the way back to the foam' : 'Off the foam and down the line' : '';
@@ -504,23 +519,23 @@ function coach() {
 }
 let legsUp = 0, pushT = 0;
 function hud() {
-  const s = fmt(ride.score); if (s !== shown.s) $('score').textContent = shown.s = s;
+  const s = many(ride.cash); if (s !== shown.s) $('score').textContent = shown.s = s; const j = `Judges ${fmt(ride.score)}`; if (j !== shown.j) $('judge').textContent = shown.j = j;
   if (!task && wave.spot.real) { const n = wave.name(wave.broke + ride.s), t = `Wave ${heat.length + 1} of ${HEAT}` + (n ? `, ${n}` : ''); if (t !== shown.w) $('waveNo').textContent = shown.w = t; }
   const v = Math.round(ride.v * 3.6) + ' km/h'; if (v !== shown.v) $('speed').textContent = shown.v = v;
   $('meter').style.transform = `scaleX(${clamp((ride.v - 3) / 11)})`;
   { const on = !task?.lesson && !paused && !card && ride.ready && !ride.sig && ['ride', 'air', 'float'].includes(ride.state) && input.point === null, busy = ride.wishT > 0 || !!ride.call?.sign, key = on + ' ' + busy + ride.sign; if (key !== shown.sign) { shown.sign = key; $('sign').classList.toggle('on', on); $('sign').classList.toggle('busy', busy); if (ride.sign) $('signSay').textContent = SIGNS[ride.sign].name; } }
-  if (!task?.lesson) { const k = ride.vibe.toFixed(2), n = ride.line?.names.length || 0, x = n > 1 ? `×${n}` : '', thin = n > 1 && !ride.tubed && ride.quiet > ride.patience - 1.4; if (k !== shown.vibe) { shown.vibe = k; $('flowIn').style.transform = `scaleX(${k})`; $('flow').classList.toggle('full', ride.vibe >= 1); } if (x !== shown.links) $('flowN').textContent = shown.links = x; if (thin !== shown.thin) $('flow').classList.toggle('thin', shown.thin = thin); }
+  if (!task?.lesson) { const k = ride.vibe.toFixed(2), n = ride.line?.names.length || 0, x = ride.line?.cash ? many(ride.line.cash) + (ride.times > 1 ? ` ×${ride.times}` : '') : '', thin = n > 1 && !ride.tubed && ride.quiet > ride.patience - 1.4; if (k !== shown.vibe) { shown.vibe = k; $('flowIn').style.transform = `scaleX(${k})`; $('flow').classList.toggle('full', ride.vibe >= 1); } if (x !== shown.links) $('flowN').textContent = shown.links = x; if (thin !== shown.thin) $('flow').classList.toggle('thin', shown.thin = thin); }
   // The button is the legs: the figure bends as they bend, it fills with power while you hold, and says when to let go
   const full = ride.state === 'ride' ? clamp(ride.coil) : 0, ripe = full > .92 && ride.act; if (body.classList.contains('touch')) { const c = ride.act ? full : 0; legsUp += (clamp(ride.comp) - legsUp) * .5; if (Math.abs(legsUp - shown.legs) > .015 || shown.legs === undefined) { shown.legs = legsUp; const k = legsUp, hip = 8 + k * 20, knee = 28 + k * 5, out = 34 + k * 12; $('legShape').setAttribute('d', `M${24 - k * 6} ${hip}L${out} ${knee}L27 46L38 46`); } const d = c.toFixed(2); if (d !== shown.press) $('act').style.setProperty('--d', shown.press = d);
-    const say = ride.tubed ? 'Hand' : (ride.call && !(ride.call.sign && ride.call.turning) || ride.state === 'float') && !ride.act ? 'Cancel' : clock < pushT ? 'Push!' : ripe && (ride.beat || ride.course > .1) ? 'Let go!' : ride.state === 'air' ? ride.grab > .1 ? ride.grabKind : 'Grab' : ride.act ? 'Hold' : 'Legs'; if (say !== shown.say) { $('actSay').textContent = shown.say = say; $('act').classList.toggle('ripe', say === 'Let go!'); } }
+    const say = ride.tubed ? ride.trick ? 'Hold' : 'Hand' : (ride.call && !(ride.call.sign && ride.call.turning) || ride.state === 'float') && !ride.act ? 'Cancel' : clock < pushT ? 'Push!' : ripe && (ride.beat || ride.course > .1) ? 'Let go!' : ride.state === 'air' ? ride.grab > .1 ? ride.grabKind : 'Grab' : ride.act ? 'Hold' : 'Legs'; if (say !== shown.say) { $('actSay').textContent = shown.say = say; $('act').classList.toggle('ripe', say === 'Let go!'); } }
   $('legsIn').style.transform = `scaleX(${full})`; $('legs').classList.toggle('load', ripe);
   const under = ride.coverT > .35, tube = under || ride.tubed && ride.tubeT > .3; $('tube').classList.toggle('on', tube); if (tube) { $('tubeT').textContent = (under ? ride.coverT : ride.tubeT).toFixed(1) + ' s'; const say = under ? 'Under the lip' : wave.sn(ride.s) < -1.9 ? 'Deep in the barrel' : 'In the barrel'; if (say !== shown.tubeSay) $('tube').firstElementChild.textContent = shown.tubeSay = say; }
   const up = ride.state === 'paddle'; $('ring').classList.toggle('on', up);
   if (up) { const [a, b] = Ride.WINDOW, k = clamp((15 - ride.s) / (15 - (a + b) / 2), 0, 1.4); $('ringIn').style.transform = `scale(${k})`; $('ring').classList.toggle('go', ride.s <= a && ride.s >= b); }
-  const up2 = ride.state === 'air'; body.classList.toggle('airing', up2);
-  { const p = input.point, aimed = p === null ? '' : pointed(p, flip, up2), own = ride.sig || ride.call?.sign, now = own ? '' : up2 ? ride.grab > .1 ? Object.keys(GRABS).find(k => GRABS[k] === ride.grabKind) || '' : '' : ride.call ? ride.call.whirl ? 'spin' : ride.call.kind : '';
+  const deep = ride.state === 'ride' && ride.tubed, up2 = ride.state === 'air' || deep; body.classList.toggle('airing', up2);
+  { const p = input.point, aimed = p === null || stale ? '' : pointed(p, flip, up2), own = ride.sig || ride.call?.sign, now = own ? '' : deep ? Object.keys(TUBES).find(k => TUBES[k] === ride.trick) || '' : up2 ? ride.grab > .1 ? Object.keys(GRABS).find(k => GRABS[k] === ride.grabKind) || '' : '' : ride.call ? ride.call.whirl ? 'spin' : ride.call.kind : '';
     if (aimed !== aimedAt) { aimedAt = aimed; if (aimed) audio.tick(); }
-    drawWheel({ fit: task?.lesson || ride.call || ride.rideT < 1.5 ? [] : ride.fits, far: ride.call?.home > 0 || wave.sn(ride.s) > 1.2, flip, up: up2, hot: aimed || now || askFor, lit: askFor, open: !ride.tubed && (p !== null || !!askFor || input.resting > 140) }); }
+    drawWheel({ deep, fit: task?.lesson || ride.call || ride.rideT < 1.5 ? [] : deep ? ride.fits.map(d => Object.keys(TUBES).find(k => TUBES[k] === d)) : ride.fits, far: ride.call?.home > 0 || wave.sn(ride.s) > 1.2, flip, up: up2, hot: aimed || now || askFor, lit: askFor, open: (!deep || ride.tubeT > .3) && (p !== null || !!askFor || input.resting > 140) }); }
   sign();
   const fork = forking(), key = fork + '' + flip; if (key !== shown.fork) {      // which side of the peak
     shown.fork = key; $('fork').classList.toggle('on', fork); body.classList.toggle('forking', fork); for (const b of $('fork').children) { const r = b.dataset.way === 'right', w = going(SPOTS[spot], r); b.classList.toggle('on', r === flip); b.lastElementChild.textContent = w.call ? (w.name !== SPOTS[spot].name ? w.name + ': ' + w.call.toLowerCase() : w.call) : ''; } }
@@ -644,7 +659,7 @@ function advance(dt, control) {
   acc = Math.min(acc + dt * slow, .1);
   ride.sign = task?.lesson ? '' : signOf(who); ride.gusts = scenery.look.chop ?? 1; water.U.uChop.value = .55 + .9 * (SPOTS[spot].chop ?? .35) * ride.gusts;
   while (acc >= 1 / 90) {
-    const i = control ? control(ride) : mode === 'play' ? (task?.demo ? task.coach.input(ride) : (k => ({ sign: k.sign, drop: k.drop, x: k.x * (flip ? -1 : 1), y: k.y, act: k.act, press: k.press, call: ride.state === 'air' && k.point !== null ? pointed(k.point, flip, true) : asks(k.call), hold: k.hold, raw: k.x }))(input.read(1 / 90))) : bot.input(ride);
+    const i = control ? control(ride) : mode === 'play' ? (task?.demo ? task.coach.input(ride) : (k => ({ sign: k.sign, drop: k.drop, x: k.x * (flip ? -1 : 1), y: k.y, act: k.act, press: k.press, call: held(k), hold: k.hold, raw: k.x }))(input.read(1 / 90))) : bot.input(ride);
     lastIn = i; { const x = i.raw || 0, to = Math.abs(x) > .55 ? Math.sign(x) : Math.abs(x) < .3 ? 0 : pushed; if (to && to !== pushed && forking() && wantWay === null) wantWay = to < 0; pushed = to; }      // one push, one choice
     ride.step(1 / 90, i); if (taped()) tape.step(1 / 90, ride, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
   }
@@ -652,7 +667,7 @@ function advance(dt, control) {
   }
   if (reelOn && reel.stop) slow = 0;
   guide(dt);
-  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); ripple.step(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); if (mode === 'play') props.update(goals, ride, rider, flip, clock, dt * slow, camera); scenery.update(wave, clock, camera.position);
+  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); ripple.step(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); if (mode === 'play') props.update(dares?.list ? [...goals, { things: dares.list }] : goals, ride, rider, flip, clock, dt * slow, camera); scenery.update(wave, clock, camera.position);
   { const f = ride.state === 'wipe' && rider.fall; if (f?.splash) { const c = rider.C; ripple.drop(c.x, c.y, c.z, .7 * f.splash + .2, 2.4 * f.splash, .5); if (f.splash > .6) foam.burst(c.x, c.y, c.z, phone ? 12 : 20, .9); for (let i = 0; i < 26; i++) foam.drop(c.x, c.y, c.z, .02 + Math.random() * .05, wave.peel + Math.random() * 5 - 2.5, 2 + Math.random() * 4, Math.random() * 5 - 1.5, .5 + Math.random() * .5); audio.whoosh(.9); } if (f && f.wet > .5 && f.wet < 1.15) for (let k = dt * slow * (phone ? 16 : 26); k > Math.random(); k--) foam.puff(rider.C.x + Math.random() * 2.4 - 1.2, rider.C.y - .15, rider.C.z + Math.random() * 1.4 - .9, .16 + Math.random() * .3, wave.peel + Math.random() * 2 - 1, .5 + Math.random(), 2.2 + Math.random(), .5 + Math.random() * .5); }
   rain.update(scenery.look.rain || 0, dt * slow, wave.peel, inside);
   water.U.uRider.value.set(ride.s, ride.state === 'air' ? ride.point(ride.s, .6)[1] : ride.pos[1], ride.state === 'air' ? ride.point(ride.s, .6)[0] : ride.pos[0]); water.U.uShadowR.value = ride.state === 'wipe' ? .01 : ride.state === 'air' ? .6 : .85;
@@ -751,5 +766,5 @@ function useSaved(s) {      // the account knew better than this browser: take i
 if (STYLES[FACE.style].real) await Promise.race([loadHead(who), new Promise(ok => setTimeout(ok, 5000))]);      // the surfer's own skin and hair before the curtain goes up
 { const kept = store.get('face', ''); if (kept && store.get('faceOf', '') === lookOf(who)) { $('face-' + who).src = kept; redraw.delete(who); } }      // their picture from last time, so the start stays smooth
 setSpot(spot, true); menu(); if (SPOTS[spot].real) $('spots').scrollLeft = $('go-' + spot).offsetLeft - $('go-pipeline').offsetLeft; connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); Object.keys(PEOPLE).forEach((id, i) => setTimeout(() => loadHead(id), 3500 + i * 1500));
-if (location.hash === '#debug') window.surf = { T, goals: () => goals, sees, ripple, renderer, water, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
+if (location.hash === '#debug') window.surf = { T, beat: g => Object.assign(beaten, g), goals: () => goals, sees, ripple, renderer, water, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
 else requestAnimationFrame(frame);

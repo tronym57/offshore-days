@@ -25,15 +25,19 @@ MIX = {'m': [('universal-male-young-averagemuscle-averageweight', .35), ('univer
        'f': [('universal-female-young-averagemuscle-averageweight', .55), ('universal-female-young-maxmuscle-averageweight', .45), ('caucasian-female-young', .5), ('african-female-young', .25), ('asian-female-young', .25)]}
 # Who they are: roots (caucasian, african, asian), then what makes each face its own
 both = lambda d: {k2: v for k, v in d.items() for k2 in ([k.replace('*', 'l'), k.replace('*', 'r')] if '*' in k else [k])}
-WHO = {
- 'maya': dict(lip='#b0564c', sex='f', roots=(.40, .28, .32), skin=('young_lightskinned_female_diffuse3', 'young_darkskinned_female_diffuse', .42), tone='#b47a50', hair='ponytail01', brow='eyebrow001', lash='eyelashes02',
-   face=both({'cheek/*-cheek-bones-incr': .5, 'mouth/mouth-lowerlip-volume-incr': .35, 'mouth/mouth-upperlip-volume-incr': .25, 'head/head-oval': .45, 'eyes/*-eye-corner2-up': .35, 'nose/nose-width3-decr': .35, 'chin/chin-width-decr': .25, 'eyebrows/eyebrows-angle-up': .3})),
- 'noa': dict(lip='#a5614e', sex='m', roots=(.35, .32, .33), skin=('young_lightskinned_male_diffuse3', 'young_darkskinned_male_diffuse', .40), tone='#bd7f55', stubble=.4, hair='short01', brow='eyebrow009', lash='eyelashes01',
-   face=both({'head/head-square': .35, 'chin/chin-width-incr': .3, 'chin/chin-bones-incr': .35, 'mouth/mouth-lowerlip-volume-incr': .25, 'cheek/*-cheek-bones-incr': .35, 'nose/nose-width2-incr': .2, 'eyes/*-eye-height2-incr': .25, 'eyebrows/eyebrows-trans-up': .2})),
- 'ines': dict(lip='#d9776c', sex='f', roots=(1, 0, 0), skin=('young_lightskinned_female_diffuse2', 'young_lightskinned_female_diffuse', .5), tone='#e6b38f', freckles=1, stubble=0, hair='long01', brow='eyebrow001', lash='eyelashes02',
-   face=both({'head/head-oval': .3, 'cheek/*-cheek-volume-incr': .25, 'nose/nose-point-up': .35, 'nose/nose-scale-vert-decr': .25, 'nose/nose-point-width-decr': .4, 'mouth/mouth-lowerlip-volume-incr': .2, 'eyes/*-eye-scale-incr': .15, 'chin/chin-triangle': .2, 'eyebrows/eyebrows-trans-up': .35, 'eyebrows/eyebrows-angle-up': .3})),
- 'finn': dict(lip='#c47866', sex='m', roots=(1, 0, 0), skin=('young_lightskinned_male_diffuse', 'young_lightskinned_male_diffuse2', .5), tone='#d8a07a', freckles=.55, stubble=.5, hair='short02', brow='eyebrow009', lash='eyelashes01',
-   face=both({'head/head-rectangular': .35, 'chin/chin-prominent-incr': .3, 'chin/chin-cleft-incr': .35, 'nose/nose-scale-depth-decr': .3, 'nose/nose-point-up': .2, 'cheek/*-cheek-bones-incr': .3, 'cheek/*-cheek-volume-decr': .3, 'eyebrows/eyebrows-trans-up': .2, 'eyes/*-eye-height2-incr': .25})),
+WHO = {      # four different skulls: heart, broad and square, round and soft, long and bony. grow: how much larger than life the eyes are
+ # Maya: high cheekbones over a narrow chin, eyes that rise outward, a broad nose and full lips
+ 'maya': dict(lip='#b04a50', sex='f', grow=.38, roots=(.22, .55, .23), skin=('young_lightskinned_female_diffuse3', 'young_darkskinned_female_diffuse', .7), tone='#96603f', hair='ponytail01', brow='eyebrow001', lash='eyelashes02',
+   face=both({'head/head-diamond': .45, 'head/head-oval': .4, 'cheek/*-cheek-bones-incr': .9, 'mouth/mouth-lowerlip-volume-incr': .55, 'mouth/mouth-upperlip-volume-incr': .5, 'mouth/mouth-lowerlip-height-incr': .45, 'mouth/mouth-upperlip-height-incr': .55, 'mouth/mouth-trans-backward': .35, 'forehead/forehead-scale-vert-decr': .5, 'eyes/*-eye-corner2-up': .9, 'nose/nose-width3-incr': .7, 'nose/nose-flaring-incr': .5, 'nose/nose-scale-horiz-incr': .45, 'nose/nose-scale-depth-incr': .3, 'chin/chin-prominent-incr': .6, 'chin/chin-height-incr': .2, 'chin/chin-triangle': .6, 'chin/chin-width-decr': .5, 'chin/chin-bones-decr': .5, 'eyebrows/eyebrows-angle-up': .6})),
+ # Noa: a wide head with a heavy jaw, a broad flat nose, low straight brows and a full beard
+ 'noa': dict(lip='#94564a', sex='m', grow=.16, roots=(.30, .35, .35), skin=('young_lightskinned_male_diffuse3', 'young_darkskinned_male_diffuse', .45), tone='#ae7048', beard='full', hairy='#241917', hair='short01', brow='eyebrow009', lash='eyelashes01',
+   face=both({'head/head-square': .9, 'head/head-scale-horiz-incr': .7, 'head/head-fat-incr': .25, 'chin/chin-width-incr': .6, 'chin/chin-bones-incr': .35, 'nose/nose-width2-incr': .6, 'nose/nose-width3-incr': 1.0, 'nose/nose-scale-horiz-incr': .9, 'nose/nose-flaring-incr': .8, 'nose/nose-volume-incr': .4, 'mouth/mouth-lowerlip-volume-incr': .5, 'eyebrows/eyebrows-trans-down': .7, 'eyebrows/eyebrows-angle-down': .4, 'forehead/forehead-nubian-incr': .2})),
+ # Ines: round and soft, a small turned-up nose, wide-set eyes and a small mouth
+ 'ines': dict(lip='#d9776c', sex='f', grow=.42, roots=(1, 0, 0), skin=('young_lightskinned_female_diffuse2', 'young_lightskinned_female_diffuse', .5), tone='#eec0a0', freckles=1.5, hair='long01', brow='eyebrow001', lash='eyelashes02',
+   face=both({'head/head-round': .8, 'head/head-scale-vert-decr': .3, 'cheek/*-cheek-volume-incr': .8, 'cheek/*-cheek-bones-decr': .4, 'nose/nose-point-up': .35, 'nose/nose-curve-concave': .35, 'nose/nose-scale-vert-decr': .2, 'mouth/mouth-scale-horiz-decr': .35, 'eyes/*-eye-trans-out': .45, 'eyes/*-eye-corner2-down': .5, 'chin/chin-height-decr': .1, 'eyebrows/eyebrows-trans-up': .5, 'eyebrows/eyebrows-angle-up': .5})),
+ # Finn: long and bony, a long nose with a bump, hollow cheeks, a cleft chin, narrow eyes and a moustache
+ 'finn': dict(lip='#c47866', sex='m', grow=.14, roots=(1, 0, 0), skin=('young_lightskinned_male_diffuse', 'young_lightskinned_male_diffuse2', .5), tone='#dca582', freckles=.4, stubble=.7, beard='tash', hairy='#9a6a3e', hair='short02', brow='eyebrow009', lash='eyelashes01',
+   face=both({'head/head-rectangular': .65, 'head/head-scale-vert-incr': .35, 'head/head-scale-horiz-decr': .5, 'chin/chin-height-incr': .15, 'chin/chin-prominent-incr': .35, 'chin/chin-cleft-incr': .8, 'nose/nose-hump-incr': .6, 'nose/nose-scale-vert-incr': .55, 'nose/nose-scale-depth-incr': .5, 'nose/nose-point-down': .1, 'cheek/*-cheek-bones-incr': .5, 'cheek/*-cheek-volume-decr': .8, 'eyes/*-eye-height2-decr': .4, 'eyes/*-eye-trans-in': .25, 'ears/*-ear-wing-incr': .5})),
 }
 for k, v in json.loads(os.environ.get('TRY', '{}')).items(): WHO[k].update(v)      # to try something out
 GAME = both({'eyes/*-eye-scale-incr': 1.2, 'eyes/*-eye-height2-incr': .55, 'eyes/*-eye-height1-incr': .3, 'head/head-age-decr': .55, 'nose/nose-scale-horiz-decr': .45, 'nose/nose-scale-vert-decr': .35, 'nose/nose-scale-depth-decr': .35, 'nose/nose-point-up': .35, 'nose/nose-flaring-decr': .4, 'nose/nose-nostrils-width-decr': .4, 'forehead/forehead-nubian-decr': .3, 'mouth/mouth-scale-horiz-incr': .15, 'mouth/mouth-laugh-lines-out': .4, 'eyes/*-eye-bag-decr': .8})
@@ -121,6 +125,15 @@ q16 = lambda p: np.round(p / 2 * 32767).astype('<i2'); q8 = lambda x: np.round(x
 hexrgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
 os.makedirs(OUT + 'img/skin', exist_ok=True); people, shared = {}, {'tri': b64(tri.astype('<u2')), 'uv': b64(quv(np.where(inner[:, None], 1, np.minimum((ht - U0) / (U1 - U0), .999)))), 'ref': b64(np.array([mp[i] for i in hv]).astype('<u2')), 'rim': b64(np.array([min(ring.get(i, 7), 7) * 36 for i in hv]).astype('u1')), 'gone': b64(np.packbits(gone, bitorder='little'))}
 wearF = {}
+FRONT = -.066      # where the ear begins
+def beard(kind, ax, ay, az, lipy):      # where it grows, 0 to 1. Measured from between the eyes
+    S = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(np.clip((x - a) / (b - a), 0, 1))
+    tash = np.exp(-(((ay - lipy - .0125 + .16 * ax) / .0062) ** 2) ** 2) * S(.036, .026, ax)
+    if kind == 'tash': m = np.maximum(tash, np.exp(-(((ax - .031) / .006) ** 2 + ((ay - lipy + .002) / .013) ** 2) ** 2) * .9)      # its ends hang past the corners of the mouth
+    else:
+        edge = lipy + .004 + .022 * S(.028, .056, ax) + .050 * S(FRONT + .036, FRONT + .014, az); lip = np.exp(-(((ay - lipy + .001) / .0095) ** 2 + (ax / .027) ** 2) ** 2)
+        m = np.maximum(S(edge + .004, edge - .006, ay) * (1 - lip), tash)
+    return m * (az < .5) * (S(FRONT - .004, FRONT + .003, az) if kind == 'full' else S(-.09, -.07, az))
 pick = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else list(WHO)
 for name in pick:
     who = WHO[name]; sex = who['sex']; full = {'f': 'female', 'm': 'male'}[sex]
@@ -129,7 +142,7 @@ for name in pick:
     for r, k in zip(('caucasian', 'african', 'asian'), who['roots']): f = f'{r}-{full}-young'; own = own + (k - olds[f]) * tgt(B + f)
     P = base + own * Mh[:, None]
     # bigger eyes: everything round each eyeball grows with it, fading out over the cheek and brow
-    A_ = np.tile(np.eye(3), (n, 1, 1)); B_ = np.zeros((n, 3)); GROW = .36 if sex == 'f' else .30
+    A_ = np.tile(np.eye(3), (n, 1, 1)); B_ = np.zeros((n, 3)); GROW = who['grow']
     for gr in ('helper-l-eye', 'helper-r-eye'):
         e = P[sorted({i for g, f in F if g == gr for i, _ in f})]; c = (e.max(0) + e.min(0)) / 2; r = (e[:, 1].max() - e[:, 1].min()) / 2; q = np.linalg.norm((P - c) * [1, 1, .8], axis=1) / r; k_ = GROW * (lambda t: 1 - t * t * (3 - 2 * t))(np.clip((q - 1.25) / 1.7, 0, 1)); k_[(P[:, 1] < 6)] = 0
         A_ += k_[:, None, None] * np.eye(3); B_ += -k_[:, None] * c + k_[:, None] * [0, 0, -.55 * r]
@@ -137,15 +150,18 @@ for name in pick:
     bp = base[body_ids]; foot = bp[:, 1].min(); top = H[1] + (bp[:, 1].max() - H[1]) * 1.07; ka = 1.07
     hw_b = w[body_ids][:, BONES.index('head')]; tp = H + (bp - H) * (1 + (ka - 1) * hw_b[:, None]); foot = tp[:, 1].min(); s = (1.80 if sex == 'm' else 1.68) / (tp[:, 1].max() - foot)
     big = lambda p, h, r=1.: ((H + (p - H) * (1 + (ka - 1) * h[:, None]) * (1 + (HEAD - 1) * (r[:, None] if hasattr(r, 'shape') else r))) - [0, foot, 0]) * s; one = lambda p: big(p, np.ones(len(p)))
-    rr = np.array([(lambda t: t * t * (3 - 2 * t))(min(ring.get(i, 14), 14) / 14) for i in hv]); hp = big(P[hv], hw[hv], rr); o = {'tone': who['tone']}
+    rr = np.array([(lambda t: t * t * (3 - 2 * t))(min(ring.get(i, 14), 14) / 14) for i in hv]); hp = big(P[hv], hw[hv], rr); o = {'tone': who['tone']}; puff = np.zeros_like(hp)
     # eyes: middle and radius of each eyeball
     for sd, gr in (('L', 'helper-l-eye'), ('R', 'helper-r-eye')):
         e = one(P[sorted({i for g, f in F if g == gr for i, _ in f})]); c = (e.max(0) + e.min(0)) / 2; o['eye' + sd] = [round(float(x), 5) for x in [*c, (e[:, 1].max() - e[:, 1].min()) / 2]]
     tt = one(P[sorted({i for g, f in F if g in ('helper-upper-teeth',) for i, _ in f})]); o['mouthY'] = round(float(tt[:, 1].min()), 5)
+    if who.get('beard'):      # a beard has a body of its own: the skin under it is pushed out and, at the chin, down
+        r_ = hp - np.array(o['eyeL'][:3]) * [0, 1, 1]; bm = beard(who['beard'], abs(r_[:, 0]), r_[:, 1], r_[:, 2], o['mouthY'] - o['eyeL'][1]) * np.clip(rr * 2, 0, 1); bn = normals(hp, tri, hsame); puff += bm[:, None] * bn * (.0095 if who['beard'] == 'full' else .0055); puff[inner] = 0;
+    low = inner & (hp[:, 1] < o['mouthY'] + .02); back = hp[low]; puff[low] = np.c_[back[:, 0] * 0, np.maximum(back[:, 1], o['mouthY'] - .022) - back[:, 1], np.maximum(back[:, 2], o['eyeL'][2] - .040) - back[:, 2]]; hp = hp + puff      # the throat stays inside the neck
     hn = lambda p: calm(normals(p, tri, hsame), p, o['eyeL'], 0); o['p'] = b64(q16(hp)); o['n'] = b64(q8(hn(hp)))
     states = {k: warp(P0_ + d) for k, d in expr.items()}
     for k, Q in states.items():
-        d = big(Q[hv], hw[hv], rr) - hp; nn = hn(hp + d); o['x_' + k] = b64(np.clip(np.round(d * 4000), -127, 127).astype('i1')); o['n_' + k] = b64(q8(nn))
+        d = big(Q[hv], hw[hv], rr) + puff - hp; nn = hn(hp + d); o['x_' + k] = b64(np.clip(np.round(d * 4000), -127, 127).astype('i1')); o['n_' + k] = b64(q8(nn))
         if abs(d).max() * 4000 > 127: print('clip', name, k, abs(d).max())
     for part, d in (('lash', 'eyelashes/' + who['lash']), ('brow', 'eyebrows/' + who['brow']), ('teeth', 'teeth/plain'), ('hair', 'hair/' + who['hair'])):
         nm = d.split('/')[1]
@@ -180,6 +196,9 @@ for name in pick:
     if who.get('stubble'):      # a day's beard: fine dark points over the jaw, chin and upper lip
         lipy = np.array(o['mouthY']) - o['eyeL'][1]; edge = lipy + .001 + .034 * S(.034, .072, ax); m = S(edge + .006, edge - .012, ay) * S(.082, .072, ax); lipz = np.exp(-(((ay - lipy) / .0085) ** 2 + (ax / .025) ** 2) ** 2); tash = np.exp(-((ay - lipy - .0125) / .0055) ** 2) * S(.030, .014, ax); m = np.maximum(m * (1 - lipz), tash * .8 * (1 - lipz)) * S(-.13, -.10, ay) * (az < .5) * S(-.095, -.075, az); grain = rng.random((h_, w_)); m = m * who['stubble']
         t = t * (1 - m * .24)[..., None] + (m * 5)[..., None] * [.2, .5, 1]
+    if who.get('beard'):      # hair, combed down, with an uneven edge
+        m = beard(who['beard'], ax, ay + (blur(rng.random((h_, w_)) * 255, 3) / 255 - .5) * .008, az, o['mouthY'] - o['eyeL'][1]); st = np.asarray(Image.fromarray((rng.random((h_ // 14, w_)) * 255).astype('u1')).resize((w_, h_), Image.BICUBIC), float); st = blur(st, 1.1) / 255 - .5; m = np.clip(m * 1.35 - .12 + st * .35 * (m > .02), 0, 1)
+        t = t * (1 - m[..., None]) + m[..., None] * hexrgb(who['hairy']) * (1.12 + st * 1.1)[..., None]
     if who.get('freckles'):      # sun freckles over the nose and cheeks
         want = np.exp(-((ay + .026) / .014) ** 2) * S(.056, .034, ax) * (az > -.045) * (az < .5) * who['freckles']; ys, xs = np.nonzero(rng.random((h_, w_)) < want * .0022); f = np.zeros((h_, w_))
         for y, x in zip(ys, xs):

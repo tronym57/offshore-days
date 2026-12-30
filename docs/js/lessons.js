@@ -88,6 +88,15 @@ export const LESSONS = [
       { name: 'Drive out', why: 'You have to come out for it to count.', text: 'Hold {pump} to drive out into the light', need: ['pump'], done: r => !r.tubed, input: () => ({ x: 0, y: 1, act: false }) }],
   },
   {
+    id: 'inside', level: 'Riding the lip', after: 'tube', name: 'Tricks in the barrel', what: 'Four things to do while the wave is over you: arms up, no hands, both hands in the wall, or a hand on the rail.', where: 'As soon as you are inside, with your line held steady.',
+    mistake: 'Holding on for too long. Standing tall slows you down, and the foam ball comes closer.', path: [[.8, .42], [.6, .4], [.4, .38], [.25, .36], [.45, .4], [.7, .45]], marks: [1, 3, 5], sections: mixed, spot: 'reef', patience: 1.1,
+    goal: (kind, e) => kind === 'move' && !!e.trick,
+    steps: [
+      { name: 'Slow down', why: 'The lip has to catch up and pass over you.', text: 'When the wall turns hollow, stay mid-face and hold {stall}', need: ['stall'], at: [.2, .42], limit: 30, done: r => r.tubed, input: (r, c) => { const h = r.wave.hollowS(r.s), sn = r.s / r.wave.H; return { x: clamp((r.head - clamp((.42 - r.u) * 2, -.5, .5)) * 3, -1, 1), y: h > .5 ? -1 : sn > 1.6 ? -.5 : sn < 1 ? 1 : 0, act: false }; } },
+      { name: 'Arms up', why: 'The longer you hold it, the more it pays.', text: 'Inside. {askarms} and hold it there', need: ['lip'], limit: 5, pass: (r, c) => c.held > .7, miss: 'Too short. Hold it for a second.', done: (r, c) => { if (r.trick) c.held = r.trickT; return r.trickT > 1.1 || !r.tubed; }, input: r => ({ x: 0, y: 0, act: true, press: .7, call: 'lip', hold: true }) },
+      { name: 'Let go and drive out', why: 'It counts when you let go, or when you come out with it.', text: 'Let go, then hold {pump} to drive out', need: ['pump'], done: r => !r.tubed, input: () => ({ x: 0, y: 1, act: false }) }],
+  },
+  {
     id: 'air', level: 'In the air', after: 'snap', name: 'Air', what: 'Launching off the lip and landing back on the wave.', where: 'Off the lip just ahead of the foam, with plenty of speed.',
     mistake: 'Letting go of the button too low. Spring exactly as you reach the lip.', path: [[.2, .7], [.34, .16], [.48, .2], [.54, .75], [.6, 1.2], [.72, 1.12], [.78, .7]], marks: [1, 2, 3, 4, 6], sections: wall,
     goal: AIRS,
@@ -139,7 +148,7 @@ export function setUp(r, lesson) {
 // The clip on each lesson page. The lesson's own rider surfs the move on a wave that can be repeated exactly; what is kept
 // is every input, and where to cut so that only the move itself is left.
 // [step it starts at, seconds before that, seconds after the move is scored, playback speed, camera: ahead, up, out]
-const CUT = { takeoff: [1, .9, 1, .6, 2.5, 1.2, 6.5], pump: [2, .1, -.1, .6, 1.5, .8, 7], bottom: [1, .3, .55, .5, 1, 1, 7], snap: [3, .4, .6, .45, 1, .9, 7], choose: [0, .1, .5, .7, 1, 1, 7.5], cutback: [1, .25, .3, .55, .5, 1, 7.5], floater: [1, .25, .6, .55, 1, 1, 7.5], tube: [1, .8, .6, .7, 5.5, .3, 4.5], air: [3, .5, .5, .5, 1, 1.2, 8], reverse: [3, .5, .5, .5, 1, 1.2, 8], grab: [3, .4, .5, .4, 1.6, .7, 6], oop: [3, .5, .5, .5, 1, 1.2, 8], flip: [3, .4, .5, .4, 1, 1.2, 7] };
+const CUT = { takeoff: [1, .9, 1, .6, 2.5, 1.2, 6.5], pump: [2, .1, -.1, .6, 1.5, .8, 7], bottom: [1, .3, .55, .5, 1, 1, 7], snap: [3, .4, .6, .45, 1, .9, 7], choose: [0, .1, .5, .7, 1, 1, 7.5], cutback: [1, .25, .3, .55, .5, 1, 7.5], floater: [1, .25, .6, .55, 1, 1, 7.5], tube: [1, .8, .6, .7, 5.5, .3, 4.5], inside: [1, .8, .6, .7, 5.5, .3, 4.5], air: [3, .5, .5, .5, 1, 1.2, 8], reverse: [3, .5, .5, .5, 1, 1.2, 8], grab: [3, .4, .5, .4, 1.6, .7, 6], oop: [3, .5, .5, .5, 1, 1.2, 8], flip: [3, .4, .5, .4, 1, 1.2, 7] };
 const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 export function opening(spot, l, seed, emit) {
   const w = new Wave({ ...spot, chop: 0, sections: l.sections, patience: l.patience ?? 1.4 }, seeded(seed)), r = new Ride(w, emit);

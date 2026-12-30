@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { env } from './toon.js';
 import { clamp, lerp, smooth } from './wave.js';
 
-const W = .124, UPY = .050, DOWN = .094, PX = 512, SPLIT = .040;      // the patch in metres round the point between the eyes; eyes above SPLIT, mouth below
+const W = .124, UPY = .050, DOWN = .106, PX = 512, SPLIT = .040;      // the patch in metres round the point between the eyes; eyes above SPLIT, mouth below
 const TH = Math.round(PX * (UPY + DOWN) / W), K = PX / W;
 const mix = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 
@@ -53,6 +53,10 @@ function draw(L, dy) {
       brush([[-hw * .62, top * 1.12 + .0034], [0, top * 1.26 + .0044], [hw * .86, top * .84 + .0036]], .0010, soft, [.1, .1]);      // the fold above it
       g.restore();
     }
+    // a beard lies under the mouth's lines, a moustache over the lip
+    if (f.beard) { const my = -.0625, hair = mix(L.hairC, L.skin, .10); g.fillStyle = hair;
+      if (f.beard === 'full') { g.beginPath(); g.moveTo(X(-.0615), Y(-.010)); g.bezierCurveTo(X(-.054), Y(-.038), X(-.040), Y(my + .013), X(-.0205), Y(my + .0125)); g.lineTo(X(-.0190), Y(my - .0050)); g.quadraticCurveTo(0, Y(my - .0165), X(.0190), Y(my - .0050)); g.lineTo(X(.0205), Y(my + .0125)); g.bezierCurveTo(X(.040), Y(my + .013), X(.054), Y(-.038), X(.0615), Y(-.010)); g.bezierCurveTo(X(.060), Y(-.060), X(.046), Y(-.1035), 0, Y(-.1035)); g.bezierCurveTo(X(-.046), Y(-.1035), X(-.060), Y(-.060), X(-.0615), Y(-.010)); g.closePath(); g.fill(); }
+      const e = f.beard === 'full' ? -.001 : -.0085; for (const s of [1, -1]) brush([[0, my + .0125], [s * .010, my + .0150], [s * .0215, my + .0095], [s * .0235, my + e]], .0088, hair, [.75, .3]); }
     // nose: a small shadow under the tip; the more natural styles add the wings and the shaded side of the bridge
     brush([[-.0046 - st.nose * .0010, -.0378], [-.0004, -.0408], [.0050 + st.nose * .0010, -.0374]], .0021, mix(L.skin, '#6a2618', .62), [.1, .25]);
     if (st.nose > .3) { g.globalAlpha = Math.min(1, st.nose); for (const s of [1, -1]) brush([[s * .0082, -.0312], [s * .0104, -.0350], [s * .0072, -.0384]], .0015, soft, [.1, .3]); g.globalAlpha = st.shade || st.nose * .30; g.fillStyle = mix(L.skin, '#5a2030', .6); g.beginPath(); g.moveTo(X(.0052), Y(.0060)); g.quadraticCurveTo(X(.0036), Y(-.018), X(.0100), Y(-.0352)); g.quadraticCurveTo(X(.0050), Y(-.0395), X(.0030), Y(-.0360)); g.quadraticCurveTo(X(.0010), Y(-.016), X(.0052), Y(.0060)); g.fill(); g.globalAlpha = 1; }
@@ -98,8 +102,8 @@ export function shapeHead(P, N, n, r, tris, face) {
   F.forEach((i, a) => { P[i * 3 + 2] = out[a]; });
   for (const i of F) {
     let x = P[i * 3], y = P[i * 3 + 1] - E[1], z = P[i * 3 + 2]; const front = smooth(E[2] - .070, E[2] - .030, z), ax = Math.abs(x), s = Math.sign(x);
-    z += front * ((.0085 + form * .0050) * face.nose * g2(x, .0062) * g2(y + .0335, .0085) + (.0050 + form * .0035) * g2(x, .0068) * g2(y + .014, .014) + (.0016 + form * .0016) * g2(x, .012) * g2(y - mo + .004, .007));      // tip, bridge, lips
-    const side = smooth(E[2] - .125, E[2] - .06, z); x += s * side * (.0040 * (1 - form * .6) * g2(y + .036, .020) * smooth(.030, .058, ax) - (face.jaw < 0 ? .0036 : .0030) * g2(y - mo + .024, .018) * smooth(.018, .045, ax));      // cheeks out, jaw corners in
+    z += front * ((.0085 + form * .0050) * face.nose * g2(x, .0062 * Math.min(1.35, Math.max(1, face.nose))) * g2(y + .0335, .0085) + (.0050 + form * .0035) * g2(x, .0068) * g2(y + .014, .014) + (.0016 + form * .0016) * g2(x, .012) * g2(y - mo + .004, .007));      // tip, bridge, lips
+    const side = smooth(E[2] - .125, E[2] - .06, z); x += s * side * ((face.wide || 0) * g2(y + .058, .034) * smooth(.022, .055, ax) + .0040 * (1 - form * .6) * g2(y + .036, .020) * smooth(.030, .058, ax) - (face.jaw < 0 ? .0036 : .0030) * g2(y - mo + .024, .018) * smooth(.018, .045, ax));      // cheeks out, jaw corners in
     if (y < mo - .008) y += (mo - .008 - y) * .18 * Math.max(0, 1 - form * .7) * side;      // a shorter chin
     P[i * 3] = x; P[i * 3 + 1] = y + E[1]; P[i * 3 + 2] = z;
     const k = front * (1 - smooth(.056, .078, ax)) * smooth(mo - .048, mo - .026, y), ox = x * 1.25, oy = (y + .020) * .50, oz = z - E[2] + .070, l = Math.hypot(ox, oy, oz), a = lerp(N[i * 3], ox / l, k), b = lerp(N[i * 3 + 1], oy / l, k), c = lerp(N[i * 3 + 2], oz / l, k), m = Math.hypot(a, b, c) || 1; N[i * 3] = a / m; N[i * 3 + 1] = b / m; N[i * 3 + 2] = c / m;

@@ -3,7 +3,7 @@ const TOP = ['lip', 'snap', 'lay', 'air'], HOLLOW = ['barrel', 'slab', 'cup'];
 export const FAR = 1.8;      // wave heights ahead of the curl: from here on you have outrun it
 export const SECTION = { steep: 'Steep', bowl: 'Bowl', wall: 'Open wall', fat: 'Flat', race: 'Fast', barrel: 'Hollow', slab: 'Hollow', cup: 'Hollow' };
 const SAID = { lip: 'a re-entry', snap: 'a snap', lay: 'a layback', air: 'an air', cut: 'a cutback', float: 'a floater' };
-export const moveOf = n => /utback/.test(n) ? 'cut' : /Floater/.test(n) ? 'float' : /Re-entry|Top turn/.test(n) ? 'lip' : /Layback|layback/.test(n) ? 'lay' : /^Snap$/.test(n) ? 'snap' : /^Carve$/.test(n) ? 'carve' : /Carving 360|Snap reverse/.test(n) ? 'spin' : /\bair\b|oop|540|flip|rotation|rodeo|superman/i.test(n) ? 'air' : '';
+export const moveOf = n => /barrel|Barrel/.test(n) ? '' : /utback/.test(n) ? 'cut' : /Floater/.test(n) ? 'float' : /Re-entry|Top turn/.test(n) ? 'lip' : /Layback|layback/.test(n) ? 'lay' : /^Snap$/.test(n) ? 'snap' : /^Carve$/.test(n) ? 'carve' : /Carving 360|Snap reverse/.test(n) ? 'spin' : /\bair\b|oop|540|flip|rotation|rodeo|superman/i.test(n) ? 'air' : '';
 // 1: the right turn here. 0: it does. -1: the wrong one, and why
 export function rate(move, kind, sn) {
   if (!SAID[move]) return [move && kind === 'wall' && sn < FAR ? 1 : 0, ''];

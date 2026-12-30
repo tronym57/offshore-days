@@ -31,6 +31,9 @@ const POSES = {
   air:     [ .05,   .33,  .10, -.22,    -.33,  .20,  .14,     .20, .60, -.25],
   lay:     [ .22,   .30,  .20, -.16,    -.10, -.12,  .43,    -.25, .05,  .10],   // stretched out on the water behind the board, the back hand down, the front arm up
   arch:    [ .10,  -.12, -.33,  .24,    -.02, -.34,  .25,    -.10, -1.15, .30],   // hips forward, chest up, both hands behind the back
+  arms:    [ .14,   .10,  .47,  .14,    -.06,  .47, -.12,    -.10, -.10,  .10],   // in the barrel, both arms straight up
+  both:    [ .08,   .16,  .02, -.44,    -.14,  .06, -.44,     .30, 1.10,  .10],   // leaning in, both hands in the wall
+  calm:    [ .14,  -.18, -.36,  .02,    -.06, -.38,  .10,    -.10, -.05,  .10],   // in the barrel as if waiting for a bus: hands folded behind the back
   float:   [ .05,   .34,  .06, -.10,    -.08, -.02, -.32,    -.36, .32, -.08],
 };
 // Grabs, from photos and the skateboard names surfers use. hand: f front, b back. x: where on the rail, side: - toes, + heels.
@@ -39,15 +42,16 @@ const GRAB = {
   Mute: { hand: 'f', x: -.10, side: -1, roll: .30, yaw: .12, pitch: .10, up: [-.30, .30, .12] },
   Indy: { hand: 'b', x: -.30, side: -1, roll: .34, yaw: -.10, pitch: .16, up: [.32, .24, .14] },
   Method: { hand: 'f', x: -.14, side: 1, roll: -.62, yaw: -.34, pitch: .22, up: [-.22, .36, -.10] },
+  Rail: { hand: 'f', x: -.04, side: 1, roll: 0, yaw: 0, pitch: 0, up: [-.26, .04, -.36], curl: .3 },      // the one that is held in the barrel: always the outer rail, on the side of the beach, never the one in the wall. Sitting down to it, the other hand toward the wall
   Stalefish: { hand: 'b', x: -.32, side: 1, roll: -.40, yaw: .22, pitch: .05, up: [.34, .22, -.16] },
 };
 const FRONT = .05;
 // Who is surfing. top/short are the clothes; cold-water spots turn them into a full wetsuit.
 export const PEOPLE = {
-  maya: { name: 'Maya', sex: 'f', hair: 'pony', skin: '#b47448', lip: '#a4504a', hairC: '#3a2420', tip: '#7a4a2c', brow: '#2c1a18', iris: '#6b3d1e', face: { eye: 1.12, jaw: -.05, nose: 0.9, lips: 1.12, smile: 1 }, top: '#ffc93a', short: '#0f7f86', trim: '#ff5b45', suit: '#123a4d' },
-  noa: { name: 'Noa', sex: 'm', hair: 'crop', skin: '#c98254', lip: '#ad6350', hairC: '#2f1f1f', tip: '#4d3227', brow: '#2b1a1c', iris: '#4f2f1c', face: { eye: 1.06, jaw: .02, nose: 1.05, lips: 1.02, smile: .85, stubble: .35 }, top: '#ff5b45', short: '#1d3f86', trim: '#ffd23e', suit: '#17355e' },
-  ines: { name: 'Ines', sex: 'f', hair: 'long', skin: '#f0bd98', lip: '#cf6f63', hairC: '#a5482a', tip: '#dc8246', brow: '#7d3a22', iris: '#3f8460', face: { eye: 1.14, jaw: -.07, nose: 0.85, lips: 1, smile: 1.1, freckles: 1 }, top: '#e4457a', short: '#3a2a6b', trim: '#ffd23e', suit: '#3a2a6b' },
-  finn: { name: 'Finn', sex: 'm', hair: 'mop', skin: '#e5a97c', lip: '#bf7660', hairC: '#c58a3a', tip: '#f6d680', brow: '#94642a', iris: '#3f7fae', face: { eye: 1.06, jaw: .03, nose: 0.95, lips: .92, smile: 1, stubble: .5, freckles: .5 }, top: '#1a9aa0', short: '#f28a2e', trim: '#fff3da', suit: '#1d2f4a' },
+  maya: { name: 'Maya', sex: 'f', hair: 'pony', skin: '#9c6240', lip: '#94424a', hairC: '#3a2420', tip: '#7a4a2c', brow: '#2c1a18', iris: '#6b3d1e', face: { eye: 1.1, jaw: -.05, nose: 1.15, lips: 1.35, smile: 1, wide: -.0035 }, top: '#ffc93a', short: '#0f7f86', trim: '#ff5b45', suit: '#123a4d' },
+  noa: { name: 'Noa', sex: 'm', hair: 'crop', skin: '#b87850', lip: '#ad6350', hairC: '#2f1f1f', tip: '#4d3227', brow: '#2b1a1c', iris: '#4f2f1c', face: { eye: .98, jaw: .02, nose: 1.45, lips: 1.02, smile: .85, beard: 'full', wide: .0065 }, top: '#ff5b45', short: '#1d3f86', trim: '#ffd23e', suit: '#17355e' },
+  ines: { name: 'Ines', sex: 'f', hair: 'long', skin: '#f0bd98', lip: '#cf6f63', hairC: '#a5482a', tip: '#dc8246', brow: '#7d3a22', iris: '#3f8460', face: { eye: 1.22, jaw: -.07, nose: 0.55, lips: .85, smile: 1.1, freckles: 1, wide: .0035 }, top: '#e4457a', short: '#3a2a6b', trim: '#ffd23e', suit: '#3a2a6b' },
+  finn: { name: 'Finn', sex: 'm', hair: 'mop', skin: '#e5a97c', lip: '#bf7660', hairC: '#c58a3a', tip: '#f6d680', brow: '#94642a', iris: '#3f7fae', face: { eye: .92, jaw: .03, nose: 1.8, lips: .92, smile: 1, stubble: .5, freckles: .5, beard: 'tash', wide: -.004 }, top: '#1a9aa0', short: '#f28a2e', trim: '#fff3da', suit: '#1d2f4a' },
 };
 // The same people with real heads: hair, brows and eyes in the colours of life rather than of paint
 const REAL = {
@@ -318,7 +322,7 @@ export function makeRider(who, cold, wear = {}) {
     group, rope: rope.points, J, F, N, R, B, C, looks, name: L.name, get fall() { return wipeAt; }, get handOn() { return handOn; }, hand: () => J.hb, dispose() { group.traverse(o => o.geometry && o.geometry !== sph && o.geometry !== BP.g && o.geometry.dispose()); for (const m of mats) m.dispose(); }, reset() { for (const k in ease) delete ease[k]; wipeAt = null; duck = shove = aside = 0; fresh = true; group.visible = true; },
     update(r, dt) {
       time += dt; const st = r.state, H = r.wave.H;
-      const tz = r.tan[0], ty = r.tan[1], G = st === 'air' ? GRAB[r.grabKind] : null, gr = G ? smooth(0, 1, r.grab) : 0, shown = r.head + (r.revert || 0) + (r.whirl || 0) + (G ? G.yaw * gr : 0), ch = Math.cos(shown), sh = Math.sin(shown);
+      const tz = r.tan[0], ty = r.tan[1], G = st === 'air' || r.grabKind === 'Rail' ? GRAB[r.grabKind] : null, gr = G ? smooth(0, 1, r.grab) : 0, shown = r.head + (r.revert || 0) + (r.whirl || 0) + (G ? G.yaw * gr : 0), ch = Math.cos(shown), sh = Math.sin(shown);
       if (st === 'wipe') { if (!wipeAt) wipeAt = { t: 0, wet: -1, c: C.clone(), b: C.clone(), v: V(r.v * ch * .6, 1.5, 2.2), roll: 0, spin: 4.5, broll: 0, splash: 0, dip: 0 }; }
       if (!wipeAt) {
         // Board frame: along the heading, sitting on the water, or tipped back in the air
@@ -369,7 +373,7 @@ export function makeRider(who, cold, wear = {}) {
       const riding = st === 'ride', live = riding && !r.tubed, sgn = clamp((turns * .5 + wants * .5) / 2.2, -1, 1), td = Math.max(dt, .004);
       crV += ((clamp(r.crouch, -.04, 1) - lastCr) / td - crV) * Math.min(1, dt * 14); lastCr = clamp(r.crouch, -.04, 1);
       after = Math.max(after * Math.exp(-dt * 2.6), Math.max(0, -sgn));
-      const w = { neutral: .5 + (riding && !r.tubed ? 1.5 * (1 - Math.min(1, Math.abs(sgn) * 1.6)) : 0), sink: 0, rise: 0, bottom: 0, drive: 0, climb: 0, top: 0, cut: 0, settle: 0, drop: 0, tube: 0, air: 0, float: 0, lay: 9 * (r.laid || 0), arch: 9 * (r.arch || 0) };
+      const w = { neutral: .5 + (riding && !r.tubed ? 1.5 * (1 - Math.min(1, Math.abs(sgn) * 1.6)) : 0), sink: 0, rise: 0, bottom: 0, drive: 0, climb: 0, top: 0, cut: 0, settle: 0, drop: 0, tube: 0, air: 0, float: 0, lay: 9 * (r.laid || 0), arch: 9 * (r.arch || 0), arms: 14 * (r.armsUp || 0), calm: 14 * (r.calm || 0), both: 14 * (r.both || 0) };
       if (riding && r.tubed) w.tube = 3;
       else if (riding) {
         const wrap = smooth(-1.1, -1.7, r.head), up = smooth(.15, .75, r.course), low = 1 - smooth(.5, .85, r.u), into = Math.max(0, sgn), off = Math.max(0, -sgn), calm = 1 - Math.abs(sgn) * .7;
@@ -400,7 +404,7 @@ export function makeRider(who, cold, wear = {}) {
       a.copy(B).addScaledVector(D, (.12 + cr * .55) * (.55 + fold) - roll * .8).addScaledVector(F, .08 + cr * .28 + wf * .3 + hipTurn * .10 + wav(1.3, 4) * .02).normalize(); J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
       b.copy(a).multiplyScalar(.4).addScaledVector(B, .7).addScaledVector(F, .28).normalize(); J.head.copy(J.chest).addScaledVector(b, .208 * scale);
       if (gr > 0) {      // curl over the rail that is being held
-        J.hip.addScaledVector(N, .05 * gr).addScaledVector(R, -G.side * .10 * gr).addScaledVector(F, (G.hand === 'f' ? -.08 : .06) * gr); a.lerp(t1.copy(B).multiplyScalar(.34).addScaledVector(R, G.side * .92).addScaledVector(F, G.hand === 'f' ? .22 : -.12).normalize(), gr * .85).normalize(); J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
+        J.hip.addScaledVector(N, .05 * gr).addScaledVector(R, -G.side * .10 * gr).addScaledVector(F, (G.hand === 'f' ? -.08 : .06) * gr); a.lerp(t1.copy(B).multiplyScalar(.34).addScaledVector(R, G.side * .92 * (G.curl ?? 1)).addScaledVector(F, G.hand === 'f' ? .22 : -.12).normalize(), gr * .85).normalize(); J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
         b.copy(a).multiplyScalar(.5).addScaledVector(UP, .7).addScaledVector(F, .3).normalize(); J.head.copy(J.chest).addScaledVector(b, .208 * scale);
       }
       const open = turnOut + twist * .45; t2.copy(F).multiplyScalar(Math.cos(open)).addScaledVector(D, Math.sin(open)).addScaledVector(a, -a.dot(F) * .8).normalize();
