@@ -333,3 +333,24 @@ body:not([data-mode=play]) #fork{display:none}
 .spots .dots{position:absolute;top:9px;left:10px;display:flex;gap:4px}.dots b{width:8px;height:8px;border-radius:50%;background:#22363d66;box-shadow:0 0 0 1.5px var(--paper)}.dots .on{background:var(--sun)}
 @media(max-height:520px){#rGoalBox{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline}#rGoals li:nth-child(n+2){display:none}#rGoals li{font-size:14px}.goals{gap:5px}#pause:has(#pGoals:not([hidden])){width:min(560px,calc(100% - 24px))}#pGoals{grid-template-columns:1fr 1fr;gap:5px 18px}#pGoals li{font-size:14px}}
 @media(max-width:759px) and (min-height:521px){#result #rMoves li:nth-child(n+5){display:none}}
+
+/* The buttons under the thumbs. --k is the size chosen in Settings, --m how far their middle is from the edge */
+body{--k:1;--m:calc(var(--r) + 106px)}body[data-buttons=small]{--k:.85;--m:calc(var(--r) + 92px)}body[data-buttons=large]{--k:1.15;--m:calc(var(--r) + 108px)}
+.touch #act{width:calc(108px*var(--k));height:calc(108px*var(--k));right:calc(var(--m) - 54px*var(--k));bottom:calc(var(--b) + 110px*var(--k) - 54px*var(--k));margin:0}#act svg{width:calc(58px*var(--k));height:auto}
+#picks{width:calc(210px*var(--k));height:calc(210px*var(--k));right:calc(var(--m) - 105px*var(--k));bottom:calc(var(--b) + 5px*var(--k))}
+.lefty.touch #act{right:auto;left:calc(var(--m) - 54px*var(--k))}.lefty #picks{right:auto;left:calc(var(--m) - 105px*var(--k))}.lefty #stick:not(.on){left:calc(100% - var(--r) - 78px)!important}
+#picks .seg{fill:#2d4f58e8;transition:opacity .12s,fill .12s}#picks .seg,#picks text,#picks .line{opacity:0}#picks .line{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#picks text{font-size:13.5px}
+#picks .fit .seg,#picks .fit text,#picks .fit .line,#picks .on .seg,#picks .on text,#picks .on .line,#picks.open .seg,#picks.open text,#picks.open .line{opacity:1}#picks .fit .tick,#picks .on .tick{opacity:0}
+#picks .fit .seg{fill:var(--sun)}#picks .on .seg{fill:#fff}#picks .fit text,#picks .on text{fill:var(--ink)}#picks .fit .line,#picks .on .line{stroke:var(--ink)}
+#pad:has(#picks.open) #stick:not(.on){opacity:.15}
+.touch[data-mode=play]:not(.tuning) #note{top:calc(57px + var(--t));right:calc(var(--r) + 140px);bottom:auto;width:44px;height:44px;border:0;border-radius:50%;background:#34474ecc}
+body.touch[data-mode=play] #tuneBtn{width:44px;padding:0;border-radius:50%;display:grid;place-items:center}body.touch[data-mode=play] #tuneBtn svg{display:block}body.touch[data-mode=play] #tuneBtn span{display:none}
+#ahead{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:18px;background:#34474ee0;color:#fff;text-shadow:none;opacity:0;transition:opacity .2s;white-space:nowrap}#ahead.on{opacity:1}#ahead b{font:700 18px/1.3 "Zen Maru Gothic",sans-serif}#ahead span{display:flex;gap:5px;color:var(--sun)}#ahead span:empty{display:none}#ahead svg{display:block}
+.forking #ahead,.carded #ahead{display:none}
+.pop.fit strong{color:var(--sun)}.pop.fit strong::after{content:" ✓"}.pop.miss span{background:var(--coral);color:#fff;font-size:15px;padding:3px 11px;border-radius:12px;text-shadow:none}
+.touch #tip{font-size:16px;text-wrap:balance}
+.touch #sign{right:var(--m);bottom:calc(var(--b) + 254px*var(--k))}.lefty.touch #sign{right:auto;left:var(--m);transform:translateX(-50%)}
+@media(max-height:520px){.touch #sign{right:calc(var(--m) + 114px*var(--k));bottom:calc(24px + var(--b))}.lefty.touch #sign{left:calc(var(--m) + 114px*var(--k));transform:none}}
+@media(max-height:520px){body[data-buttons=large]{--k:1.08}#pickName{left:auto;right:calc(100% - 22px);bottom:78%;transform:none}.lefty #pickName{right:auto;left:calc(100% - 22px)}.touch #tip{font-size:15px}}
+@media(max-height:520px){#hud:has(#ahead.on) .pop:nth-child(n+2){display:none}}
+@media(max-width:520px){.touch #waveNo{display:block;max-width:calc(100vw - var(--l) - var(--r) - 192px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.touch.tasked #waveNo{display:none}}

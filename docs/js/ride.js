@@ -8,6 +8,7 @@
 // And turns only have power next to the breaking part of the wave, where the lip can throw you back down.
 //
 // Heading: 0 is straight down the line, positive points up the face, negative points down it.
+import { fits, moveOf, rate } from './section.js';
 import { T } from './tune.js';
 import { FEEL } from './boards.js';
 import { Bumps } from './bumps.js';
@@ -18,6 +19,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const FAR = -4.35;    // the furthest a cutback comes round: past level, pointing up the wave at the curl
 const PUSH = 9;       // how much speed the legs can make
+const T_FIT = [.55, 1.35];
 const partOf = n => /arrel|Cover-up/.test(n) ? 'tube' : /\bair\b|oop|540|flip|rotation|rodeo|superman/i.test(n) ? 'air' : /Cutback|cutback|Carv/.test(n) ? 'face' : /Floater|Doggy/.test(n) ? 'over' : 'lip';
 export class Ride {
   constructor(wave, onEvent = () => {}) {
@@ -35,7 +37,7 @@ export class Ride {
     this.place();
   }
   get score() { return 10 * (1 - Math.exp(-this.points / this.wave.spot.par)); }
-  set(state) { this.state = state; this.stateT = 0; }
+  set(state) { if (state === 'air' || state === 'float') this.lift = this.look(); this.state = state; this.stateT = 0; }
 
   sizeHere(s = this.s) { return this.wave.size(this.wave.broke + s); }
   point(s, u) {                      // [z, y] in metres
@@ -57,7 +59,17 @@ export class Ride {
   }
 
   // --- judging -------------------------------------------------------------
+  // What suits the wave where a turn asked for now would come
+  get fits() { const w = this.wave; if (this.state !== 'ride' || this.tubed || w.closing) return []; const used = {}; for (const m of this.moves) { const k = moveOf(m.name); used[k] = (used[k] || 0) + 1; } return fits(w.kind(w.broke + this.s + w.peel * .7), w.sn(this.s), used, this.v); }
+  look() { const w = this.wave; return [w.kind(w.broke + this.s), w.sn(this.s)]; }
+  // The right turn for the section pays clearly more, the wrong one less, and says why. Whatever was lit when you chose it is right.
+  suits(name, sign) {
+    const k = moveOf(name); if (!k) return [0, '']; if (/^Roundhouse/.test(name)) return [this.cutFit || 0, ''];
+    let r = rate(k, ...((k === 'air' || k === 'float' ? this.lift : this.spot) || this.look())); const a = this.asked;
+    if (a && this.t - a.t < 6 && a.lit && a.kind === (k === 'spin' ? 'carve' : k)) r = [1, '']; if (sign && r[0] < 0) r = [0, '']; if (k === 'cut') this.cutFit = Math.max(0, r[0]); return r;
+  }
   award(name, base, quality = 1, note = '', more = {}) {
+    const [fit, why] = this.suits(name, more.sign); quality *= fit > 0 ? T_FIT[1] : fit < 0 ? T_FIT[0] : 1; if (why) note = why; if (fit) more = { ...more, fit };
     const seen = this.moves.filter(m => m.name === name).length;
     const pts = base * quality * Math.pow(.72, seen); this.points += pts; this.link(name, pts, base);
     if (/Snap|Re-entry|Layback|Top turn/.test(name) && this.wave.up > .6) this.hitT = this.t;
@@ -114,13 +126,14 @@ export class Ride {
   trackArc(dt) {
     const dir = Math.abs(this.turn) > .5 ? Math.sign(this.turn) : 0, a = this.arc;
     if (a && (dir !== a.dir)) { a.gap += dt; if (dir === -a.dir || a.gap > .16) { this.judgeArc(a); this.arc = null; } }
-    if (!this.arc && dir) this.arc = { dir, from: this.head, swing: 0, lo: 1, hi: -1, v: this.v, act: 0, t: 0, gap: 0, s: this.s, near: 99, crit: 0, drive: 0, call: '' };
+    if (!this.arc && dir) this.arc = { dir, from: this.head, swing: 0, lo: 1, hi: -1, v: this.v, act: 0, t: 0, gap: 0, s: this.s, near: 99, at: this.look(), crit: 0, drive: 0, call: '' };
     if (this.arc) {
       const b = this.arc; if (dir < 0 && this.call?.turning) { b.call = this.call.kind; b.sign = this.call.sign; } b.swing += this.turn * dt; b.lo = Math.min(b.lo, this.u); b.hi = Math.max(b.hi, this.u);
       b.v = Math.max(b.v, this.v); b.t += dt; if (this.act) b.act += dt; b.near = Math.min(b.near, this.s); if (this.u > .6) b.crit = Math.max(b.crit, this.crit); b.drive += Math.max(0, this.drive) * dt;
     }
   }
   judgeArc(a) {
+    this.spot = a.at;
     if (this.tubed || this.state !== 'ride') return;
     const deg = Math.abs(a.swing) / DEG, to = this.head / DEG, from = a.from / DEG;
     const legs = lerp(.55, 1.3, smooth(-1.4, 2, this.flow)), speed = clamp(a.v / 11, .5, 1.35) * legs, pocket = lerp(.5, 1.45, a.crit), where = a.crit > .7 ? 'In the pocket' : a.crit < .3 ? 'Too far out on the shoulder' : '';
@@ -246,7 +259,7 @@ export class Ride {
   // drawn: a snap whips round short of the lip, a re-entry goes straight up and comes back down with it, a carve is one long arc.
   ask(kind) { if (kind === 'spin') { if (this.call?.kind === 'carve') { if (!this.call.whirl) this.ask('carve'); } else { this.ask('carve'); if (this.call?.kind === 'carve') this.call.whirl = true; } return; }
     const c = this.call; if (c && c.kind === kind && (kind === 'snap' || kind === 'carve') && c.t > .12 && !c.whirl) { c.whirl = true; if (c.turning) this.whirlNow(kind); return; }      // asked for twice: keep it going, all the way round
-    if (this.state === 'ride' && !this.tubed && MOVES[kind] && !this.call?.turning) { this.call = { kind, t: 0, turning: false, low: kind !== 'cut' && this.u > .6 && this.head < .3 }; this.beat = 0; this.emit('call', { kind }); } }
+    if (this.state === 'ride' && !this.tubed && MOVES[kind] && !this.call?.turning) { this.call = { kind, t: 0, turning: false, low: kind !== 'cut' && this.u > .6 && this.head < .3 }; this.beat = 0; this.asked = { kind, t: this.t, lit: this.fits.includes(kind) }; this.emit('call', { kind }); } }
   // Changed your mind: the board goes back to your thumb, wherever it is in the move. Only a signature move that has begun runs to its end.
   abort() {
     if (this.state === 'float') { this.drop = true; return this.emit('abort', {}); }

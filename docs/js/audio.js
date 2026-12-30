@@ -30,6 +30,11 @@ export function makeAudio() {
       if (!ctx) return; const base = 392 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14][Math.min(6, level)] / 12);
       [1, 1.5, 2].forEach((k, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * .06; o.type = 'triangle'; o.frequency.value = base * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.11, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .5); o.connect(g).connect(out); o.start(t); o.stop(t + .55); });
     },
+    // Buttons: a thumb on glass feels nothing, so it hears it. Soft for pointing at a move, firm for choosing one
+    tick(firm) {
+      if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime, len = firm ? .09 : .035; o.type = 'triangle'; o.frequency.setValueAtTime(firm ? 620 : 980, t); o.frequency.exponentialRampToValueAtTime(firm ? 310 : 760, t + len);
+      g.gain.setValueAtTime(firm ? .3 : .11, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + .02);
+    },
     slap(power = 1) {      // the hull coming down on a bump
       if (!ctx) return; const [g, k, s] = noise('lowpass', 520, .8), t = ctx.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.9 * power, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .22); k.frequency.linearRampToValueAtTime(180, t + .2); s.stop(t + .4);
     },

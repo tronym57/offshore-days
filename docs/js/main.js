@@ -21,7 +21,8 @@ import { loadHead, loaded } from './head.js';
 import { makeWay } from './way.js';
 import { ahead, POSE, makePose } from './guide.js';
 import { clear as clearLine, above as waterAt } from './sight.js';
-import { makeWheel, pointed, NAMES } from './wheel.js';
+import { makeWheel, pointed, icon, NAMES } from './wheel.js';
+import { SECTION, nextSection, fits } from './section.js';
 import { makeAudio } from './audio.js';
 
 const $ = id => document.getElementById(id), body = document.body;
@@ -253,7 +254,7 @@ function drawPlayers(same) {      // same: only a face has been drawn anew, so a
 }
 function swap() {      // someone else picks up the phone
   for (const [o, k] of [[learned, 'learned'], [beaten, 'beaten'], [best, 'best'], [wear, 'wear']]) { for (const i in o) delete o[i]; Object.assign(o, store.get(k, {})); }
-  taught = store.get('waves', 0); load(store.get('tune', {})); const l = store.get('look', FIRST_LOOK); FACE.style = STYLES[l] ? l : FIRST_LOOK; lesson = LESSONS[0]; for (const k in PEOPLE) redraw.add(k);
+  taught = store.get('waves', 0); layOut(); load(store.get('tune', {})); const l = store.get('look', FIRST_LOOK); FACE.style = STYLES[l] ? l : FIRST_LOOK; lesson = LESSONS[0]; for (const k in PEOPLE) redraw.add(k);
   who = PEOPLE[store.get('who')] ? store.get('who') : 'maya'; spot = SPOTS[store.get('spot')] ? store.get('spot') : 'reef'; audio.mute(store.get('muted', false)); muteText(); setWho(who, true); for (const r of document.querySelectorAll('[name=side]')) r.checked = (r.value === 'right') === flip;
   light = store.get('light', 'own'); setSpot(spot, true); menu('players'); setTimeout(faces, 300);
 }
@@ -323,7 +324,7 @@ const want2 = new THREE.Vector3();
 
 // --- settings drawer ---
 let over = 0, above = 0; let tab = 'Light', poseT = 0, near = 0, nearer = 0, solo = false;      // solo: just the surfer and their clothes, opened by tapping on them
-const TABS = ['Light', 'Outfit', 'Board', ...Object.keys(GROUPS)], looking = () => tuning && ['Light', 'Outfit', 'Board'].includes(tab), posing = () => tuning && (tab === 'Outfit' || tab === 'Board');
+const TABS = ['Light', 'Controls', 'Outfit', 'Board', ...Object.keys(GROUPS)], looking = () => tuning && ['Light', 'Outfit', 'Board'].includes(tab), posing = () => tuning && (tab === 'Outfit' || tab === 'Board');
 function choices(label, list, now, pick) {       // list: [id, name, colours to show]
   const f = document.createElement('fieldset'); f.className = 'choice'; f.append(Object.assign(document.createElement('legend'), { textContent: label }));
   for (const [id, name, dots] of list) {
@@ -335,6 +336,8 @@ function choices(label, list, now, pick) {       // list: [id, name, colours to 
 const bands = c => `linear-gradient(90deg,${c.map((x, i) => `${x} ${i / c.length * 100}% ${(i + 1) / c.length * 100}%`).join(',')})`;
 function drawLooks() {
   if (tab === 'Light') return [choices('Light and weather', [['own', 'As the spot has it'], ...Object.entries(LIGHTS).map(([id, l]) => [id, l.name, `linear-gradient(${l.sky[0]},${l.sky[1]} 45%,${l.sky[2]} 60%,${l.water.uMid} 61%,${l.water.uDeep})`])], light, setLight)];
+  if (tab === 'Controls') return [choices('Legs button', [['right', 'On the right'], ['left', 'On the left']], store.get('hand', 'right'), v => { store.set('hand', v); layOut(); }), choices('Button size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']], store.get('buttons', 'normal'), v => { store.set('buttons', v); layOut(); }),
+    Object.assign(document.createElement('p'), { className: 'saved', textContent: 'For playing with your thumbs. The steering appears wherever your other thumb lands.' })];
   const w = wear[who] || {}, put = k => v => { wear[who] = { ...wear[who], [k]: v }; store.set('wear', wear); dress(); redraw.add(who); }, P = PEOPLE[who];
   if (tab === 'Board') {      // the rack: a drawing, a name, and what it is good for
     const say = Object.assign(document.createElement('p'), { className: 'saved' }), tell = id => { const b = boardOf(id); say.replaceChildren(Object.assign(document.createElement('strong'), { textContent: `${b.by} ${b.name}, ${b.size}` }), b.text); bars.replaceChildren(...BARS.map((n, i) => { const d = document.createElement('div'), m = document.createElement('i'); m.style.setProperty('--n', b.bars[i]); m.role = 'img'; m.setAttribute('aria-label', `${b.bars[i]} of 5`); d.append(n, m); return d; })); }, bars = Object.assign(document.createElement('div'), { className: 'feel' }), f = choices(`Board for ${P.name}`, Object.entries(BOARDS).map(([id, b]) => [id, b.name]), w.board || 'phantom', id => { put('board')(id); tell(id); over = 7; });
@@ -354,6 +357,8 @@ function drawLooks() {
 function stand() {      // trimming along the middle of the wall, relaxed
   for (let i = 0; i < 40; i++) ride.step(1 / 60, { x: 0, y: 0, act: false }); Object.assign(ride, { head: .05, course: .05, turn: 0, want: 0, lean: 0, comp: .34, crouch: .34, tail: 0, foot: 0, stance: .85, u: .5 }); ride.place(); rider.reset(); for (let i = 0; i < 60; i++) rider.update(ride, .03);
 }
+function layOut() { input.layout.lefty = store.get('hand', 'right') === 'left'; body.classList.toggle('lefty', input.layout.lefty); body.dataset.buttons = store.get('buttons', 'normal'); }
+layOut();
 function strike() { body.classList.toggle('looking', looking()); body.classList.toggle('posing', posing()); body.classList.toggle('dressing', solo); $('turnHint').classList.toggle('on', !store.get('turned', false)); if (posing() && mode !== 'play') { newWave(); skipPaddle(); stand(); } if (tuning) camInit = true; }
 function drawTune() {
   $('tuneName').textContent = solo ? PEOPLE[who].name : 'Settings'; $('tuneClose').textContent = 'Done';
@@ -385,15 +390,24 @@ function hold(v) { frozen = v; input.active = !v && !paused; if (v) audio.quiet(
 
 // --- events from the ride ---
 let wantWay = null, pushed = 0, ending = '', shown = {}, tipT = 0;
-function pop(text, pts, big) {
-  const d = document.createElement('div'); d.className = 'pop' + (big ? ' big' : ''); const a = document.createElement('strong'); a.textContent = text; d.append(a);
+function pop(text, pts, big, fit) {
+  const d = document.createElement('div'); d.className = 'pop' + (big ? ' big' : '') + (fit > 0 ? ' fit' : fit < 0 ? ' miss' : ''); const a = document.createElement('strong'); a.textContent = text; d.append(a);
   if (pts) { const s = document.createElement('span'); s.textContent = pts; d.append(s); if (/\+$/.test(pts)) { d.classList.add('chain'); $('pops').replaceChildren(); } }
   { const P = $('pops'); P.style.top = ''; const gap = task && body.classList.contains('touch') ? $('task').getBoundingClientRect().bottom + 24 - P.getBoundingClientRect().top : 0; if (gap > 0) P.style.top = P.offsetTop + gap + 'px'; }      // below the lesson card, however many lines it has: a name floats up as it fades
   $('pops').prepend(d); while ($('pops').children.length > 2) $('pops').lastChild.remove(); setTimeout(() => d.remove(), 1900);
 }
 // The line so far, above the name of the move that was just added to it
-function lineSaid(e) { const L = ride.line?.names || [], n = L.length; if (/^Too far/.test(e.note) || n < 2 || L.at(-1) !== e.name) return e.note; return (n > 3 ? '… ' : '') + L.slice(-3, -1).join(' + ') + ' +'; }
-let bumpT = -9, handT = 0;
+function lineSaid(e) { const L = ride.line?.names || [], n = L.length; if (/^Too /.test(e.note) || n < 2 || L.at(-1) !== e.name) return e.note; return (n > 3 ? '… ' : '') + L.slice(-3, -1).join(' + ') + ' +'; }
+// The next stretch of wave, as a sign standing on it: what it is, and the turns that suit it. It comes to you as the wave does.
+const AHEAD = 2.6, nextV = new THREE.Vector3(); let nextK = '';
+function sign() {
+  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextSection(wave, x) : null, on = !!N && (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * .25 && !!SECTION[N.kind];
+  box.classList.toggle('on', on); if (!on) return;
+  const used = {}, turns = fits(N.kind, 1, used, ride.v), k = N.kind + turns + flip; if (k !== nextK) { nextK = k; box.firstElementChild.textContent = SECTION[N.kind]; box.lastElementChild.innerHTML = turns.map(t => icon(t, flip, 24)).join(''); }
+  const s = N.x - wave.broke + wave.peel * .35, p = ride.point(s, .98); nextV.set(s, p[1], p[0]).project(camera); const w = box.offsetWidth / 2 + 10, sx = (flip ? 1 - nextV.x : nextV.x + 1) / 2 * innerWidth, behind = nextV.z > 1, W = innerWidth, low = viewH < 521, top = low ? 148 : Math.max(viewH * .36, 264), bot = low ? 172 : Math.max(viewH * .5, 270);
+  box.style.transform = `translate(${clamp(behind ? (flip ? W : 0) : sx, w, W - w).toFixed(1)}px,${clamp((1 - nextV.y) / 2 * viewH - 14, top, bot).toFixed(1)}px) translate(-50%,-100%)`;
+}
+let bumpT = -9, handT = 0, aimedAt = '';
 function onEvent(kind, e) {
   const live = mode === 'play', p = [ride?.s ?? 0, ride?.pos?.[1] ?? 0, ride?.pos?.[0] ?? 0];
   if (kind === 'bump') { audio.slap(e.power * (.4 + .6 * e.stiff)); if (live && e.stiff > .6) store.set('bumped', store.get('bumped', 0) + 1); const c = rider.C, F = rider.F; for (let i = e.power * 14; i > 0; i--) foam.drop(c.x + F.x * .5, c.y + .05, c.z + F.z * .5, .012 + Math.random() * .03, F.x * 2 + Math.random() * 3 - 1.5, 1 + Math.random() * 2.2, F.z * 2 + Math.random() * 3 - 1, .3 + Math.random() * .3); bumpT = clock; }
@@ -405,7 +419,8 @@ function onEvent(kind, e) {
   if (taped()) tape.event(kind, typeof e === 'string' ? e : [e?.name, e?.why, e?.how, e?.note].filter(v => typeof v === 'string' && v).join(', '));
   task?.coach?.event(kind, e); for (const g of goals) g.event(kind, e);
   if (task?.lesson && (kind === 'move' || kind === 'takeoff') && !(typeof task.lesson.goal !== 'function' && task.lesson.goal.includes(e.air || e.name))) return;      // in a lesson only the move you are learning gets called out
-  if (kind === 'move') { if (e.name !== 'Bottom turn' || taught < 2) pop(e.name, lineSaid(e), e.pts > 2.2); audio.chime(e.combo + (e.pts > 3 ? 2 : 0)); if (e.pts > 1.5) audio.whoosh(.5); }
+  if (kind === 'call' && live) audio.tick(true);
+  if (kind === 'move') { if (e.name !== 'Bottom turn' || taught < 2) pop(e.name, lineSaid(e), e.pts > 2.2, e.fit); audio.chime(e.combo + (e.pts > 3 ? 2 : 0)); if (e.pts > 1.5) audio.whoosh(.5); }
   if (kind === 'takeoff' && e.quality <= .97) pop(e.label);
   if (kind === 'line' && !task?.lesson && e.n > 2 && ride.state !== 'out') { pop(`${e.n} linked`, `+${fmt(e.bonus)}`); audio.chime(4); }
   if (kind === 'flow' && !task?.lesson) { pop('Full flow', `${SIGNS[ride.sign].name} is ready`, true); audio.chime(7); }
@@ -431,7 +446,7 @@ function coach() {
   if (task || !T.tips) { $('tip').classList.remove('on'); shown.tip = null; return; }
   const wall = flip ? 'right' : 'left', off = wall === 'left' ? 'right' : 'left', key = body.classList.contains('touch') ? { pump: 'push up', act: 'Tap Legs', hold: 'hold Legs', stall: 'pull the stick down' } : { pump: 'hold ↑', act: 'Press Space', hold: 'hold Space', stall: 'hold ↓' };
   const sn = wave.sn(ride.s), h = wave.hollowS(ride.s), ahead = wave.hollowS(ride.s + wave.H * 2.5); let t = '';
-  const next = wave.kind(wave.broke + ride.s + wave.H * 3), SAY = { race: 'Fast section ahead. Pump, or float over it', fat: `Soft section ahead. Turn back ${off} to the foam`, bowl: 'Steep section ahead. Hit the lip', steep: 'Steep section ahead. Hit the lip' };
+  const next = wave.kind(wave.broke + ride.s + wave.peel * AHEAD), SAY = { race: 'Fast section ahead. Pump, or float over it', fat: 'Flat section ahead. Cut back to the foam', bowl: 'Bowl ahead. Hit the lip, or fly off it', steep: 'Steep section ahead. Hit the lip', wall: 'Open wall ahead. Draw long carves' };
   if (ride.sig || ride.call?.sign || ride.laid > .1 || ride.arch > .1) t = '';
   else if (forking()) t = body.classList.contains('touch') ? 'Which way? Tap, or push the stick' : 'Which way? Press ← or →';
   else if (ride.state === 'paddle') t = `${key.act} to stand up when the ring fills`;
@@ -477,7 +492,9 @@ function hud() {
   if (up) { const [a, b] = Ride.WINDOW, k = clamp((15 - ride.s) / (15 - (a + b) / 2), 0, 1.4); $('ringIn').style.transform = `scale(${k})`; $('ring').classList.toggle('go', ride.s <= a && ride.s >= b); }
   const up2 = ride.state === 'air'; body.classList.toggle('airing', up2);
   { const p = input.point, aimed = p === null ? '' : pointed(p, flip, up2), own = ride.sig || ride.call?.sign, now = own ? '' : up2 ? ride.grab > .1 ? Object.keys(GRABS).find(k => GRABS[k] === ride.grabKind) || '' : '' : ride.call ? ride.call.whirl ? 'spin' : ride.call.kind : '';
-    drawWheel({ far: ride.call?.home > 0 || wave.sn(ride.s) > 1.2, flip, up: up2, hot: aimed || now || askFor, lit: askFor, open: !ride.tubed && (p !== null || askFor || input.resting > 140 || !!now) }); }
+    if (aimed !== aimedAt) { aimedAt = aimed; if (aimed) audio.tick(); }
+    drawWheel({ fit: task?.lesson || ride.call || ride.rideT < 1.5 ? [] : ride.fits, far: ride.call?.home > 0 || wave.sn(ride.s) > 1.2, flip, up: up2, hot: aimed || now || askFor, lit: askFor, open: !ride.tubed && (p !== null || !!askFor || input.resting > 140) }); }
+  sign();
   const fork = forking(), key = fork + '' + flip; if (key !== shown.fork) {      // which side of the peak
     shown.fork = key; $('fork').classList.toggle('on', fork); body.classList.toggle('forking', fork); for (const b of $('fork').children) { const r = b.dataset.way === 'right', w = going(SPOTS[spot], r); b.classList.toggle('on', r === flip); b.lastElementChild.textContent = w.call ? (w.name !== SPOTS[spot].name ? w.name + ': ' + w.call.toLowerCase() : w.call) : ''; } }
   coach();

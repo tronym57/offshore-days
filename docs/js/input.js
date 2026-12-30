@@ -16,10 +16,10 @@ export function makeInput(stick, knob, button, picks) {
   const fire = k => listeners.forEach(f => f(k));
 
   let id = null, ox = 0, oy = 0;
-  const zone = stick.parentElement, R = 46;
+  const zone = stick.parentElement, R = 46, layout = { lefty: false };
   zone.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' || e.target.closest('button')) return;
-    if (id !== null || e.clientX > innerWidth * .62) return;
+    if (id !== null || (layout.lefty ? innerWidth - e.clientX : e.clientX) > innerWidth * .62) return;
     id = e.pointerId; ox = e.clientX; oy = e.clientY; stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.classList.add('on');
   });
   addEventListener('pointermove', e => {
@@ -49,7 +49,7 @@ export function makeInput(stick, knob, button, picks) {
   zone.addEventListener('contextmenu', e => e.preventDefault());
 
   return {
-    on: f => listeners.push(f), sign() { sign = active; },
+    layout, on: f => listeners.push(f), sign() { sign = active; },
     get point() { return point; }, get resting() { return leg !== null ? performance.now() - downAt : 0; },
     set active(v) { active = v; call = ''; sign = false; tapped = false; keys.clear(); heldKeys.clear(); point = null; touch.press = 0; leg = null; button.classList.remove('on'); smoothX = 0; },
     read(dt) {

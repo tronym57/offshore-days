@@ -1,21 +1,29 @@
-// The moves you can ask for, in a thin ring round the Legs button. At rest it is only eight ticks. Under the thumb the names
-// come up, and what the thumb points at stands large above the ring, where no thumb covers it.
+// The moves you can ask for, in a ring round the Legs button. At rest only the one or two that suit the wave ahead are there, lit.
+// Under the thumb all eight come up, always in the same places, and what the thumb points at stands large above the ring, where no thumb covers it.
 export const WHEEL = ['lip', 'air', 'snap', 'lay', 'spin', 'cut', 'carve', 'float'];      // clockwise from the top, on a wave that breaks to the left
 export const NAMES = { lip: 'Re-entry', air: 'Air', snap: 'Snap', lay: 'Layback', spin: '360', cut: 'Cutback', carve: 'Carve', float: 'Floater' };
 const HOLDS = ['lip', 'snap', 'air', 'carve'];      // in the air: the four grabs
+// The line each move draws on the water, on a wave that breaks to the left: you come from the right. 24 by 24.
+const LINES = {
+  lip: 'M2 5H13M21 21C17 19 16 14 14.5 10C13 6 9 7 8.5 11L7 19M3 15.5L6.5 20L11 16.5', air: 'M2 19H22M20 14C18 4 8 2 5 11M1.5 8.5L4.5 12.5L9 9.5', snap: 'M21 20L12 5L9 19M5 15.5L8.5 20L13 16.5M16 4L18.5 2M18 8L21.5 7',
+  lay: 'M3 20H19M8 16L14 13L20 14M4.5 11.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M15 13L17 7', spin: 'M19.5 9A8 8 0 1 0 20 14M20.5 3.5V9.5H14.5', cut: 'M20 20C8 22 2 17 3 11C4 4 14 3 20 9M20.5 3V9.5H14',
+  carve: 'M22 18C20 4 6 3 3.5 17M1 12L3.2 18L8 14.5', float: 'M2 20C4 13 9 11 13 11C18 11 21 14 21 20M4 6H18M21 6H21.01',
+};
+export const icon = (k, flip, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${LINES[k]}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${flip ? ' transform="matrix(-1 0 0 1 24 0)"' : ''}/></svg>`;
 // deg: 0 is up, clockwise as you see it on the screen. The ring is mirrored with the wave.
 export const pointed = (deg, flip, up) => { const L = up ? HOLDS : WHEEL, n = L.length, k = Math.round((flip ? -deg : deg) / 360 * n); return L[(k % n + n) % n]; };
 export function makeWheel(root, grabs) {
-  const R0 = 57, R1 = 81, C = 84; let was = '';
+  const R0 = 57, R1 = 104, RL = 84, C = 105; let was = '';
   const q = (a, r) => `${(C + Math.sin(a) * r).toFixed(1)} ${(C - Math.cos(a) * r).toFixed(1)}`;
-  root.innerHTML = '<b id="pickName"></b><svg viewBox="0 0 168 168" aria-hidden="true"></svg>'; const svg = root.lastElementChild, name = root.firstElementChild;
-  return function draw({ flip, up, hot, lit, open, far }) {
-    const key = [flip, up, hot, lit, open, far].join(); if (key === was) return; was = key;
-    root.classList.toggle('open', !!open); root.dataset.hot = hot || ''; name.textContent = hot ? up ? grabs[hot] : far && hot === 'cut' ? 'Roundhouse' : NAMES[hot] : ''; name.classList.toggle('on', !!(open && hot));
-    const L = up ? HOLDS : WHEEL, n = L.length, w = Math.PI / n, gap = .035; let s = '';
-    L.forEach((k, i) => { const m = (flip ? -1 : 1) * i * 2 * w, a = m - w + gap, b = m + w - gap, low = Math.cos(m) < -.01, r = low ? 72.5 : 65, on = k === hot || k === lit;
-      s += `<g class="${on ? 'on' : ''}" data-k="${k}"><path class="seg" d="M${q(a, R0)}L${q(a, R1)}A${R1} ${R1} 0 0 1 ${q(b, R1)}L${q(b, R0)}A${R0} ${R0} 0 0 0 ${q(a, R0)}Z"/><path class="tick" d="M${q(m - .12, 60)}A60 60 0 0 1 ${q(m + .12, 60)}"/>`
-        + `<path id="wh${i}" fill="none" d="${low ? `M${q(b + .3, r)}A${r} ${r} 0 0 0 ${q(a - .3, r)}` : `M${q(a - .3, r)}A${r} ${r} 0 0 1 ${q(b + .3, r)}`}"/><text><textPath href="#wh${i}" startOffset="50%" text-anchor="middle">${up ? grabs[k] : NAMES[k]}</textPath></text></g>`; });
+  root.innerHTML = `<b id="pickName"></b><svg viewBox="0 0 ${C * 2} ${C * 2}" aria-hidden="true"></svg>`; const svg = root.lastElementChild, name = root.firstElementChild;
+  // fit: the moves that suit what is coming. lit: what a lesson asks for. hot: what the thumb points at, or the move under way
+  return function draw({ flip, up, hot, lit, open, far, fit = [] }) {
+    const key = [flip, up, hot, lit, open, far, fit].join(); if (key === was) return; was = key;
+    root.classList.toggle('open', !!open); root.dataset.hot = hot || ''; root.dataset.fit = fit.join(' '); name.textContent = hot ? up ? grabs[hot] : far && hot === 'cut' ? 'Roundhouse' : NAMES[hot] : ''; name.classList.toggle('on', !!hot);
+    const L = up ? HOLDS : WHEEL, n = L.length, w = Math.PI / n, gap = .03; let s = '';
+    L.forEach((k, i) => { const m = (flip ? -1 : 1) * i * 2 * w, a = m - w + gap, b = m + w - gap, x = C + Math.sin(m) * RL, y = C - Math.cos(m) * RL, on = k === hot, good = k === lit || !up && !hot && fit.includes(k) || !up && open && fit.includes(k);
+      s += `<g class="${on ? 'on ' : ''}${good ? 'fit' : ''}" data-k="${k}"><path class="seg" d="M${q(a, R0)}L${q(a, R1)}A${R1} ${R1} 0 0 1 ${q(b, R1)}L${q(b, R0)}A${R0} ${R0} 0 0 0 ${q(a, R0)}Z"/><path class="tick" d="M${q(m - .12, 62)}A62 62 0 0 1 ${q(m + .12, 62)}"/>`
+        + (up ? '' : `<path class="line" d="${LINES[k]}" transform="translate(${(x - 11 * (flip ? -1 : 1)).toFixed(1)} ${(y - 18).toFixed(1)}) scale(${flip ? -.92 : .92} .92)"/>`) + `<text x="${x.toFixed(1)}" y="${(y + (up ? 5 : 17)).toFixed(1)}" text-anchor="middle"${up ? ' style="font-size:12.5px"' : ''}>${up ? grabs[k] : NAMES[k]}</text></g>`; });
     svg.innerHTML = s;
   };
 }
