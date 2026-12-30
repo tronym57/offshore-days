@@ -459,7 +459,8 @@ export class Ride {
     this.kickT = this.u > .9 && sn > 1.6 && x < -.6 && !this.act ? this.kickT + dt : 0;
     if (this.kickT > (w.broke + 26 > w.shutAt ? .3 : .75)) return this.finish('Clean kick-out');
     if (this.u < -1.1) this.u = -1.1;
-    if (w.broke + this.s > w.end + 34) return this.finish('Rode it to the channel');
+    // The wave has run out of wall: turn for the beach and let the whitewater bring you in. A turn or a barrel that is under way gets a moment to finish
+    { const past = w.broke + this.s - w.end; if (past > 60 || past > 34 && !this.tubed && !this.call && this.turn > -1.2) { this.foamy = this.beached = true; return this.finish('Rode it all the way to the beach'); } }
 
     this.dip = Math.min(this.dip, this.u); this.trackArc(dt);
     // Too deep: there is no wall left to turn on, so the whitewater takes you in the middle of the turn instead of afterwards

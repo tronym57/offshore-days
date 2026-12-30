@@ -354,3 +354,9 @@ body.touch[data-mode=play] #tuneBtn{width:44px;padding:0;border-radius:50%;displ
 @media(max-height:520px){body[data-buttons=large]{--k:1.08}#pickName{left:auto;right:calc(100% - 22px);bottom:78%;transform:none}.lefty #pickName{right:auto;left:calc(100% - 22px)}.touch #tip{font-size:15px}}
 @media(max-height:520px){#hud:has(#ahead.on) .pop:nth-child(n+2){display:none}}
 @media(max-width:520px){.touch #waveNo{display:block;max-width:calc(100vw - var(--l) - var(--r) - 192px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.touch.tasked #waveNo{display:none}}
+/* The card after the last wave of a heat: the heat, and where to go next */
+#onward{display:none}#result.done #onward{grid-column:1/-1;display:grid;gap:3px;margin:0;padding:11px 14px;border-radius:14px;background:color-mix(in srgb,var(--sun) 38%,var(--paper));font-size:15px;line-height:1.35}#onward b{font-size:17px}
+#result.done #rMoves,#result.done #rLine{display:none!important}#result.done .cta #next{grid-column:1/-1}#result:not(.done) #rTotal{font-weight:500;font-size:15px}
+@media(min-height:521px){#rLine b:first-child{display:block}}
+@media(max-height:520px){#result.done #onward{padding:7px 12px;font-size:14px}#onward b{font-size:15px}#result.done .cta{grid-template-columns:1.4fr 1fr 1fr}#result.done .cta #next{grid-column:auto}#result.done #rTotal{grid-column:1/-1}#result:not(.done) #rTotal{grid-column:1/-1;font-size:14px}}
+@media(max-height:700px) and (min-height:521px){#rGoals li:nth-child(n+4){display:none}#result:not(.done){gap:8px}}

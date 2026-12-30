@@ -135,7 +135,7 @@ function result() {
   if (task?.lesson) { if (!task.demo && ride.state === 'wipe') task.coach.fails++; struggling(); play(); return; }                          // practice never stops: straight onto the next wave
   mode = 'result'; body.dataset.mode = 'result'; input.active = false; audio.quiet();
   const s = ride.score; reached(0); heat.push(s); store.set('waves', ++taught);
-  tally(); const done = heat.length >= HEAT, b = best[spot] ||= { wave: 0, heat: 0 }, record = s > b.wave; b.wave = Math.max(b.wave, s); if (done) b.heat = Math.max(b.heat || 0, top2(heat)); store.set('best', best);
+  tally(); const done = heat.length >= HEAT, b = best[spot] ||= { wave: 0, heat: 0 }, record = s > b.wave, before = b.heat || 0; b.wave = Math.max(b.wave, s); if (done) b.heat = Math.max(b.heat || 0, top2(heat)); store.set('best', best);
   $('rScore').textContent = fmt(s);
   $('rWord').textContent = s >= 9 ? 'Near perfect' : s >= 8 ? 'Excellent' : s >= 6 ? 'Good wave' : s >= 4 ? 'Solid' : s >= 2 ? 'Fair' : 'Paddle back out';
   $('rHow').textContent = ending + (record && s > 1 ? ' New personal best.' : '');
@@ -145,12 +145,19 @@ function result() {
   { const L = ride.best, on = L && L.n > 1; $('rLine').hidden = !on; if (on) { const l = L.names.slice(-4); $('rLine').replaceChildren(el('b', 'Best line:'), ` ${L.names.length > 4 ? '… ' : ''}${l.join(' + ')} `, el('b', `+${fmt(L.bonus)}`)); } }
   const order = heat.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(e => e[1]);
   $('rHeat').replaceChildren(...Array.from({ length: HEAT }, (_, i) => { const d = document.createElement('div'); d.textContent = i < heat.length ? fmt(heat[i]) : 'Wave ' + (i + 1); d.className = i >= heat.length ? 'todo' : order.includes(i) ? 'counts' : ''; return d; }));
-  $('rTotal').textContent = `${done ? 'Final heat total' : 'Heat total'} ${fmt(top2(heat))} of 20`;
-  { const L = goalRows(spot, true), won = L.filter(li => li.classList.contains('new')), open = L.filter(li => !li.className); $('rGoals').replaceChildren(...won, ...open.slice(0, Math.max(1, 3 - won.length))); } $('rGoalN').textContent = `Goals here, ${goalsDone(spot)} of ${GOALS[spot].length}`; $('next').textContent = done ? 'Surf a new heat' : 'Next wave'; $('toMenu').textContent = 'Change spot';
+  const left = HEAT - heat.length; $('rTotal').textContent = `Heat total ${fmt(top2(heat))} of 20. Best two count, ${left} to go.`; $('result').classList.toggle('done', done); if (done) heatDone(before);
+  { const L = goalRows(spot, true), won = L.filter(li => li.classList.contains('new')), open = L.filter(li => !li.className); $('rGoals').replaceChildren(...won, ...open.slice(0, Math.max(1, 3 - won.length))); } $('rGoalN').textContent = `Goals here, ${goalsDone(spot)} of ${GOALS[spot].length}`; $('next').textContent = done ? `Surf ${SPOTS[onward()].name}` : 'Next wave'; $('toMenu').textContent = done ? 'All spots' : 'Change spot'; $('again').hidden = !done;
   $('next').focus();
 }
-function next() {
-  if (heat.length >= HEAT) heat = []; play();
+function next() { if (heat.length >= HEAT) surfAt(onward()); else play(); }
+// Four waves make a heat. Then the card is about the heat, and the way on is the next spot that still has goals open.
+const onward = () => { const L = Object.keys(SPOTS), i = L.indexOf(spot), rest = [...L.slice(i + 1), ...L.slice(0, i)]; return rest.find(id => goalsDone(id) < GOALS[id].length) || rest[0]; };
+function heatDone(before) {
+  const t = top2(heat), id = onward(), S = SPOTS[id], open = GOALS[id].find(g => !beaten[g.id]);
+  $('rScore').textContent = fmt(t); $('rWord').textContent = t > before && before ? 'Your best heat here' : t >= 17 ? 'Outstanding heat' : t >= 13 ? 'Strong heat' : t >= 8 ? 'Solid heat' : 'Heat finished';
+  $('rHow').textContent = `Out of 20, your best two waves. ${t > before ? before ? `Best before: ${fmt(before)}.` : 'Your first heat here.' : `Best heat here: ${fmt(before)}.`}`;
+  $('rTotal').textContent = `Last wave: ${ending.replace(/\.$/, '').replace(/^./, c => c.toLowerCase())}.`;
+  $('onward').replaceChildren(el('b', `Next: ${S.name}, ${S.where || S.kind}`), el('span', open ? `Goal there: ${open.text.replace(/^./, c => c.toLowerCase())}` : 'All goals done there. Beat your best heat.'));
 }
 const amount = (c, v) => (c.unit === 's' || c.unit === 'points' ? v.toFixed(1) : Math.floor(v)) + ` of ${c.goal}` + (c.unit ? ' ' + c.unit : '');
 
@@ -621,7 +628,7 @@ function advance(dt, control) {
     lastIn = i; { const x = i.raw || 0, to = Math.abs(x) > .55 ? Math.sign(x) : Math.abs(x) < .3 ? 0 : pushed; if (to && to !== pushed && forking() && wantWay === null) wantWay = to < 0; pushed = to; }      // one push, one choice
     ride.step(1 / 90, i); if (taped()) tape.step(1 / 90, ride, i); trackTask(1 / 90); acc -= 1 / 90; if (card) { acc = 0; break; }
   }
-  if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : ride.gone ? 2.5 : 1.9)) result(); }
+  if (ride.state === 'wipe' || ride.state === 'out') { endT += dt; if (idle()) { if (endT > 2) { newWave(); skipPaddle(); } } else if (mode === 'play' && !card && !task?.next && endT > (task?.lesson ? 1.5 : ride.state === 'wipe' ? 2.7 : ride.gone ? 2.5 : ride.beached ? 3 : 1.9)) result(); }
   }
   if (reelOn && reel.stop) slow = 0;
   guide(dt);
@@ -647,7 +654,7 @@ function frame(now) {
 $('spots').append(...Object.entries(SPOTS).map(([id, s]) => { const b = Object.assign(document.createElement('button'), { type: 'button', id: 'go-' + id }), pic = Object.assign(new Image(640, 400), { src: `img/${id}.webp`, alt: '' }), plate = el('span', '', 'plate'); if (id !== 'reef') pic.loading = 'lazy'; plate.append(el('strong', s.name), Object.assign(el('em'), { id: 'best-' + id }), el('small', `${s.where} ${bothWays(s) ? '← →' : s.side === 'left' ? '→' : '←'}`)); const dots = Object.assign(el('span', '', 'dots'), { id: 'dots-' + id }); dots.setAttribute('role', 'img'); b.append(pic, plate, dots, el('i', 'Surf')); return b; }));
 for (const id in SPOTS) $('go-' + id).addEventListener('click', () => surfAt(id));
 for (const id in SPOTS) for (const k of ['pointerenter', 'focus']) $('go-' + id).addEventListener(k, e => { if (mode === 'menu' && !tuning && id !== spot && e.pointerType !== 'touch') { setSpot(id); newWave(); skipPaddle(); } });
-$('next').addEventListener('click', next); $('toMenu').addEventListener('click', () => menu()); $('quit').addEventListener('click', () => menu(task ? 'learn' : 'menu'));
+$('next').addEventListener('click', next); $('toMenu').addEventListener('click', () => menu()); $('again').addEventListener('click', () => surfAt(spot)); $('quit').addEventListener('click', () => menu(task ? 'learn' : 'menu'));
 $('toLearn').addEventListener('click', () => menu('learn')); $('toGoals').addEventListener('click', () => menu('goals')); $('toPlayers').addEventListener('click', () => menu('players'));
 $('pEdit').addEventListener('input', () => { players.rename($('pEdit').value); $('playerList').querySelector('[aria-current] strong').textContent = players.now.name; $('pGone').textContent = `Remove ${players.now.name}`; drawPlayer(); }); $('pEdit').addEventListener('blur', () => { $('pEdit').value = players.now.name; }); $('pEdit').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('pEdit').blur(); });
 $('pGone').addEventListener('click', () => { const b = $('pGone'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Tap again to erase ${players.now.name}’s waves`; return; } players.remove(); swap(); });
