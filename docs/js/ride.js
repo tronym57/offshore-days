@@ -198,7 +198,7 @@ export class Ride {
     w.H = w.H0 * T.height; const sn = w.sn(this.s), rush = clamp((w.pace(w.broke + 2) - 1) * 3), wait = 1 + (1 - rush * .55) * (lerp(.54, 1.12, smooth(-.5, 3.2, sn)) - 1) * T.patience * w.patience * (input.y < 0 ? 1 + .72 * input.y : 1);      // stalling asks for the foam, so then the wave does not wait
     // The hollow stretch is about to end while you are still deep: the closing barrel blows you out of it, rather than burying you
     this.spat = this.tubed && this.state === 'ride' && !w.closing && (this.spat || this.tubeT > .5 && w.hollowS(0) < Math.min(.92, this.tubeH - .1) && w.hollowS(this.s) > .4); this.tubeH = this.tubed ? Math.max(this.tubeH || 0, w.hollowS(0)) : 0;      // only once the section is past its best: not every barrel is a perfect one
-    this.clear += dt; { const goal = w.spot.peel * T.peel * w.pace(w.broke + 2) * (w.closing ? 1 : this.again ? 1.12 : live && this.clear < 1.4 && w.shutAt - w.broke < w.spot.peel * 1.6 ? .3 : this.spat ? .12 : this.tubed ? 1 : live ? lerp(Math.max(.15, wait), 1.03, smooth(.4, .8, w.hollowS(this.s)) * (input.y < 0 ? 1 : .3)) : 1); w.peel += (goal - w.peel) * Math.min(1, dt * 4); }      // eased, or the break would lurch toward the surfer
+    this.clear += dt; { const goal = w.spot.peel * T.peel * w.pace(w.broke + 2) * (w.closing ? 1 : this.again ? 1.12 : live && this.clear < 1.4 && w.gone(this.s) < w.spot.peel * 1.6 ? .3 : this.spat ? .12 : this.tubed ? 1 : live ? lerp(Math.max(.15, wait), 1.03, smooth(.4, .8, w.hollowS(this.s)) * (input.y < 0 ? 1 : .3)) : 1); w.peel += (goal - w.peel) * Math.min(1, dt * 4); }      // eased, or the break would lurch toward the surfer
     if (w.closing && this.state === 'out') this.runOut();
     if (released && live && this.beat && this.held > .06) { const good = this.held > .2 && this.held < .95; this.beats = good ? this.beats + 1 : 0; this.emit('pump', { good, late: this.held >= .95 }); }
     w.broke += w.peel * dt;
@@ -281,8 +281,8 @@ export class Ride {
     const room = c.kind === 'cut' ? .6 : c.kind === 'air' || c.sign ? -9 : 0;
     if (!c.sign && this.wave.sn(this.s) < room && (c.wait = (c.wait || 0) + dt) < 2.6 && !(this.wave.up > .1)) { c.t -= dt; this.v += Math.max(0, this.wave.peel * 1.25 - this.v) * dt * .8; return clamp((this.head - clamp((.5 - this.u) * 1.6, -.35, .35)) * 3, -1, 1); }
     // Asked for early at the end section: stay in front of it, and go up in time to meet the lip
-    if (this.wave.up > .1 && c.kind !== 'cut' && this.wave.shutAt - this.wave.broke > this.wave.spot.peel * .85) { c.t -= dt; this.v += Math.max(0, this.wave.peel * 1.15 - this.v) * dt; return clamp((this.head - clamp((.42 - this.u) * 1.6, -.5, .35)) * 3, -1, 1); }
-    if (this.wave.up > .1 && !this.tubed) { if (c.low && this.wave.shutAt - this.wave.broke < this.wave.spot.peel * 1.3) c.low = false; if (!c.turning) this.v += Math.max(0, 10 - this.v) * dt * 2.5; }      // the end section does not wait
+    if (this.wave.up > .1 && c.kind !== 'cut' && this.wave.gone(this.s) > this.wave.spot.peel * .85) { c.t -= dt; this.v += Math.max(0, this.wave.peel * 1.15 - this.v) * dt; return clamp((this.head - clamp((.42 - this.u) * 1.6, -.5, .35)) * 3, -1, 1); }
+    if (this.wave.up > .1 && !this.tubed) { if (c.low && this.wave.gone(this.s) < this.wave.spot.peel * 1.3) c.low = false; if (!c.turning) this.v += Math.max(0, 10 - this.v) * dt * 2.5; }      // the end section does not wait
     if (c.low) { if (this.u < .46) c.low = false; return clamp((this.head + .8) * 3, -1, 1); }
     if (this.u > m.at && this.head > .3 || c.kind === 'cut' && (this.u > .5 && this.head > .12 || this.u > .7)) { c.turning = true; c.t = 0; if (c.sign) this.spend(); if (c.whirl) this.whirlNow(c.kind); return 1; }
     return clamp((this.head - m.up) * 3, -1, 1);
@@ -322,7 +322,7 @@ export class Ride {
   }
   // Out past the line where the lip is about to land, or getting there before it does
   // Pointing at the beach is what counts: with the nose down and some speed there is still a gap under the falling curtain.
-  smash() { this.award('Close-out hit', 3.2, clamp((this.arc?.v || this.v) / 11, .7, 1.35), 'Last section'); this.call = null; this.foamy = true; this.spray = 1; this.finish('You smashed the end section and rode the foam in'); return true; }
+  smash() { this.award('Close-out hit', 3.2, clamp((this.arc?.v || this.v) / 11, .7, 1.35), 'Last section'); this.call = null; this.foamy = true; this.spray = 1; this.finish('You smashed the end section'); return true; }
   infront() { const w = this.wave, H = w.H, h = w.hollowS(0), t = Math.sqrt(2 * H / G); if (this.course < -.55 && this.v > 4.5) return true; return this.pos[0] - Math.sin(this.course) * this.v * t > lipAt(-1.7, 1, h)[0] * H + .3; }
   // Water is solid. Where the wall or the lip hangs over the surfer, the body leans out and gets down until it fits underneath.
   // duck: how far it tips toward the beach, shove: how far it is held off the wall, squash: no room at all.
@@ -355,7 +355,7 @@ export class Ride {
     let x = clamp(input.x, -1, 1), y = clamp(input.y, -1, 1); if (input.call) this.ask(input.call); if (this.archT > 0) { this.call = null; this.popT = 0; x *= .3; input = { ...input, x, call: '' }; released = false; } const pull = !this.call && y < -.5 && !w.closing && (this.tubed || sn > -.5 && (h > .45 || w.hollowS(this.s + H * 2.5) > .6)); if (pull && Math.abs(x) < .4) x = 0;      // a thumb pulling down is never quite straight
     this.again = pull && !this.tubed && this.lastTube > .7 && this.clear > .12 && this.clear < 4 && h > .6;      // out of the barrel, and the wall is still hollow: hold back and it covers you again
     // Out of the barrel through the side, under the lip: hold the stick toward the beach. From deep inside you race forward first.
-    this.exitT = this.tubed && x > .55 ? this.exitT + dt : 0; const exit = this.tubed && x > .25 && (w.shutAt - w.broke < w.spot.peel * 3 || this.exitT > .7), near = sn > -1.1; this.leaving = exit && near;
+    this.exitT = this.tubed && x > .55 ? this.exitT + dt : 0; const exit = this.tubed && x > .25 && (w.gone(this.s) < w.spot.peel * 3 || this.exitT > .7), near = sn > -1.1; this.leaving = exit && near;
     if (exit) { if (near && this.infront()) { this.award('Doggy door', 1.8, clamp(this.v / 9, .7, 1.3)); this.foamy = true; return this.finish('Out through the doggy door'); } if (!near) y = 1; }
     { const on = this.tubed && this.tubeT > .25 && (input.act || this.handT > 0) && this.archT <= 0 && !exit && !this.spat && !w.closing; this.hand += clamp((on ? 1 : 0) - this.hand, -dt * 5, dt * 4); }      // a hand in the wall
     const asked = this.call; if (asked) { x = this.calling(dt, x); y = this.call?.kind === 'float' && sn > 1.4 && this.v > 7 ? -1 : Math.min(y, 0); } const turning = this.call?.turning && MOVES[this.call.kind];
@@ -394,7 +394,7 @@ export class Ride {
     if (this.u > .86 && !this.tubed && this.head > -.35) want = Math.min(want, lerp(want, -3.4 - this.v * .08, smooth(.86, .97, this.u)));  // the lip throws the nose down
     if (this.u < -.45 && this.head < .3 && Math.abs(this.head) < 1.9) want = Math.max(want, 1.7);     // flats: bring it back
     // About to close out: steering down means straight for the beach, not round into a cutback
-    if (x > .3 && !this.tubed && !turning && w.broke + w.spot.peel * 2 > w.shutAt && this.head > -1.9) want = clamp((-1.3 - this.head) * 5, -4.5, 3);
+    if (x > .3 && !this.tubed && !turning && w.gone(this.s) < w.spot.peel * 2 && this.head > -1.9) want = clamp((-1.3 - this.head) * 5, -4.5, 3);
     if (this.call?.home) want = this.call.want; else if (turning) { want = -turning.rate * (this.call.sign ? .74 : 1); this.revert -= turning.slide * dt; }
     // The end of a roundhouse: the lip or foam slings you out of the turn, down the line and in front of it again
     if (this.rideT - this.back < 2.6 && this.turn > 1 && this.head > -2.3 && this.head < -.3 && !this.sling) { this.sling = 1; this.emit('drive', { power: 2.4 }); this.spray = 1; }
@@ -429,7 +429,7 @@ export class Ride {
     if (y < 0) a += y * (pull ? 11 : 6.5) * smooth(3.5, 7, this.v); if (pull && !this.tubed && sn > -.3 && sn < 2) this.s -= dt * 1.5 * smooth(.45, .75, h);
     a -= T.drag * FEEL.drag * .042 * this.v * this.v;
     if (this.tubed) {                                                // in the tube you hold, creep forward or sink back
-      const hold = w.peel - .35 + (this.u - .43) * 1.6 + (y > 0 ? y * (exit || w.broke + w.spot.peel * 2.8 > w.shutAt ? 5.5 : 2.5) : y * 2 * lerp(.45, 1, smooth(-2.6, -1.2, sn)))
+      const hold = w.peel - .35 + (this.u - .43) * 1.6 + (y > 0 ? y * (exit || w.gone(this.s) < w.spot.peel * 2.8 ? 5.5 : 2.5) : y * 2 * lerp(.45, 1, smooth(-2.6, -1.2, sn)))
         + (y < .3 ? this.hand * lerp(.35, -1.9, smooth(-2.9, -2, sn)) : 0);      // the hand slows you softly, then holds you in the deep of it
       a = ((this.spat ? Math.max(hold, w.spot.peel * T.peel + 1.5) : hold) / Math.max(.6, along) - this.v) * 3;
     }

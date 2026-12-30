@@ -30,3 +30,4 @@
 - Scoring: `par` per spot in `SPOTS` (following the lights ends around 8 to 9, repeating one move around 4), and what one move is worth beyond `BIG` in ride.js counts less. Real waves last `STRETCH` times the listed seconds and never close out in the first `SURE` seconds.
 - End section: a warned close-out can be hit (`ending`, `smash` in ride.js) by asking for a turn or steering up. The arrows to the beach are only for the way out of a barrel. `endhit.mjs`.
 - The ring: a gold field is the move you are choosing, gold writing on dark is a move that fits.
+- Closing from the other end (`meets`, `meet`, `far`, `gone(s)` in wave.js): a second peak breaks back toward the surfer. `sn(s)` is then the distance to the nearer of the two lips, so all of the physics follows; water.js draws the far side as the same sheet turned round, cut where they meet. Ask `wave.gone(s)`, not `shutAt`, how long the wall at s still stands. `meet.cjs OUT W H [spots]`, `endhit.mjs`.

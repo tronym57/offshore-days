@@ -29,13 +29,14 @@ export function makeFoam(nPuff, nDrop, shade) {
     clear() { armed = false; spit = 0; for (const a of [...A, ...B]) { a.life = 0; } },
     // s-frame: things at rest in the world slide back at the peel speed
     update(wave, dt, cam) {
-      const H = wave.H, peel = wave.peel, XS = q => wave.xs(q), hol = q => wave.hollowS(wave.xs(q)), big = q => wave.size(wave.broke + wave.xs(q));
+      const H = wave.H, peel = wave.peel, far = wave.far / H, two = wave.twin && far < 30; let side = false;      // side: at the second peak, whose foam runs the other way
+      const XS = q => { if (two) q = Math.min(q, far / 2); return side ? far * H - q * H : wave.xs(q); }, hol = q => wave.hollowS(XS(q)), big = q => wave.size(wave.broke + XS(q));
       // Spit: as a tube pinches shut the trapped air blows out of the open end as mist
       const tube = hol(-2.2); if (tube > .7) armed = true; else if (armed && tube < .55) { armed = false; spit = .5; }
       if (spit > 0) { spit -= dt; for (let k = dt * 150; k > R(); k--) { const v = 9 + R() * 9; drop((-1.6 + R()) * H, (.25 + R() * .4) * H, (.75 + R() * .5) * H, .02 + R() * .04, peel + v, .5 + R() * 2.5, 1 + R() * 3, .4 + R() * .5); if (R() < .16) puff((-1.4 + R() * .6) * H, (.25 + R() * .35) * H, (.8 + R() * .4) * H, (.05 + R() * .09) * H, peel + v * .7, .6 + R(), 1.5 + R(), .35 + R() * .4); } }
       due += dt * nPuff / 1.05;
       while (due > 1) {
-        due--;
+        due--; side = two && R() < .5;
         const k = R(), sn = -Math.pow(k, 1.6) * 13 - .15, h = hol(sn), size = big(sn);
         if (R() < h * smooth(-5.4, -4.6, sn)) {                                       // tube: explosion where the lip lands
           const s2 = lerp(-1.75, -5, R()), a = lipReach(s2, h); if (a < .8) continue;
@@ -51,19 +52,19 @@ export function makeFoam(nPuff, nDrop, shade) {
       // The falling edge of the sheet tears into drops: the air holds them back while the sheet runs on (Thurey et al. 2007)
       const hang = Math.sqrt(2 * H / 9.81);
       for (let k = dt * 130 * T.drops; k > R(); k--) {
-        const sn = -.35 - R() * 4, h = hol(sn); if (R() > h * lipReach(sn, h)) continue;
+        side = two && R() < .5; const sn = -.35 - R() * 4, h = hol(sn); if (R() > h * lipReach(sn, h)) continue;
         const e = 1 - R() * R() * .35, t = lipAt(sn, e, h), fell = e * lipReach(sn, h) * hang;
         drop(XS(sn), t[1] * H * big(sn) + .05, t[0] * H + .12, .018 + R() * R() * .06, R() - .5, -9 * fell * (.45 + R() * .4) + R() * 1.2, 1.6 * H / hang * (.5 + R() * .4), .3 + R() * .4);
       }
       for (let k = dt * 40 * T.wind; k > R(); k--) {                                                             // wind blowing off the lip
-        const sn = R() * -1.7 + .5, h = hol(sn), t = lipAt(sn, 0, h);
-        drop(XS(sn), (t[1] + .06) * H * wave.size(wave.broke), t[0] * H, .02 + R() * .035, 0, 1.5 + R() * 1.5, -3 - R() * 3, .6 + R() * .5);
+        side = two && R() < .5; const sn = R() * -1.7 + .5, h = hol(sn), t = lipAt(sn, 0, h);
+        drop(XS(sn), (t[1] + .06) * H * big(sn), t[0] * H, .02 + R() * .035, 0, 1.5 + R() * 1.5, -3 - R() * 3, .6 + R() * .5);
       }
       // A fast section shows itself: the lip ahead starts to feather and crumble before the break gets there
       for (let k = dt * 70; k > R(); k--) { const x = (.6 + R() * 7) * H, sn = wave.sn(x); if (wave.pace(wave.broke + x) < 1.15 && !(wave.up > .25 && sn > -.3 && sn < 1.4)) continue; const h = wave.hollowS(x), t = lipAt(sn, 0, h), y = t[1] * H * wave.size(wave.broke + x); if (R() < .45) puff(x, y - .05, t[0] * H + .12, (.03 + R() * .05) * H, R() - .5, .7 + R() * 1.2, .8 + R(), .35 + R() * .35); else drop(x, y + .05, t[0] * H, .02 + R() * .04, 0, 1.5 + R() * 2, R() * 2 - 1, .4 + R() * .4); }
-      time += dt; { const step = CELL * H, per = Math.floor(nRoll / ROWS), first = Math.floor((wave.broke + Math.min(XS(-1.2), 7 * H)) / step);      // cells are fixed to the reef, so the foam does not slide along with the break
+      side = false; time += dt; { const step = CELL * H, per = Math.floor(nRoll / ROWS), first = Math.floor((wave.broke + Math.min(XS(-1.2), 7 * H)) / step), other = Math.floor((wave.broke + (far + 1.2) * H) / step), twin = two && far < 14;      // cells are fixed to the reef, so the foam does not slide along with the break
         for (let c = 0, i = 0; c < per; c++) for (let w = 0; w < ROWS; w++, i++) {
-          const id = first - c, key = id * 7 + w * 3.1, x = (id + h01(key) * .8) * step - wave.broke, sn = wave.sn(x), h = clamp(wave.hollowS(x)), size = wave.size(wave.broke + x), live = lerp(smooth(-1.3, -3, sn), smooth(-4.1, -5.4, sn), h) * smooth(CELL * per, CELL * per - 3.6, c * CELL) * smooth(.12, .5, size);
+          const half = twin && c & 1, id = half ? other + (c >> 1) : first - (twin ? c >> 1 : c), key = id * 7 + w * 3.1, x = (id + h01(key) * .8) * step - wave.broke, sn = wave.sn(x), h = clamp(wave.hollowS(x)), size = wave.size(wave.broke + x), live = lerp(smooth(-1.3, -3, sn), smooth(-4.1, -5.4, sn), h) * smooth(CELL * per, CELL * per - 3.6, c * CELL) * smooth(.12, .5, size);
           if (live < .03) { sc.setScalar(0); p.set(0, -50, 0); q.identity(); }
           else { const f = (time * (.62 + h01(key + 5) * .3) + h01(key + 9)) % 1, u = lerp(.92, -.02, Math.pow(f, .85)), at = face(sn, u, h), r = H * (.085 + h01(key + 2) * .10) * Math.sqrt(size) * live * Math.min(1, Math.sin(Math.PI * Math.min(1, f * 1.06)) * 1.7 + .02);
             p.set(x, Math.max(at[1] * H * size + r * .05, r * .3), at[0] * H + r * .15); const near = smooth(1.8 + r, 5 + r, p.distanceTo(cam)); sc.set(r * 1.25, r * .92, r).multiplyScalar(near); q.setFromAxisAngle(X, f * 5 + h01(key + 4) * 6); turn.setFromAxisAngle(AX[i & 15], h01(key + 7) * 6); q.multiply(turn); }

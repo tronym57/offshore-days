@@ -23,7 +23,7 @@ const VERT = `
 ${NOISE}
 uniform float uTime;
 attribute vec3 aB, aNB; attribute vec3 aInfo; attribute vec4 aArc;
-uniform sampler2D uCols; uniform float uH, uBroke;
+uniform sampler2D uCols; uniform float uH, uBroke, uDir;
 varying vec3 vP, vN; varying float vBand, vS, vArc, vTau, vHol;
 void main(){
   vec2 c = texelFetch(uCols, ivec2(int(aInfo.x + .5), 0), 0).rg, st = texelFetch(uCols, ivec2(int(aInfo.x + .5), 0), 0).ba;
@@ -31,21 +31,22 @@ void main(){
   // Whitewater is a tumbling heap, not a smooth slope: lumps that rise and collapse, bigger toward the top
   float sh = mix(smoothstep(-1.1, -3.4, position.x), smoothstep(-4.0, -5.8, position.x), c.r) * smoothstep(-.05, .35, aInfo.y) * (1. - smoothstep(2.9, 3.6, aInfo.y)) * smoothstep(-60., -20., position.x);
   if (sh > .01) { float wx = p.x + uBroke; vec2 lp = vec2(wx * .55, aInfo.y * 3.4 + uTime * 1.5); float lump = vnoise(lp) * .65 + vnoise(lp * 2.1 + 9.) * .35 - .42; p.y += lump * sh * uH * .42; p.z += lump * sh * uH * .34; p.y = max(p.y, .02); }
-  vN = mix(normal, aNB, c.r); vN.y /= max(c.g, .3); vN.x /= st.y;
+  vN = mix(normal, aNB, c.r); vN.y /= max(c.g, .3); vN.x *= uDir / st.y;
   vBand = aInfo.y; vS = position.x; vHol = clamp(c.r, 0., 1.); vArc = mix(aArc.x, aArc.y, c.r) * uH; vTau = mix(aArc.z, aArc.w, c.r) * uH; vP = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`;
 const FRAG = `
 uniform vec3 uSun, uHaze, uCam, uDeep, uMid, uLight, uGlowW, uLagoon, uSky, uFoamShade, uRider, uSunCol, uLit; uniform float uRain;
-uniform vec3 uFwd, uUp; uniform float uPush, uFlow, uRipOn, uChop; uniform sampler2D uRip; uniform vec4 uRipAt;
+uniform float uMeet; uniform vec3 uFwd, uUp; uniform float uPush, uFlow, uRipOn, uChop; uniform sampler2D uRip; uniform vec4 uRipAt;
 uniform float uLand, uCel, uTime, uLines, uGlint, uH, uAim; uniform vec3 uAimP; uniform float uBroke, uShadowR;
 varying vec3 vP, vN; varying float vBand, vS, vArc, vTau, vHol;
 ${NOISE}
 float wash(float e, float x){ float w = max(.085, fwidth(x) * 1.6); return smoothstep(e - w, e + w, x); }      // where two pools of paint meet and bleed
 float cut(float e, float x){ float w = max(fwidth(x), .004); return smoothstep(e - w, e + w, x); }
 void main(){
+  if (vS > uMeet + .03) discard;      // the other peak's side of the wall
   vec3 V = uCam - vP; float dist = length(V); V /= dist;
-  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  vec3 N = normalize(vN * vec3(smoothstep(-.2, 1.8, uMeet - vS), 1., 1.)); if (!gl_FrontFacing) N = -N;
   float x = vP.x + uBroke, a = vTau - uTime * uCel, z = vP.z / uH, hy = vP.y / uH;
   float near = 1. - smoothstep(18., 75., dist), px = length(fwidth(vP));
   bool wall = vBand > 0. && vBand < 2.; bool top = vBand >= 2. && vBand < 3.;
@@ -215,10 +216,13 @@ export function makeWater(quality) {
   const wear = shape => { let t = made.get(shape); if (!t) { M = buildTables(quality); made.set(shape, t = Object.assign([['position', M.a.pos, 3], ['aB', M.b.pos, 3], ['normal', normals(M.a.pos), 3], ['aNB', normals(M.b.pos), 3], ['aArc', arcs(M), 4]].map(([n, a, s]) => [n, new THREE.BufferAttribute(a, s)]), { M })); } M = t.M; for (const [n, a] of t) g.setAttribute(n, a); drawn = shape; };
   wear(drawn); attr('aInfo', info, 3); g.setIndex(idx);
   const data = new Float32Array(ns * 4), tex = new THREE.DataTexture(data, ns, 1, THREE.RGBAFormat, THREE.FloatType);
-  const U = { ...env, uCols: { value: tex }, uH: { value: 3 }, uLand: { value: 1.95 }, uBroke: { value: 0 }, uRider: { value: new THREE.Vector3() }, uShadowR: { value: .9 }, uTime: { value: 20 }, uCel: { value: 8 }, uLines: { value: 1 }, uGlint: { value: 1 }, uAim: { value: 0 }, uAimP: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uPush: { value: 0 }, uFlow: { value: 0 }, uRip: { value: null }, uRipAt: { value: new THREE.Vector4(0, 0, 1, 1) }, uRipOn: { value: 0 }, uChop: { value: 1 } };
+  const U = { ...env, uCols: { value: tex }, uH: { value: 3 }, uLand: { value: 1.95 }, uBroke: { value: 0 }, uDir: { value: 1 }, uMeet: { value: 1e6 }, uRider: { value: new THREE.Vector3() }, uShadowR: { value: .9 }, uTime: { value: 20 }, uCel: { value: 8 }, uLines: { value: 1 }, uGlint: { value: 1 }, uAim: { value: 0 }, uAimP: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uPush: { value: 0 }, uFlow: { value: 0 }, uRip: { value: null }, uRipAt: { value: new THREE.Vector4(0, 0, 1, 1) }, uRipOn: { value: 0 }, uChop: { value: 1 } };
   for (const n of ['uDeep', 'uMid', 'uLight', 'uGlowW', 'uLagoon', 'uSky', 'uFoamShade', 'uSunCol']) U[n] = { value: new THREE.Color() };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: U, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
+  // The second peak of a wave that closes from the other end: the same sheet, turned round, cut off where the two meet
+  const data2 = new Float32Array(ns * 4), tex2 = new THREE.DataTexture(data2, ns, 1, THREE.RGBAFormat, THREE.FloatType), twin = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uCols: { value: tex2 }, uDir: { value: -1 } }, side: THREE.DoubleSide }));
+  twin.frustumCulled = false; twin.visible = false; mesh.add(twin);
   return {
     mesh, U,
     // Which bit of water lies here: its place along the way the water travels (the shader's a), for a point on or behind the wall
@@ -237,6 +241,8 @@ export function makeWater(quality) {
       U.uH.value = wave.H; U.uCel.value = celerity(wave.H); U.uBroke.value = wave.broke;
       for (let i = 0; i < ns; i++) { const s = wave.xs(M.S[i]), x = wave.broke + s; data[i * 4] = wave.hollow(x); data[i * 4 + 1] = wave.size(x); data[i * 4 + 2] = s; data[i * 4 + 3] = Math.max(1, (wave.xs(M.S[i] + .1) - wave.xs(M.S[i] - .1)) / (.2 * wave.H)); }
       tex.needsUpdate = true;
+      if (twin.visible = wave.twin) { const F = wave.far; for (let i = 0; i < ns; i++) { const s = F - M.S[i] * wave.H, x = wave.broke + s; data2[i * 4] = wave.hollow(x); data2[i * 4 + 1] = wave.size(x); data2[i * 4 + 2] = s; data2[i * 4 + 3] = 1; } tex2.needsUpdate = true; }
+      U.uMeet.value = twin.visible ? wave.far / 2 / wave.H : 1e6;
     },
   };
 }

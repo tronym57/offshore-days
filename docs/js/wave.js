@@ -183,7 +183,7 @@ export function buildTables(quality = 1) {
 }
 
 // What a stretch of reef does to the wave: how hollow, how tall, how fast it peels.
-const KINDS = { fat: [-.3, .74, .8], wall: [.1, 1, 1], bowl: [.36, 1.17, .98], steep: [.47, 1.14, 1.08], race: [.3, 1.03, 1.3], cup: [.94, 1, 1.05], barrel: [1, 1.08, 1.02], slab: [1.12, 1.18, 1], close: [.85, 1.2, 1.05] };      // close: the whole wall comes down at once
+const KINDS = { fat: [-.3, .74, .8], wall: [.1, 1, 1], bowl: [.36, 1.17, .98], steep: [.47, 1.14, 1.08], race: [.3, 1.03, 1.3], cup: [.94, 1, 1.05], barrel: [1, 1.08, 1.02], slab: [1.12, 1.18, 1], close: [.85, 1.2, 1.05], meet: [.46, 1.2, 1.02] };      // close: the whole wall comes down at once
 // The breaks. sections: [seconds, kind, chance, name] stretches of reef the wave passes over, or [seconds, hollowness] for an even one.
 // real: sections come in their true order, each only as often as its chance, and a 'close' is the end of that wave.
 // chop: how rough the wind leaves the water. H metres, peel m/s, shape: its cross-section, side: the way it breaks.
@@ -240,6 +240,7 @@ export const going = (spot, right) => spot.other && right !== (spot.side === 'ri
 export const LEAD = 2.2;      // seconds of paddling more on a peak, to choose a side
 
 const STRETCH = 1.4, SURE = 9;      // real waves: how much longer than the listed seconds, and how many seconds of wall you get before one may close out
+const MEETS = .55, EXTRA = .3, BACK = .75;      // how many close-outs come from the other end, how many waves without one end that way too, and how fast that end runs, against the near one
 const EDGE = .12, SPAN = 1.3, LONG = 7;      // a close-out draws the last bit of wall before the lip out to this many times its length
 // One wave of a set: the same break, but its sections come in a new order and length every time.
 export class Wave {
@@ -257,21 +258,32 @@ export class Wave {
       const len = h === 'close' ? 85 : sec * spot.peel * (spot.real ? 1 : .85 + rand() * .3) * T.length, k = KINDS[h] || [h, 1, 1], tall = KINDS[h] ? k[1] * (.96 + rand() * .08) : 1;
       this.keys.push([x, k[0], tall, k[2], h], [x + len * .7, k[0], tall, k[2], h]); x += len;
     }
-    this.end = x;
+    this.end = x; this.meets = false;
+    // Some close-outs come from the other end: a second peak down the line breaks back toward you, and the wall in between runs out where the two meet
+    if (spot.real) { const last = list[list.length - 1][1]; if (this.shutAt < Infinity ? rand() < MEETS : last !== 'fat' && x - this.keys[0][0] >= SURE * spot.peel && rand() < EXTRA) this.meet(this.shutAt < Infinity ? this.shutAt : x); }
   }
+  meet(x) {
+    this.meets = true; this.shutAt = x; this.keys = this.keys.filter(q => q[0] < x - 1.2 * this.spot.peel); const q = this.keys[this.keys.length - 1], k = KINDS.meet;
+    this.keys.push([x - 1.2 * this.spot.peel, ...q.slice(1)], [x, k[0], k[1], k[2], 'close'], [x + 300, k[0], k[1], k[2], 'close']); this.end = x + 85;
+  }
+  // Where the second peak stands, in s. Far off it is still only a hump, so it sits further away than it will break
+  get far() { const left = (this.shutAt - this.broke) / this.spot.peel; return Math.max(-13 * this.H, (1 + BACK) * left * this.spot.peel + 20 * this.H * smooth(4, 9, left)); }
+  get twin() { return this.meets && this.far < 80 * this.H; }
+  // Metres the break still has to go before the wall at s comes down
+  gone(s) { return this.meets ? Math.min(this.shutAt - this.broke, (this.far - s) / (1 + BACK)) : this.shutAt - this.broke; }
   use() { W = this.shape; }      // the tables above now describe this break
   hollow(x) { return clamp(this.reef(x) + T.hollow, -.35, 1.15); }
   // A close-out does not race along the wall. The section ahead stands up along its whole length, feathers, and then comes down
   // in one piece. up: 0..1 how far it has stood up, down: how far it has fallen since, in the same units as s.
   tick(dt) {
-    if (this.shutAt === Infinity) return; const left = (this.shutAt - this.broke) / this.spot.peel; this.up = Math.max(this.up, smooth(2.4, .3, left));
-    if (left <= 0) this.down = Math.min(14, this.down + dt * 1.75 / Math.sqrt(2 * this.H / G));      // the lip needs as long to land as anything needs to fall that far
+    if (this.shutAt === Infinity) return; const left = this.gone(1.5 * this.H) / this.spot.peel; this.up = Math.max(this.up, smooth(2.4, .3, left));
+    if (left <= 0 && !this.meets) this.down = Math.min(14, this.down + dt * 1.75 / Math.sqrt(2 * this.H / G));      // the lip needs as long to land as anything needs to fall that far
   }
   // Which slice of the wave stands s metres along it (in wave heights), and the other way round. The same thing until a close-out.
-  sn(s) { let q = s / this.H; if (this.up > 0) { const k = 1 + this.up * (LONG - 1), d = q - EDGE; if (d > 0) q = EDGE + (d < SPAN * k ? d / k : d - SPAN * (k - 1)); } return q - this.down; }
-  xs(q) { q += this.down; if (this.up > 0) { const k = 1 + this.up * (LONG - 1), d = q - EDGE; if (d > 0) q = EDGE + (d < SPAN ? d * k : d + SPAN * (k - 1)); } return q * this.H; }
+  sn(s) { let q = s / this.H; if (this.meets) return Math.min(q, this.far / this.H - q); if (this.up > 0) { const k = 1 + this.up * (LONG - 1), d = q - EDGE; if (d > 0) q = EDGE + (d < SPAN * k ? d / k : d - SPAN * (k - 1)); } return q - this.down; }
+  xs(q) { if (this.meets) return q * this.H; q += this.down; if (this.up > 0) { const k = 1 + this.up * (LONG - 1), d = q - EDGE; if (d > 0) q = EDGE + (d < SPAN ? d * k : d + SPAN * (k - 1)); } return q * this.H; }
   name(x) { let n = ''; for (const q of this.names) if (q[0] <= x) n = q[1]; return n; }
-  get closing() { return this.broke + 2 > this.shutAt; }
+  get closing() { if (this.meets) return this.far < 4 * this.H; return this.broke + 2 > this.shutAt; }
   reef(x) { return this.at(x, 1); }
   pace(x) { return this.at(x, 3); }
   kind(x) { let k = this.keys[0]; for (const q of this.keys) if (q[0] <= x) k = q; return typeof k[4] === 'string' ? k[4] : ''; }

@@ -420,11 +420,13 @@ function pop(text, pts, big, fit) {
 // The line so far, above the name of the move that was just added to it
 function lineSaid(e) { const L = ride.line?.names || [], n = L.length; if (/^Too /.test(e.note) || n < 2 || L.at(-1) !== e.name) return e.note; return (n > 3 ? '… ' : '') + L.slice(-3, -1).join(' + ') + ' +'; }
 // The next stretch of wave, as a sign standing on it: what it is, and the turns that suit it. It comes to you as the wave does.
-const DO = { photo: ['Photo: big move', []], tube: ['Photo: get barrelled', []], spray: ['Spray them', ['snap']], buoy: ['Fly over it', ['air']] };
+const DO = { photo: ['Photo: big move', []], tube: ['Photo: get barrelled', []], spray: ['Spray them', ['snap']], buoy: ['Fly over it', ['air']], end: ['End section', ['lip']] };
+// The peak that comes from the other end: named from far off, so there is time to line it up
+const endAhead = () => wave.meets && !ride.call && wave.gone(ride.s) < wave.spot.peel * 4 && wave.gone(ride.s) > wave.spot.peel * .8 ? { x: wave.broke + wave.far, kind: 'end', t: 1, end: true } : null;
 const nextThing = () => { let best = null; for (const g of goals) if (!g.done) for (const t of g.things || []) if (!t.hit && t.kind !== 'word') { const d = away(t, ride); if (d > wave.peel * .35 && d < wave.peel * AHEAD && (!best || t.x < best.x)) best = { x: t.x, kind: t.kind, t }; } return best; };
 const AHEAD = 2.6, nextV = new THREE.Vector3(); let nextK = '';
 function sign() {
-  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextThing() || nextSection(wave, x) : null, on = !!N && (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * (N.t ? .35 : .25) && (N.t || !!SECTION[N.kind]);
+  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextThing() || endAhead() || nextSection(wave, x) : null, on = !!N && (N.end || (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * (N.t ? .35 : .25) && (N.t || !!SECTION[N.kind]));
   const show = on && !$('pops').querySelector('.big'); box.classList.toggle('on', show); if (!show) return;
   const used = {}, turns = N.t ? DO[N.kind][1] : fits(N.kind, 1, used, ride.v), k = N.kind + turns + flip; if (k !== nextK) { nextK = k; box.firstElementChild.textContent = N.t ? DO[N.kind][0] : SECTION[N.kind]; box.lastElementChild.innerHTML = turns.map(t => icon(t, flip, 24)).join(''); }
   const s = N.t ? N.x - wave.broke : N.x - wave.broke + wave.peel * .35, p = ride.point(s, .98); nextV.set(s, p[1], p[0]).project(camera); const w = box.offsetWidth / 2 + 10, sx = (flip ? 1 - nextV.x : nextV.x + 1) / 2 * innerWidth, behind = nextV.z > 1, W = innerWidth, low = viewH < 521, top = low ? 148 : Math.max(viewH * .36, 264), bot = low ? 172 : Math.max(viewH * .5, 270);
@@ -458,11 +460,11 @@ function onEvent(kind, e) {
 
 // --- coaching: one line at a time, only while someone is still learning ---
 // How much of the warning is left before the whole wall comes down, 1..0. Nothing while it is not about to.
-const shutting = () => { if (ride.state !== 'ride' || ride.foamy) return 0; const left = (wave.shutAt - wave.broke) / Math.max(2, wave.peel), all = ride.tubed ? 3 : 2.4; if (left >= all && !wave.warned) return 0; return wave.warned = clamp(Math.min(left / all, wave.warned || 1), .01, 1); }, deepIn = () => ride.tubed && wave.sn(ride.s) < -.85;
+const shutting = () => { if (ride.state !== 'ride' || ride.foamy) return 0; const left = wave.gone(ride.s) / Math.max(2, wave.peel), all = ride.tubed ? 3 : 2.4; if (left >= all && !wave.warned) return 0; return wave.warned = clamp(Math.min(left / all, wave.warned || 1), .01, 1); }, deepIn = () => ride.tubed && wave.sn(ride.s) < -.85;
 function coach() {
   const shut = shutting(), tip = $('tip'), stick = $('stick'), warn = shut > 0 && !task?.lesson; tip.classList.toggle('warn', warn || ride.state === 'wipe'); if (warn !== shown.warn) { shown.warn = warn; } if (!task?.lesson && (warn && ride.tubed) !== shown.need) stick.classList.toggle('need', shown.need = warn && ride.tubed);
   if (warn || ride.state === 'wipe' && !task?.lesson) {
-    const t = !warn ? ride.why : ride.tubed || task ? `Closing out! Steer ${flip ? 'left' : 'right'}` : ride.call ? 'Go for it!' : `End section! ${body.classList.contains('touch') ? 'Choose Re-entry' : 'Press X'} and hit it`;
+    const t = !warn ? ride.why : ride.tubed || task ? `Closing out! Steer ${flip ? 'left' : 'right'}` : ride.call ? 'Go for it!'  : `${wave.meets ? 'It closes from the other end!' : 'End section!'} ${body.classList.contains('touch') ? 'Choose Re-entry' : 'Press X'} and hit it`;
     if (warn) { tip.style.setProperty('--left', shut.toFixed(3)); stick.style.setProperty('--nx', flip ? -1 : 1); stick.style.setProperty('--ny', 0); } else tip.style.setProperty('--left', 0);
     if (t !== shown.tip) { shown.tip = t; tipT = clock; tip.textContent = t; } tip.classList.add('on'); return;
   }
