@@ -262,6 +262,9 @@ export class Ride {
     if (c.kind === 'float' && !c.low) { const near = this.wave.sn(this.s) < 2; return clamp((this.head - (near ? .75 : clamp((.62 - this.u) * 2.5, -.4, .4))) * 3, -1, 1); }      // wait high on the wall for the lip to come, then up onto it
     if (c.sign && c.kind === 'air' && this.u > .3) this.v += dt * 2.2;      // you are in full flow: the speed is there
     if (c.turning) { if (c.sign) { this.laidT = .3; this.spray = 1; } if (this.head < (c.sign ? -1.45 : m.end)) { if (c.kind === 'cut' && this.wave.sn(this.s) > .7 && !this.wave.closing) { c.home = 1; c.t = 0; return this.homeward(dt, c, 0); } this.call = null; return x; } return 1; }
+    // Asked for beside the foam, where there is no wall to turn on: run out in front first, and turn where it works
+    const room = c.kind === 'cut' ? .6 : c.kind === 'air' || c.sign ? -9 : 0;
+    if (!c.sign && this.wave.sn(this.s) < room && (c.wait = (c.wait || 0) + dt) < 2.6 && !this.wave.closing) { c.t -= dt; this.v += Math.max(0, this.wave.peel * 1.25 - this.v) * dt * .8; return clamp((this.head - clamp((.5 - this.u) * 1.6, -.35, .35)) * 3, -1, 1); }
     if (c.low) { if (this.u < .46) c.low = false; return clamp((this.head + .8) * 3, -1, 1); }
     if (this.u > m.at && this.head > .3 || c.kind === 'cut' && (this.u > .5 && this.head > .12 || this.u > .7)) { c.turning = true; c.t = 0; if (c.sign) this.spend(); if (c.whirl) this.whirlNow(c.kind); return 1; }
     return clamp((this.head - m.up) * 3, -1, 1);
