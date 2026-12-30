@@ -26,3 +26,7 @@
 - Buttons: symbols and ring in `wheel.js`, sizes and either hand in Settings, Controls (`layOut` in main.js, `--k` and `--m` in style.css), clicks in `audio.tick`. `buttons.cjs OUT W H [spot]` checks lights, sizes, both hands and that nothing overlaps.
 - Close-outs: the chance per section is in `SPOTS`, never two in a row (`shutLast` in main.js). The ride only ends once the lip has landed (`LANDS` in ride.js). Anyone who steers for the beach after the warning stays on their feet: `door.mjs`.
 - The buttons and words are kept with every remembered picture (`boxes`, drawn by `paint` in tape.js), so a report shows them.
+- Things on the wave (`things.js` says where and when they count, `props.js` draws them): photographer, friends to spray, buoy, letters S U R F. Only for goals still open (`thing` in `GOALS`). A photo ends up on the result card (`takeShot` in main.js). `things.cjs OUT W H [spot:kind,…]`.
+- Scoring: `par` per spot in `SPOTS` (following the lights ends around 8 to 9, repeating one move around 4), and what one move is worth beyond `BIG` in ride.js counts less. Real waves last `STRETCH` times the listed seconds and never close out in the first `SURE` seconds.
+- End section: a warned close-out can be hit (`ending`, `smash` in ride.js) by asking for a turn or steering up. The arrows to the beach are only for the way out of a barrel. `endhit.mjs`.
+- The ring: a gold field is the move you are choosing, gold writing on dark is a move that fits.

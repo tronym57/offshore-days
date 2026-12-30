@@ -1,6 +1,6 @@
 // The moves you can ask for, in a ring round the Legs button. At rest only the one or two that suit the wave ahead are there, lit.
 // Under the thumb all eight come up, always in the same places, and what the thumb points at stands large above the ring, where no thumb covers it.
-export const WHEEL = ['lip', 'air', 'snap', 'lay', 'spin', 'cut', 'carve', 'float'];      // clockwise from the top, on a wave that breaks to the left
+export const WHEEL = ['air', 'lip', 'snap', 'lay', 'spin', 'cut', 'carve', 'float'];      // clockwise from the top, on a wave that breaks to the left
 export const NAMES = { lip: 'Re-entry', air: 'Air', snap: 'Snap', lay: 'Layback', spin: '360', cut: 'Cutback', carve: 'Carve', float: 'Floater' };
 const HOLDS = ['lip', 'snap', 'air', 'carve'];      // in the air: the four grabs
 // The line each move draws on the water, on a wave that breaks to the left: you come from the right. 24 by 24.
@@ -21,9 +21,10 @@ export function makeWheel(root, grabs) {
     const key = [flip, up, hot, lit, open, far, fit].join(); if (key === was) return; was = key;
     root.classList.toggle('open', !!open); root.dataset.hot = hot || ''; root.dataset.fit = fit.join(' '); name.textContent = hot ? up ? grabs[hot] : far && hot === 'cut' ? 'Roundhouse' : NAMES[hot] : ''; name.classList.toggle('on', !!hot);
     const L = up ? HOLDS : WHEEL, n = L.length, w = Math.PI / n, gap = .03; let s = '';
-    L.forEach((k, i) => { const m = (flip ? -1 : 1) * i * 2 * w, a = m - w + gap, b = m + w - gap, x = C + Math.sin(m) * RL, y = C - Math.cos(m) * RL, on = k === hot, good = k === lit || !up && !hot && fit.includes(k) || !up && open && fit.includes(k);
+    // In the slanting fields the name goes where the field is widest, next to the middle
+    L.forEach((k, i) => { const m = (flip ? -1 : 1) * i * 2 * w, a = m - w + gap, b = m + w - gap, x = C + Math.sin(m) * RL, y = C - Math.cos(m) * RL - (!up && Math.cos(m) < -.9 ? 5 : 0), sx = Math.sign(Math.sin(m)), sy = -Math.sign(Math.cos(m)), slant = !up && Math.abs(Math.sin(m) * Math.cos(m)) > .3, on = k === hot, good = k === lit || !up && !hot && fit.includes(k) || !up && open && fit.includes(k);
       s += `<g class="${on ? 'on ' : ''}${good ? 'fit' : ''}" data-k="${k}"><path class="seg" d="M${q(a, R0)}L${q(a, R1)}A${R1} ${R1} 0 0 1 ${q(b, R1)}L${q(b, R0)}A${R0} ${R0} 0 0 0 ${q(a, R0)}Z"/><path class="tick" d="M${q(m - .12, 62)}A62 62 0 0 1 ${q(m + .12, 62)}"/>`
-        + (up ? '' : `<path class="line" d="${LINES[k]}" transform="translate(${(x - 11 * (flip ? -1 : 1)).toFixed(1)} ${(y - 18).toFixed(1)}) scale(${flip ? -.92 : .92} .92)"/>`) + `<text x="${x.toFixed(1)}" y="${(y + (up ? 5 : 17)).toFixed(1)}" text-anchor="middle"${up ? ' style="font-size:12.5px"' : ''}>${up ? grabs[k] : NAMES[k]}</text></g>`; });
+        + (up ? '' : `<path class="line" d="${LINES[k]}" transform="translate(${((slant ? C + sx * 51 : x) - 11 * (flip ? -1 : 1)).toFixed(1)} ${(slant ? C + sy * 76 - 11 : y - 18).toFixed(1)}) scale(${flip ? -.92 : .92} .92)"/>`) + `<text x="${(slant ? C + sx * 60 : x).toFixed(1)}" y="${(slant ? C + sy * 53 + 4.5 : y + (up ? 5 : 17)).toFixed(1)}" text-anchor="middle"${up ? ' style="font-size:12.5px"' : ''}>${up ? grabs[k] : NAMES[k]}</text></g>`; });
     svg.innerHTML = s;
   };
 }

@@ -8,6 +8,7 @@ export const moveOf = n => /utback/.test(n) ? 'cut' : /Floater/.test(n) ? 'float
 export function rate(move, kind, sn) {
   if (!SAID[move]) return [move && kind === 'wall' && sn < FAR ? 1 : 0, ''];
   if (move === 'cut') return sn > FAR || kind === 'fat' ? [1, ''] : sn < .7 ? [-1, 'Too close to the curl for a cutback'] : kind === 'race' ? [-1, 'Too fast a section for a cutback'] : [0, ''];
+  if (kind === 'close' && TOP.includes(move)) return [1, ''];
   if (sn > FAR) return [-1, `Too far out for ${SAID[move]}`];
   if (kind === 'fat') return [-1, `Too flat for ${SAID[move]}`];
   if (kind === 'race') return move === 'float' ? [1, ''] : move === 'lay' ? [-1, 'Too fast a section for a layback'] : [0, ''];

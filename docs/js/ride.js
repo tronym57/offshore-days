@@ -60,8 +60,10 @@ export class Ride {
 
   // --- judging -------------------------------------------------------------
   // What suits the wave where a turn asked for now would come
-  get fits() { const w = this.wave; if (this.state !== 'ride' || this.tubed || w.closing) return []; const used = {}; for (const m of this.moves) { const k = moveOf(m.name); used[k] = (used[k] || 0) + 1; } return fits(w.kind(w.broke + this.s + w.peel * .7), w.sn(this.s), used, this.v); }
-  look() { const w = this.wave; return [w.kind(w.broke + this.s), w.sn(this.s)]; }
+  get fits() { const w = this.wave; if (this.state !== 'ride' || this.tubed) return []; if (this.ending) return ['lip']; if (w.closing) return []; const used = {}; for (const m of this.moves) { const k = moveOf(m.name); used[k] = (used[k] || 0) + 1; } return fits(w.kind(w.broke + this.s + w.peel * .7), w.sn(this.s), used, this.v); }
+  // The end section: the wall ahead is standing up to come down all at once, and there is still time to go and hit it
+  get ending() { const w = this.wave; return w.up > .1 && w.sn(this.s) > LANDS && this.state === 'ride' && !this.tubed; }
+  look() { const w = this.wave; return [w.up > .1 && !this.tubed ? 'close' : w.kind(w.broke + this.s), w.sn(this.s)]; }
   // The right turn for the section pays clearly more, the wrong one less, and says why. Whatever was lit when you chose it is right.
   suits(name, sign) {
     const k = moveOf(name); if (!k) return [0, '']; if (/^Roundhouse/.test(name)) return [this.cutFit || 0, ''];
@@ -71,8 +73,8 @@ export class Ride {
   award(name, base, quality = 1, note = '', more = {}) {
     const [fit, why] = this.suits(name, more.sign); quality *= fit > 0 ? T_FIT[1] : fit < 0 ? T_FIT[0] : 1; if (why) note = why; if (fit) more = { ...more, fit };
     const seen = this.moves.filter(m => m.name === name).length;
-    const pts = base * quality * Math.pow(.72, seen); this.points += pts; this.link(name, pts, base);
-    if (/Snap|Re-entry|Layback|Top turn/.test(name) && this.wave.up > .6) this.hitT = this.t;
+    const full = base * quality * Math.pow(.72, seen), pts = full > BIG ? BIG + (full - BIG) * .4 : full; this.points += pts; this.link(name, pts, base);
+    if (/Snap|Re-entry|Layback|Top turn/.test(name) && this.wave.up > .3) this.hitT = this.t;
     this.moves.push({ name, pts, ...more });
     this.emit('move', { name, pts, combo: this.combo, quality, note, ...more });
   }
@@ -277,7 +279,10 @@ export class Ride {
     if (c.turning) { if (c.sign) { this.laidT = .3; this.spray = 1; } if (this.head < (c.sign ? -1.45 : m.end)) { if (c.kind === 'cut' && this.wave.sn(this.s) > .7 && !this.wave.closing) { c.home = 1; c.t = 0; return this.homeward(dt, c, 0); } this.call = null; return x; } return 1; }
     // Asked for beside the foam, where there is no wall to turn on: run out in front first, and turn where it works
     const room = c.kind === 'cut' ? .6 : c.kind === 'air' || c.sign ? -9 : 0;
-    if (!c.sign && this.wave.sn(this.s) < room && (c.wait = (c.wait || 0) + dt) < 2.6 && !this.wave.closing) { c.t -= dt; this.v += Math.max(0, this.wave.peel * 1.25 - this.v) * dt * .8; return clamp((this.head - clamp((.5 - this.u) * 1.6, -.35, .35)) * 3, -1, 1); }
+    if (!c.sign && this.wave.sn(this.s) < room && (c.wait = (c.wait || 0) + dt) < 2.6 && !(this.wave.up > .1)) { c.t -= dt; this.v += Math.max(0, this.wave.peel * 1.25 - this.v) * dt * .8; return clamp((this.head - clamp((.5 - this.u) * 1.6, -.35, .35)) * 3, -1, 1); }
+    // Asked for early at the end section: stay in front of it, and go up in time to meet the lip
+    if (this.wave.up > .1 && c.kind !== 'cut' && this.wave.shutAt - this.wave.broke > this.wave.spot.peel * .85) { c.t -= dt; this.v += Math.max(0, this.wave.peel * 1.15 - this.v) * dt; return clamp((this.head - clamp((.42 - this.u) * 1.6, -.5, .35)) * 3, -1, 1); }
+    if (this.wave.up > .1 && !this.tubed) { if (c.low && this.wave.shutAt - this.wave.broke < this.wave.spot.peel * 1.3) c.low = false; if (!c.turning) this.v += Math.max(0, 10 - this.v) * dt * 2.5; }      // the end section does not wait
     if (c.low) { if (this.u < .46) c.low = false; return clamp((this.head + .8) * 3, -1, 1); }
     if (this.u > m.at && this.head > .3 || c.kind === 'cut' && (this.u > .5 && this.head > .12 || this.u > .7)) { c.turning = true; c.t = 0; if (c.sign) this.spend(); if (c.whirl) this.whirlNow(c.kind); return 1; }
     return clamp((this.head - m.up) * 3, -1, 1);
@@ -301,10 +306,14 @@ export class Ride {
   // let the whitewater push you in. Anything else ends under it.
   shut(dt, input, sn) {
     if (this.tubed) { if (sn < TUBE_LIMIT + .4) { this.wipe('The barrel closed out on you'); return true; } if (sn < -1.5 || !this.infront()) return false; }
+    // Going for it: whoever asked for a turn, or is steering up at the lip, gets the time until it lands, and the hit if they got up there
+    const goes = !this.tubed && (this.call ? this.call.kind !== 'cut' && !this.call.home : input.x < -.25 && this.head > -.3 && !this.arc?.done);
+    if (goes && sn > LANDS && !(this.call?.turning && this.head < -.4)) return false;
+    if (goes && this.u > .5) return this.smash();
     if (sn > .05 || sn > -.55 && this.u > .3 && this.head > .1 && !this.call) return false;      // still on the way up to the lip
     if (sn > -.8 && (this.call || this.turn < -1.2 && this.u > .55 && this.head > -.5)) return false;      // let the turn happen
-    const a = this.arc, turning = this.turn < -1.2 && this.u > .55 || this.t - (this.hitT ?? -9) < 1.7;
-    if (turning) { if (this.t - (this.hitT ?? -9) >= 1.7) this.award('Close-out hit', 2.4, clamp((a?.v || this.v) / 11, .6, 1.35), 'Last section'); this.foamy = true; this.finish('One last hit as it closed out'); return true; }
+    const a = this.arc, turning = this.turn < -1.2 && this.u > .55 || this.t - (this.hitT ?? -9) < 2.4;
+    if (turning) return this.smash();
     const door = this.tubed || this.clear < 2.5;      // straight out of the barrel, through the gap that is left before the curtain lands
     if (this.infront()) { if (door) this.award('Doggy door', 1.8, clamp(this.v / 9, .7, 1.3)); this.foamy = true; this.finish(door ? 'Out through the doggy door as it closed' : 'It closed out, and you rode the foam in'); return true; }
     if (sn > LANDS) return false;      // the lip is on its way down but has not landed: there is still time to turn for the beach
@@ -313,6 +322,7 @@ export class Ride {
   }
   // Out past the line where the lip is about to land, or getting there before it does
   // Pointing at the beach is what counts: with the nose down and some speed there is still a gap under the falling curtain.
+  smash() { this.award('Close-out hit', 3.2, clamp((this.arc?.v || this.v) / 11, .7, 1.35), 'Last section'); this.call = null; this.foamy = true; this.spray = 1; this.finish('You smashed the end section and rode the foam in'); return true; }
   infront() { const w = this.wave, H = w.H, h = w.hollowS(0), t = Math.sqrt(2 * H / G); if (this.course < -.55 && this.v > 4.5) return true; return this.pos[0] - Math.sin(this.course) * this.v * t > lipAt(-1.7, 1, h)[0] * H + .3; }
   // Water is solid. Where the wall or the lip hangs over the surfer, the body leans out and gets down until it fits underneath.
   // duck: how far it tips toward the beach, shove: how far it is held off the wall, squash: no room at all.
@@ -464,7 +474,7 @@ export class Ride {
 
     this.dip = Math.min(this.dip, this.u); this.trackArc(dt);
     // Too deep: there is no wall left to turn on, so the whitewater takes you in the middle of the turn instead of afterwards
-    if (this.arc && this.arc.dir < 0 && this.arc.hi > .55 && this.arc.swing < -.85 && this.arc.s < DEEP * H && sn < DEEP && !covered && this.t - (this.climbed ?? -9) > 1.8) return this.wipe('Too deep for that turn. The whitewater got you');
+    if (this.arc && this.arc.dir < 0 && this.arc.hi > .55 && this.arc.swing < -.85 && this.arc.s < DEEP * H && sn < DEEP && !covered && !(w.up > .1) && this.t - (this.climbed ?? -9) > 1.8) return this.wipe('Too deep for that turn. The whitewater got you');
     const power = Math.abs(this.turn) * this.v / 26;
     if (Math.abs(x) > .25 && !this.tubed) this.spray = Math.max(this.spray, clamp(power * (this.u > .7 ? 1.4 : .8) * lerp(.6, 1.35, this.u > .6 ? this.crit : .5)));
     this.crouch = clamp(this.comp + this.give, -.04, 1);
@@ -561,6 +571,7 @@ export const SIGNS = {
 };
 export const signOf = who => Object.keys(SIGNS).find(k => SIGNS[k].who === who) || '';
 export const GRABS = { snap: 'Indy', lip: 'Method', carve: 'Stalefish', air: 'Mute' };
+const BIG = 3;      // what one move is worth beyond this counts less: no single trick makes a perfect wave
 const LANDS = -1.15, TUBE_LIMIT = -4.1, DEEP = -.62;
 // up: how steeply to climb, at: how high to start turning, rate: how fast, slide: how far the tail lets go, end: where the nose points when it is done
 const MOVES = { snap: { up: .95, at: .66, rate: 5.2, slide: 2.6, end: -.95 }, lip: { up: 1.2, at: .92, rate: 4.4, slide: 0, end: -1.1 }, carve: { up: .75, at: .6, rate: 2.5, slide: 0, end: -1.45 },

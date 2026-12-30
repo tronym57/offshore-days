@@ -24,6 +24,8 @@ import { clear as clearLine, above as waterAt } from './sight.js';
 import { makeWheel, pointed, icon, NAMES } from './wheel.js';
 import { SECTION, nextSection, fits } from './section.js';
 import { makeAudio } from './audio.js';
+import { makeProps } from './props.js';
+import { away } from './things.js';
 
 const $ = id => document.getElementById(id), body = document.body;
 const phone = matchMedia('(pointer: coarse)').matches, HEAT = 4;
@@ -39,7 +41,7 @@ const PIXELS = 'offshore-pixels', most = Math.min(devicePixelRatio || 1, phone ?
 let ratio = known ?? most;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 4200);
 const water = makeWater(phone ? .75 : 1), wake = makeWake(phone ? 60 : 84), spray = makeSpray(phone ? 36 : 44, phone ? 8 : 11); scene.add(spray.mesh); scene.add(water.mesh, wake.mesh);
-const ripple = makeRipple(renderer, water), draw = () => { ripple.run(); renderer.render(scene, camera); };
+const ripple = makeRipple(renderer, water), draw = () => { ripple.run(); renderer.render(scene, camera); if (snap) { snap = false; takeShot(); } };
 const foam = makeFoam(phone ? 150 : 300, phone ? 130 : 260, '#a9dff0'); scene.add(foam.puffs, foam.drops); const way = makeWay(); scene.add(way.mesh); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
 // Started from an iPhone's Home Screen, the page is told a height that leaves out the status bar it is drawn behind, which
 // left an empty strip at the bottom. There the screen itself says how high the picture is.
@@ -55,6 +57,7 @@ addEventListener('resize', resize); visualViewport?.addEventListener('resize', r
 
 // --- game state ---
 const input = makeInput($('stick'), $('knob'), $('act'), $('picks')), drawWheel = makeWheel($('picks'), GRABS), audio = makeAudio();
+let snap = false, shot = null; const props = makeProps(scene, thingDone);
 let mode = 'menu', paused = false, spot = store.get('spot', 'reef'), scenery, rider, wave, ride, bot, clock = 0, slow = 1, heat = [], taught = store.get('waves', 0), endT = 0;
 if (!SPOTS[spot]) spot = 'reef';
 load(store.get('tune', {}));
@@ -112,7 +115,7 @@ let shutLast = false;
 function newWave() {
   const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], chop: 0, sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); if (!l && mode === 'play') { for (let n = 0; shutLast && wave.shutAt < Infinity && n < 9; n++) wave = new Wave(going(SPOTS[spot], flip), Math.random, bothWays(SPOTS[spot]) ? LEAD : 0); shutLast = wave.shutAt < Infinity; }      // never two close-outs in a row
   ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true; endT = 0; goals = l || mode !== 'play' ? [] : GOALS[spot].filter(g => !beaten[g.id]).map(g => new Goal(g)); if (mode === 'play') news = [];
-  $('pops').replaceChildren(); shown = {};
+  $('pops').replaceChildren(); shown = {}; props.clear(); shot = null; snap = false;
 }
 function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } setSide(mode === 'learn' ? lessonSide() : sideFor(spot)); newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); if (mode === 'players') drawPlayers(); drawPlayer(); }
 function skipPaddle() { while (ride.state === 'paddle' || ride.state === 'popup') ride.step(1 / 60, bot.input(ride)); }
@@ -131,6 +134,17 @@ function reached(dt) {
 }
 // How far this wave got, for the ones that are still open and more than a yes or no
 function goalRows(id, live) { return GOALS[id].map(c => { const li = el('li', '', beaten[c.id] ? news.includes(c.id) && live ? 'done new' : 'done' : ''), g = live && goals.find(g => g.c === c); li.append(el('span', c.text)); if (g && !g.done && c.goal > 1 && g.best > 0) li.append(el('small', amount(c, Math.min(g.best, c.goal)))); li.prepend(el('i', beaten[c.id] ? '✓' : '')); if (beaten[c.id]) li.firstChild.setAttribute('aria-label', 'Done'); return li; }); }
+// Something on the wave has just been done: the photo is taken, a friend is soaked, a letter is yours
+function thingDone(t, x, y, z) {
+  if (mode !== 'play') return; if (t.kind === 'photo' || t.kind === 'tube') { snap ||= !shot; $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); audio.tick(true); }
+  if (t.kind === 'spray') { foam.burst(x, y + .8, z, phone ? 8 : 14, .5); audio.whoosh(.9); pop('Soaked!'); }
+  if (t.kind === 'word') { audio.chime(goals.flatMap(g => g.things || []).filter(q => q.kind === 'word' && q.hit).length + 1); const L = goals.flatMap(g => g.things || []).filter(q => q.kind === 'word'); if (L.some(q => !q.hit)) pop(L.map(q => q.hit ? 'SURF'[q.i] : '·').join(' ')); }
+}
+// The picture the photographer took: the surfer in the middle of it, kept until the next wave
+function takeShot() {
+  const c = $('shot'), g = c.getContext('2d'), W = canvas.width, H = canvas.height, p = rider.C.clone().project(camera), w = Math.min(W, H * .9), h = w * c.height / c.width, x = clamp((p.x + 1) / 2 * W - w / 2, 0, W - w), y = clamp((1 - p.y) / 2 * H - h * .64, 0, H - h);
+  g.save(); if (flip) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(canvas, x, y, w, h, 0, 0, c.width, c.height); g.restore(); shot = c;
+}
 function result() {
   if (task?.lesson) { if (!task.demo && ride.state === 'wipe') task.coach.fails++; struggling(); play(); return; }                          // practice never stops: straight onto the next wave
   mode = 'result'; body.dataset.mode = 'result'; input.active = false; audio.quiet();
@@ -145,7 +159,7 @@ function result() {
   { const L = ride.best, on = L && L.n > 1; $('rLine').hidden = !on; if (on) { const l = L.names.slice(-4); $('rLine').replaceChildren(el('b', 'Best line:'), ` ${L.names.length > 4 ? '… ' : ''}${l.join(' + ')} `, el('b', `+${fmt(L.bonus)}`)); } }
   const order = heat.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(e => e[1]);
   $('rHeat').replaceChildren(...Array.from({ length: HEAT }, (_, i) => { const d = document.createElement('div'); d.textContent = i < heat.length ? fmt(heat[i]) : 'Wave ' + (i + 1); d.className = i >= heat.length ? 'todo' : order.includes(i) ? 'counts' : ''; return d; }));
-  const left = HEAT - heat.length; $('rTotal').textContent = `Heat total ${fmt(top2(heat))} of 20. Best two count, ${left} to go.`; $('result').classList.toggle('done', done); if (done) heatDone(before);
+  const left = HEAT - heat.length; $('rTotal').textContent = `Heat total ${fmt(top2(heat))} of 20. Best two count, ${left} to go.`; $('result').classList.toggle('done', done); $('result').classList.toggle('shot', !!shot); if (done) heatDone(before);
   { const L = goalRows(spot, true), won = L.filter(li => li.classList.contains('new')), open = L.filter(li => !li.className); $('rGoals').replaceChildren(...won, ...open.slice(0, Math.max(1, 3 - won.length))); } $('rGoalN').textContent = `Goals here, ${goalsDone(spot)} of ${GOALS[spot].length}`; $('next').textContent = done ? `Surf ${SPOTS[onward()].name}` : 'Next wave'; $('toMenu').textContent = done ? 'All spots' : 'Change spot'; $('again').hidden = !done;
   $('next').focus();
 }
@@ -162,7 +176,7 @@ function heatDone(before) {
 const amount = (c, v) => (c.unit === 's' || c.unit === 'points' ? v.toFixed(1) : Math.floor(v)) + ` of ${c.goal}` + (c.unit ? ' ' + c.unit : '');
 
 // --- surf school ---
-const keysFor = () => { const u = flip ? 'right' : 'left', d = flip ? 'left' : 'right', arrow = { left: '←', right: '→' }, tch = body.classList.contains('touch'); return tch ? { up: `the stick ${u}`, down: `the stick ${d}`, pump: 'the stick up', stall: 'the stick down', act: 'Legs', asksnap: `slide Legs ${d}`, asklip: 'slide Legs up', askcarve: `slide Legs ${u}` } : { up: arrow[u], down: arrow[d], pump: '↑', stall: '↓', act: 'Space', asksnap: 'press Z', asklip: 'press X', askcarve: 'press C' }; };
+const keysFor = () => { const u = flip ? 'right' : 'left', d = flip ? 'left' : 'right', arrow = { left: '←', right: '→' }, tch = body.classList.contains('touch'); return tch ? { up: `the stick ${u}`, down: `the stick ${d}`, pump: 'the stick up', stall: 'the stick down', act: 'Legs', asksnap: `slide Legs ${d}`, asklip: 'slide Legs to Re-entry', askcarve: `slide Legs ${u}` } : { up: arrow[u], down: arrow[d], pump: '↑', stall: '↓', act: 'Space', asksnap: 'press Z', asklip: 'press X', askcarve: 'press C' }; };
 // Snap is always on the side of the whitewater, carve on the side of the open wall. Keys keep their place either way.
 let askFor = '';      // the move a lesson wants now
 const asks = c => !c ? '' : c[0] === 'w' && c !== 'w' ? pointed(+c.slice(1), flip, ride.state === 'air') : c.length > 5 || ['air', 'float', 'cut', 'lay'].includes(c.replace('key ', '')) ? c.replace('key ', '') : c.endsWith('u') ? 'lip' : (c.endsWith('r')) === (!flip || c.startsWith('key')) ? 'snap' : 'carve';
@@ -289,7 +303,7 @@ let lastIn = { x: 0, y: 0, act: false };
 let line = [], lineT = 0; const drawPose = makePose($('pose')), jv = new THREE.Vector3();
 function guide(dt) {
   const c = mode === 'play' && task?.lesson && !card ? task.coach : null, film = reeling() && reel?.f, on = !!(c || film) && ['ride', 'popup', 'air', 'float', 'paddle'].includes(ride.state);
-  if (!on) { drawPose(null); line = []; const out = mode === 'play' && !task?.demo && shutting() > 0 && !deepIn(); return way.update(ride, out, clock, dt); }
+  if (!on) { drawPose(null); line = []; const out = mode === 'play' && !task?.demo && shutting() > 0 && ride.tubed && !deepIn(); return way.update(ride, out, clock, dt); }
   if ((lineT -= dt) <= 0) { lineT = .1; line = ride.tubed ? [] : film ? ahead(ride, null, film.keys.slice(reel.k), 1.3) : ahead(ride, c, null, c.lesson.id === 'cutback' ? 3 : 1.7); }
   const head = [ride.s, ride.pos[1], ride.pos[0]]; way.update(ride, true, clock, dt, line.length ? [head, ...line.slice(1)] : [], (c || reel.f).lesson?.id === 'cutback');
 }
@@ -406,12 +420,14 @@ function pop(text, pts, big, fit) {
 // The line so far, above the name of the move that was just added to it
 function lineSaid(e) { const L = ride.line?.names || [], n = L.length; if (/^Too /.test(e.note) || n < 2 || L.at(-1) !== e.name) return e.note; return (n > 3 ? '… ' : '') + L.slice(-3, -1).join(' + ') + ' +'; }
 // The next stretch of wave, as a sign standing on it: what it is, and the turns that suit it. It comes to you as the wave does.
+const DO = { photo: ['Photo: big move', []], tube: ['Photo: get barrelled', []], spray: ['Spray them', ['snap']], buoy: ['Fly over it', ['air']] };
+const nextThing = () => { let best = null; for (const g of goals) if (!g.done) for (const t of g.things || []) if (!t.hit && t.kind !== 'word') { const d = away(t, ride); if (d > wave.peel * .35 && d < wave.peel * AHEAD && (!best || t.x < best.x)) best = { x: t.x, kind: t.kind, t }; } return best; };
 const AHEAD = 2.6, nextV = new THREE.Vector3(); let nextK = '';
 function sign() {
-  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextSection(wave, x) : null, on = !!N && (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * .25 && !!SECTION[N.kind];
-  box.classList.toggle('on', on); if (!on) return;
-  const used = {}, turns = fits(N.kind, 1, used, ride.v), k = N.kind + turns + flip; if (k !== nextK) { nextK = k; box.firstElementChild.textContent = SECTION[N.kind]; box.lastElementChild.innerHTML = turns.map(t => icon(t, flip, 24)).join(''); }
-  const s = N.x - wave.broke + wave.peel * .35, p = ride.point(s, .98); nextV.set(s, p[1], p[0]).project(camera); const w = box.offsetWidth / 2 + 10, sx = (flip ? 1 - nextV.x : nextV.x + 1) / 2 * innerWidth, behind = nextV.z > 1, W = innerWidth, low = viewH < 521, top = low ? 148 : Math.max(viewH * .36, 264), bot = low ? 172 : Math.max(viewH * .5, 270);
+  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextThing() || nextSection(wave, x) : null, on = !!N && (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * (N.t ? .35 : .25) && (N.t || !!SECTION[N.kind]);
+  const show = on && !$('pops').querySelector('.big'); box.classList.toggle('on', show); if (!show) return;
+  const used = {}, turns = N.t ? DO[N.kind][1] : fits(N.kind, 1, used, ride.v), k = N.kind + turns + flip; if (k !== nextK) { nextK = k; box.firstElementChild.textContent = N.t ? DO[N.kind][0] : SECTION[N.kind]; box.lastElementChild.innerHTML = turns.map(t => icon(t, flip, 24)).join(''); }
+  const s = N.t ? N.x - wave.broke : N.x - wave.broke + wave.peel * .35, p = ride.point(s, .98); nextV.set(s, p[1], p[0]).project(camera); const w = box.offsetWidth / 2 + 10, sx = (flip ? 1 - nextV.x : nextV.x + 1) / 2 * innerWidth, behind = nextV.z > 1, W = innerWidth, low = viewH < 521, top = low ? 148 : Math.max(viewH * .36, 264), bot = low ? 172 : Math.max(viewH * .5, 270);
   box.style.transform = `translate(${clamp(behind ? (flip ? W : 0) : sx, w, W - w).toFixed(1)}px,${clamp((1 - nextV.y) / 2 * viewH - 14, top, bot).toFixed(1)}px) translate(-50%,-100%)`;
 }
 let bumpT = -9, handT = 0, aimedAt = '';
@@ -444,9 +460,9 @@ function onEvent(kind, e) {
 // How much of the warning is left before the whole wall comes down, 1..0. Nothing while it is not about to.
 const shutting = () => { if (ride.state !== 'ride' || ride.foamy) return 0; const left = (wave.shutAt - wave.broke) / Math.max(2, wave.peel), all = ride.tubed ? 3 : 2.4; if (left >= all && !wave.warned) return 0; return wave.warned = clamp(Math.min(left / all, wave.warned || 1), .01, 1); }, deepIn = () => ride.tubed && wave.sn(ride.s) < -.85;
 function coach() {
-  const shut = shutting(), tip = $('tip'), stick = $('stick'), warn = shut > 0 && !task?.lesson; tip.classList.toggle('warn', warn || ride.state === 'wipe'); if (warn !== shown.warn) { shown.warn = warn; if (!task?.lesson) stick.classList.toggle('need', warn); }
+  const shut = shutting(), tip = $('tip'), stick = $('stick'), warn = shut > 0 && !task?.lesson; tip.classList.toggle('warn', warn || ride.state === 'wipe'); if (warn !== shown.warn) { shown.warn = warn; } if (!task?.lesson && (warn && ride.tubed) !== shown.need) stick.classList.toggle('need', shown.need = warn && ride.tubed);
   if (warn || ride.state === 'wipe' && !task?.lesson) {
-    const t = !warn ? ride.why : `Closing out! Steer ${flip ? 'left' : 'right'}`;
+    const t = !warn ? ride.why : ride.tubed || task ? `Closing out! Steer ${flip ? 'left' : 'right'}` : ride.call ? 'Go for it!' : `End section! ${body.classList.contains('touch') ? 'Choose Re-entry' : 'Press X'} and hit it`;
     if (warn) { tip.style.setProperty('--left', shut.toFixed(3)); stick.style.setProperty('--nx', flip ? -1 : 1); stick.style.setProperty('--ny', 0); } else tip.style.setProperty('--left', 0);
     if (t !== shown.tip) { shown.tip = t; tipT = clock; tip.textContent = t; } tip.classList.add('on'); return;
   }
@@ -456,6 +472,8 @@ function coach() {
   const next = wave.kind(wave.broke + ride.s + wave.peel * AHEAD), SAY = { race: 'Fast section ahead. Pump, or float over it', fat: 'Flat section ahead. Cut back to the foam', bowl: 'Bowl ahead. Hit the lip, or fly off it', steep: 'Steep section ahead. Hit the lip', wall: 'Open wall ahead. Draw long carves' };
   if (ride.sig || ride.call?.sign || ride.laid > .1 || ride.arch > .1) t = '';
   else if (forking()) t = body.classList.contains('touch') ? 'Which way? Tap, or push the stick' : 'Which way? Press ← or →';
+  else if (ride.state === 'paddle' && taught > 2 && ride.s > 9.6 && goals.length) t = `Goal: ${goals.find(g => g.c.thing)?.c.text || goals[0].c.text}`;
+  else if (input.resting > 140 && ride.state === 'ride' && !ride.tubed && store.get('gold', 0) < 4) { t = 'Gold marks the moves that fit here'; if (!shown.gold) { shown.gold = 1; store.set('gold', store.get('gold', 0) + 1); } }
   else if (ride.state === 'paddle') t = `${key.act} to stand up when the ring fills`;
   else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -3.1 ? (taught < 9 && ride.tubeT > .4 && lastIn.y < -.5 ? 'You are in. Let go of the stick' : ride.tubeT > .7 && !ride.spat && ride.hand < .5 && store.get('handed', 0) < 3 ? `${body.classList.contains('touch') ? 'Hold Hand' : 'Hold Space'} to drag a hand and go deeper` : ride.tubeT > 2.6 && sn > -2 && store.get('doored', 0) < 2 ? `Want out? Hold ${off}, under the lip` : '') : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
   else if (ride.state === 'ride' && ride.lastTube > .7 && ride.clear < 2 && ahead > .7 && h > .7 && sn > -.2) t = `Still hollow. ${key.stall[0].toUpperCase() + key.stall.slice(1)} to go back in`;
@@ -632,7 +650,7 @@ function advance(dt, control) {
   }
   if (reelOn && reel.stop) slow = 0;
   guide(dt);
-  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); ripple.step(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); scenery.update(wave, clock, camera.position);
+  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); ripple.step(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); if (mode === 'play') props.update(goals, ride, rider, flip, clock, dt * slow, camera); scenery.update(wave, clock, camera.position);
   { const f = ride.state === 'wipe' && rider.fall; if (f?.splash) { const c = rider.C; ripple.drop(c.x, c.y, c.z, .7 * f.splash + .2, 2.4 * f.splash, .5); if (f.splash > .6) foam.burst(c.x, c.y, c.z, phone ? 12 : 20, .9); for (let i = 0; i < 26; i++) foam.drop(c.x, c.y, c.z, .02 + Math.random() * .05, wave.peel + Math.random() * 5 - 2.5, 2 + Math.random() * 4, Math.random() * 5 - 1.5, .5 + Math.random() * .5); audio.whoosh(.9); } if (f && f.wet > .5 && f.wet < 1.15) for (let k = dt * slow * (phone ? 16 : 26); k > Math.random(); k--) foam.puff(rider.C.x + Math.random() * 2.4 - 1.2, rider.C.y - .15, rider.C.z + Math.random() * 1.4 - .9, .16 + Math.random() * .3, wave.peel + Math.random() * 2 - 1, .5 + Math.random(), 2.2 + Math.random(), .5 + Math.random() * .5); }
   rain.update(scenery.look.rain || 0, dt * slow, wave.peel, inside);
   water.U.uRider.value.set(ride.s, ride.state === 'air' ? ride.point(ride.s, .6)[1] : ride.pos[1], ride.state === 'air' ? ride.point(ride.s, .6)[0] : ride.pos[0]); water.U.uShadowR.value = ride.state === 'wipe' ? .01 : ride.state === 'air' ? .6 : .85;

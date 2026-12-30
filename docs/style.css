@@ -360,3 +360,12 @@ body.touch[data-mode=play] #tuneBtn{width:44px;padding:0;border-radius:50%;displ
 @media(min-height:521px){#rLine b:first-child{display:block}}
 @media(max-height:520px){#result.done #onward{padding:7px 12px;font-size:14px}#onward b{font-size:15px}#result.done .cta{grid-template-columns:1.4fr 1fr 1fr}#result.done .cta #next{grid-column:auto}#result.done #rTotal{grid-column:1/-1}#result:not(.done) #rTotal{grid-column:1/-1;font-size:14px}}
 @media(max-height:700px) and (min-height:521px){#rGoals li:nth-child(n+4){display:none}#result:not(.done){gap:8px}}
+/* On the ring gold writing means: fits here. A gold field means: this is the one you are choosing */
+#picks .fit .seg{fill:#2d4f58f2;stroke:var(--sun);stroke-width:3}#picks .fit text{fill:var(--sun)}#picks .fit .line{stroke:var(--sun)}#picks .on .seg{fill:var(--sun);stroke:none}#picks .on text{fill:var(--ink)}#picks .on .line{stroke:var(--ink)}
+.pop{flex-wrap:wrap;justify-content:center;row-gap:3px;max-width:94vw;text-align:center}
+/* Cover shots */
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}#flash.on{animation:flash .45s ease-out}@keyframes flash{0%{opacity:.75}100%{opacity:0}}@media(prefers-reduced-motion:reduce){#flash.on{animation:none}}
+#shot{display:none;position:static;inset:auto;height:auto}#result.shot #shot{display:block;grid-column:1/-1;justify-self:center;width:auto;max-width:100%;height:160px;rotate:-1.5deg;border:5px solid #fff;border-radius:6px;box-shadow:0 3px 10px #0003}
+#result.shot #rMoves li:nth-child(n+4){display:none}
+@media(max-height:520px){#result.shot #shot{position:absolute;inset:10px 14px auto auto;width:auto;height:76px;border-width:3px}#result.shot .big{padding-right:132px!important}}
+@media(max-height:740px) and (min-height:521px){#result.shot #shot{height:104px}#result.shot #rMoves li:nth-child(n+3),#result.shot #rGoals li:nth-child(n+3){display:none}}
