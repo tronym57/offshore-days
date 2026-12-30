@@ -8,6 +8,8 @@ import { makeWater, makeWake } from './water.js';
 import { makeRipple } from './ripple.js';
 import { makeFoam } from './foam.js';
 import { makeSpray } from './spray.js';
+import { makeMist } from './mist.js';
+import { makeMap, lineUp, PLACES } from './spots.js';
 import { T, GROUPS, PRESETS, DEFAULTS, changed, load } from './tune.js';
 import { LESSONS, GOALS, Coach, Goal, setUp, film, opening } from './lessons.js';
 import { makeRider, SUN, PEOPLE, CUTS, COLOURS, PATTERNS } from './rider.js';
@@ -41,7 +43,7 @@ THREE.ColorManagement.enabled = false; renderer.outputColorSpace = THREE.LinearS
 const PIXELS = 'offshore-pixels', most = Math.min(devicePixelRatio || 1, phone ? 1.6 : 2); let known = null; try { const k = JSON.parse(localStorage.getItem(PIXELS)); if (k && Date.now() - k.at < 12096e5 && k.ratio >= .8) known = Math.min(most, k.ratio); } catch {}
 let ratio = known ?? most;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 4200);
-const water = makeWater(phone ? .75 : 1), wake = makeWake(phone ? 60 : 84), spray = makeSpray(phone ? 36 : 44, phone ? 8 : 11); scene.add(spray.mesh); scene.add(water.mesh, wake.mesh);
+const water = makeWater(phone ? .75 : 1), wake = makeWake(phone ? 60 : 84), spray = makeSpray(phone ? 36 : 44, phone ? 8 : 11), mist = makeMist(phone ? 260 : 340); scene.add(spray.mesh, mist.mesh); scene.add(water.mesh, wake.mesh);
 const ripple = makeRipple(renderer, water), draw = () => { ripple.run(); renderer.render(scene, camera); if (snap) { snap = false; takeShot(); } };
 const foam = makeFoam(phone ? 150 : 300, phone ? 130 : 260, '#a9dff0'); scene.add(foam.puffs, foam.drops); const way = makeWay(); scene.add(way.mesh); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
 // Started from an iPhone's Home Screen, the page is told a height that leaves out the status bar it is drawn behind, which
@@ -84,7 +86,7 @@ function goWay(right) {      // paddling for the peak: this way or the other
   if (!forking()) return; if (right !== flip) {
     const old = $('swap'), k = Math.min(1, 900 / Math.max(canvas.width, canvas.height)), g = (old.width = canvas.width * k, old.height = canvas.height * k, old.getContext('2d')); draw(); if (flip) { g.translate(old.width, 0); g.scale(-1, 1); } g.drawImage(canvas, 0, 0, old.width, old.height);      // the old picture fades over the new one
     old.hidden = false; old.getAnimations?.().forEach(a => a.cancel()); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).onfinish = () => { old.hidden = true; };
-    const { s, t, stateT } = ride, { broke, amp } = wave; setSide(right); wave = new Wave(going(SPOTS[spot], flip), Math.random, LEAD); ride = new Ride(wave, onEvent); Object.assign(wave, { broke, amp }); Object.assign(ride, { s, t, stateT }); ride.place(); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true;
+    const { s, t, stateT } = ride, { broke, amp } = wave; setSide(right); wave = new Wave(going(SPOTS[spot], flip), Math.random, LEAD); ride = new Ride(wave, onEvent); Object.assign(wave, { broke, amp }); Object.assign(ride, { s, t, stateT }); ride.place(); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); mist.clear(); rider.reset(); camInit = true;
   }
   store.set('sides', { ...store.get('sides', {}), [spot]: right }); tape?.event('goes', right ? 'right' : 'left'); shown.fork = null;
 }
@@ -115,7 +117,7 @@ function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id)
 let shutLast = false;
 function newWave() {
   const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], chop: 0, sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); if (!l && mode === 'play') { for (let n = 0; shutLast && wave.shutAt < Infinity && n < 9; n++) wave = new Wave(going(SPOTS[spot], flip), Math.random, bothWays(SPOTS[spot]) ? LEAD : 0); shutLast = wave.shutAt < Infinity; }      // never two close-outs in a row
-  ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); rider.reset(); camInit = true; endT = 0; goals = l || mode !== 'play' ? [] : GOALS[spot].filter(g => !beaten[g.id]).map(g => new Goal(g)); if (mode === 'play') news = [];
+  ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); mist.clear(); rider.reset(); camInit = true; endT = 0; goals = l || mode !== 'play' ? [] : GOALS[spot].filter(g => !beaten[g.id]).map(g => new Goal(g)); if (mode === 'play') news = [];
   $('pops').replaceChildren(); shown = {}; props.clear(); dares = l || mode !== 'play' ? null : new Dares(ride); shot = null; snap = false;
 }
 function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; sums = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } setSide(mode === 'learn' ? lessonSide() : sideFor(spot)); newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); if (mode === 'players') drawPlayers(); drawPlayer(); }
@@ -127,7 +129,8 @@ function play() { if (idle() && tape?.idle > 9e4) tape.clear(); mode = 'play'; t
 function pause(v) { if (mode !== 'play') return; paused = v; body.dataset.mode = v ? 'pause' : 'play'; input.active = !v; if (v) { audio.quiet(); $('pGoals').hidden = !!task; $('pGoals').replaceChildren(...(task ? [] : goalRows(spot, true))); $('resume').focus(); } else { audio.start(); slow = .15; } }
 
 const many = n => (Math.round(n / 10) * 10).toLocaleString('en-US'), fmt = n => n.toFixed(2), top2 = l => [...l].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
-function drawBest() { for (const id in SPOTS) { const b = best[id]; $('best-' + id).textContent = b?.wave ? `Best wave ${b.cash ? many(b.cash) : fmt(b.wave)}` : SPOTS[id].line; const n = goalsDone(id); $('dots-' + id).replaceChildren(...GOALS[id].map((g, i) => el('b', '', i < n ? 'on' : ''))); $('dots-' + id).setAttribute('aria-label', `${n} of ${GOALS[id].length} goals`); } }
+let map = null;
+function drawBest() { if (map) aboutSpot(''); }
 // Five goals at every spot. All of them count while you surf there; there is nothing to switch on.
 let goals = [], news = [], dares = null, sums = []; const goalsDone = id => GOALS[id].filter(g => beaten[g.id]).length, allDone = () => Object.keys(GOALS).reduce((a, id) => a + goalsDone(id), 0), ALL = Object.values(GOALS).flat().length;
 function reached(dt) {
@@ -222,12 +225,12 @@ let reel = null; const reeling = () => mode === 'learn' && !!reel && !tuning, cl
 const reelKey = () => lesson.id + JSON.stringify(T);
 function rewind() {
   const key = reelKey(), f = reel?.key === key ? reel.f : film(SPOTS[spot], lesson); [wave, ride] = opening(SPOTS[spot], lesson, f.seed, onEvent);
-  foam.clear(); wake.clear(); spray.clear(); rider.reset(); endT = acc = 0; slow = f.speed; reel = { f, key, k: 0, end: 0, stop: false };
+  foam.clear(); wake.clear(); spray.clear(); mist.clear(); rider.reset(); endT = acc = 0; slow = f.speed; reel = { f, key, k: 0, end: 0, stop: false };
   while (reel.k < f.from - 72) ride.step(1 / 90, f.keys[reel.k++]);
   camInit = true; moveCamera(.02); while (reel.k < f.from) { for (let i = 0; i < 3 && reel.k < f.from; i++) ride.step(1 / 90, f.keys[reel.k++]); surround(1 / 30); }      // a run-up nobody sees, so the board already has its track behind it
   camInit = true; $('pops').replaceChildren(); const i = f.keys[f.from] || { x: 0, y: 0, act: false }; Object.assign(stick, { x: i.x, y: i.y, a: +!!i.act });
 }
-function surround(dt) { rider.update(ride, dt); wake.update(ride, dt); sprayFromRail(dt); foam.update(wave, dt, camera.position); }
+function surround(dt) { rider.update(ride, dt); wake.update(ride, dt); sprayFromRail(dt); foam.update(wave, dt, camera.position, ride.tubed); }
 function runReel(dt) {
   const f = reel.f; if (reel.stop) return 0; slow = f.speed; acc = Math.min(acc + dt * slow, .1);
   while (acc >= 1 / 90) { acc -= 1 / 90; if (reel.k < f.to) ride.step(1 / 90, lastIn = f.keys[reel.k++]); }
@@ -437,7 +440,7 @@ const nextThing = () => { let best = null; for (const g of goals) if (!g.done) f
 const nextDare = () => { const d = dares && ride.dare; return d && d.x - wave.broke - ride.s > wave.peel * (d.tube ? .35 : 1.15) ? { x: d.x, kind: 'dare', t: d } : null; };
 const AHEAD = 2.6, nextV = new THREE.Vector3(); let nextK = '';
 function sign() {
-  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? nextThing() || endAhead() || nextDare() || nextSection(wave, x) : null, on = !!N && (N.end || (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * (N.t ? .35 : .25) && (N.t || !!SECTION[N.kind]));
+  const box = $('ahead'), x = wave.broke + ride.s, N = ride.state === 'ride' && !ride.tubed && !task?.lesson && !wave.closing && ride.rideT > .4 ? endAhead() || nextThing() || nextDare() || nextSection(wave, x) : null, on = !!N && (N.end || (N.x - x) / wave.peel < AHEAD && (N.x - x) > wave.peel * (N.t ? .35 : .25) && (N.t || !!SECTION[N.kind]));
   const show = on && !$('pops').querySelector('.big'); box.classList.toggle('on', show); if (!show) return;
   const used = {}, turns = N.kind === 'dare' ? [N.t.move] : N.t ? DO[N.kind][1] : fits(N.kind, 1, used, ride.v), k = N.kind + turns + flip; if (k !== nextK) { nextK = k; box.firstElementChild.textContent = N.kind === 'dare' ? `Bonus: ${DEEDS[N.t.move] || NAMES[N.t.move]}` : N.t ? DO[N.kind][0] : SECTION[N.kind]; box.lastElementChild.innerHTML = turns.map(t => icon(t, flip, 24)).join(''); }
   const s = N.t ? N.x - wave.broke : N.x - wave.broke + wave.peel * .35, p = ride.point(s, .98); nextV.set(s, p[1], p[0]).project(camera); const w = box.offsetWidth / 2 + 10, sx = (flip ? 1 - nextV.x : nextV.x + 1) / 2 * innerWidth, behind = nextV.z > 1, W = innerWidth, low = viewH < 521, top = low ? 148 : Math.max(viewH * .36, 264), bot = low ? 172 : Math.max(viewH * .5, 270);
@@ -448,7 +451,7 @@ let bumpT = -9, handT = 0, aimedAt = '';
 function onEvent(kind, e) {
   const live = mode === 'play', p = [ride?.s ?? 0, ride?.pos?.[1] ?? 0, ride?.pos?.[0] ?? 0];
   if (kind === 'bump') { audio.slap(e.power * (.4 + .6 * e.stiff)); if (live && e.stiff > .6) store.set('bumped', store.get('bumped', 0) + 1); const c = rider.C, F = rider.F; for (let i = e.power * 14; i > 0; i--) foam.drop(c.x + F.x * .5, c.y + .05, c.z + F.z * .5, .012 + Math.random() * .03, F.x * 2 + Math.random() * 3 - 1.5, 1 + Math.random() * 2.2, F.z * 2 + Math.random() * 3 - 1, .3 + Math.random() * .3); bumpT = clock; }
-  if (kind === 'spit') { for (let i = 0; i < (phone ? 60 : 110); i++) foam.drop(-1 - Math.random() * 5, .6 + Math.random() * wave.H * .5, 1.5 + Math.random() * 2.5, .012 + Math.random() * Math.random() * .05, 14 + Math.random() * 14, Math.random() * 3, Math.random() * 3, .7 + Math.random() * .5); audio.whoosh(1); }
+  if (kind === 'spit') { mist.spit(1); for (let i = 0; i < (phone ? 60 : 110); i++) foam.drop(-1 - Math.random() * 5, .6 + Math.random() * wave.H * .5, 1.5 + Math.random() * 2.5, .012 + Math.random() * Math.random() * .05, 14 + Math.random() * 14, Math.random() * 3, Math.random() * 3, .7 + Math.random() * .5); audio.whoosh(1); }
   if (kind === 'wipe') { foam.burst(...p, phone ? 14 : 24, 1.1); ending = e.why + '.' + (e.lost > 1 ? ` The bonus for ${e.lost} linked moves went with you.` : ''); }
   if (kind === 'out') ending = e.how + '.';
   if (kind === 'land') { foam.burst(p[0] - .8, p[1], p[2], 5, .3); ripple.drop(p[0], p[1], p[2], .8, 2.2, .6); }
@@ -627,6 +630,7 @@ function moveCamera(dt) {
 }
 const railAt = new THREE.Vector3(), railV = new THREE.Vector3();
 function sprayFromRail(dt) {
+  mist.U.uPx.value = viewH * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); if (mist.update(ride, wave, dt) && mode === 'play') audio.whoosh(.4);
   if (ride.hand > .6 && rider.handOn && dt > 0) { if (!handT) store.set('handed', store.get('handed', 0) + 1); handT = 1; const h = rider.hand(), v = ride.v; for (let i = 0; i < (phone ? 1 : 2); i++) foam.drop(h.x - .05, h.y + .02, h.z + .05, .010 + Math.random() * .026, wave.peel * 0 - v * (.15 + Math.random() * .3), .6 + Math.random() * 1.6, .5 + Math.random() * 1.4, .3 + Math.random() * .4); } else if (ride.hand < .1) handT = 0;      // the wall peels off the fingers
   const r = ride, on = r.state === 'ride' && !r.tubed || r.state === 'float', dirn = Math.sign(r.turn), hard = clamp((Math.abs(r.turn) * r.v - 9) / 26), top = r.turn < 0 && r.u > .6 ? 1 : 0;
   const p = on ? clamp(hard * (top ? .75 + r.crit * .5 : .62)) : 0, { F, R, N, C } = rider;
@@ -667,7 +671,7 @@ function advance(dt, control) {
   }
   if (reelOn && reel.stop) slow = 0;
   guide(dt);
-  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); ripple.step(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position); if (mode === 'play') props.update(dares?.list ? [...goals, { things: dares.list }] : goals, ride, rider, flip, clock, dt * slow, camera); scenery.update(wave, clock, camera.position);
+  moveCamera(dt); rider.update(ride, dt * slow); water.update(wave, dt * slow); wake.update(ride, dt * slow); ripple.step(ride, dt * slow); sprayFromRail(dt * slow); foam.update(wave, dt * slow, camera.position, ride.tubed); if (mode === 'play') props.update(dares?.list ? [...goals, { things: dares.list }] : goals, ride, rider, flip, clock, dt * slow, camera); scenery.update(wave, clock, camera.position);
   { const f = ride.state === 'wipe' && rider.fall; if (f?.splash) { const c = rider.C; ripple.drop(c.x, c.y, c.z, .7 * f.splash + .2, 2.4 * f.splash, .5); if (f.splash > .6) foam.burst(c.x, c.y, c.z, phone ? 12 : 20, .9); for (let i = 0; i < 26; i++) foam.drop(c.x, c.y, c.z, .02 + Math.random() * .05, wave.peel + Math.random() * 5 - 2.5, 2 + Math.random() * 4, Math.random() * 5 - 1.5, .5 + Math.random() * .5); audio.whoosh(.9); } if (f && f.wet > .5 && f.wet < 1.15) for (let k = dt * slow * (phone ? 16 : 26); k > Math.random(); k--) foam.puff(rider.C.x + Math.random() * 2.4 - 1.2, rider.C.y - .15, rider.C.z + Math.random() * 1.4 - .9, .16 + Math.random() * .3, wave.peel + Math.random() * 2 - 1, .5 + Math.random(), 2.2 + Math.random(), .5 + Math.random() * .5); }
   rain.update(scenery.look.rain || 0, dt * slow, wave.peel, inside);
   water.U.uRider.value.set(ride.s, ride.state === 'air' ? ride.point(ride.s, .6)[1] : ride.pos[1], ride.state === 'air' ? ride.point(ride.s, .6)[0] : ride.pos[0]); water.U.uShadowR.value = ride.state === 'wipe' ? .01 : ride.state === 'air' ? .6 : .85;
@@ -686,9 +690,19 @@ function frame(now) {
 }
 
 // --- wiring ---
-$('spots').append(...Object.entries(SPOTS).map(([id, s]) => { const b = Object.assign(document.createElement('button'), { type: 'button', id: 'go-' + id }), pic = Object.assign(new Image(640, 400), { src: `img/${id}.webp`, alt: '' }), plate = el('span', '', 'plate'); if (id !== 'reef') pic.loading = 'lazy'; plate.append(el('strong', s.name), Object.assign(el('em'), { id: 'best-' + id }), el('small', `${s.where} ${bothWays(s) ? '← →' : s.side === 'left' ? '→' : '←'}`)); const dots = Object.assign(el('span', '', 'dots'), { id: 'dots-' + id }); dots.setAttribute('role', 'img'); b.append(pic, plate, dots, el('i', 'Surf')); return b; }));
-for (const id in SPOTS) $('go-' + id).addEventListener('click', () => surfAt(id));
-for (const id in SPOTS) for (const k of ['pointerenter', 'focus']) $('go-' + id).addEventListener(k, e => { if (mode === 'menu' && !tuning && id !== spot && e.pointerType !== 'touch') { setSpot(id); newWave(); skipPaddle(); } });
+$('sGo').append(...Object.keys(SPOTS).map(id => { const b = Object.assign(el('button', 'Surf'), { type: 'button', id: 'go-' + id, hidden: true }); b.setAttribute('aria-label', `Surf ${SPOTS[id].name}`); b.addEventListener('click', () => surfAt(id)); return b; }));
+// The map above which the wave goes on breaking: a tap shows the spot up there and opens what there is to know about it
+const visit = id => { if (mode === 'menu' && !tuning && id !== spot) { setSpot(id); newWave(); skipPaddle(); map.mark(spot, spotDone); } }, spotDone = id => goalsDone(id) === GOALS[id].length;
+map = makeMap($('map'), id => { visit(id); aboutSpot(id); }, visit);
+function aboutSpot(id) {
+  const box = $('spot'); box.hidden = !id; body.classList.toggle('reading', !!id); if (!id) return map.mark(spot, spotDone);
+  const s = SPOTS[id], o = s.other, p = PLACES[id];
+  const b = best[id], fact = (k, v) => { const d = el('div'); d.append(el('dt', k), el('dd', v)); return d; }, way = s.side === 'left' ? '→' : '←';
+  $('sName').textContent = s.name; $('sWhere').textContent = `${s.where}. ${s.kind}.`; $('sAbout').textContent = p.about; $('sLine').replaceChildren(lineUp(s.sections));
+  $('sFacts').replaceChildren(fact('Breaks', bothWays(s) && !o ? `← or →, ${s.line[0].toLowerCase() + s.line.slice(1)}` : bothWays(s) ? `← ${s.side === 'left' ? o.call : s.call}, → ${s.side === 'left' ? s.call : o.call}` : `${s.side ? way + ' ' : ''}${s.line}`), ...(p.when ? [fact('Best season', p.when)] : []), ...(b?.wave ? [fact('Your best wave', b.cash ? `${many(b.cash)} points` : fmt(b.wave))] : []));
+  $('sGoalN').textContent = `Goals, ${goalsDone(id)} of ${GOALS[id].length}`; $('sGoals').replaceChildren(...goalRows(id)); for (const k in SPOTS) $('go-' + k).hidden = k !== id; box.scrollTop = 0; $('go-' + id).focus({ preventScroll: true });
+}
+$('sBack').addEventListener('click', () => { aboutSpot(''); $('pin-' + spot).focus({ preventScroll: true }); });
 $('next').addEventListener('click', next); $('toMenu').addEventListener('click', () => menu()); $('again').addEventListener('click', () => surfAt(spot)); $('quit').addEventListener('click', () => menu(task ? 'learn' : 'menu'));
 $('toLearn').addEventListener('click', () => menu('learn')); $('toGoals').addEventListener('click', () => menu('goals')); $('toPlayers').addEventListener('click', () => menu('players'));
 $('pEdit').addEventListener('input', () => { players.rename($('pEdit').value); $('playerList').querySelector('[aria-current] strong').textContent = players.now.name; $('pGone').textContent = `Remove ${players.now.name}`; drawPlayer(); }); $('pEdit').addEventListener('blur', () => { $('pEdit').value = players.now.name; }); $('pEdit').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('pEdit').blur(); });
@@ -752,7 +766,7 @@ const rewindable = () => tape?.pics.length > 1 && (mode === 'play' || mode === '
 const notes = makeNotes({ spotAt, scene: sceneNow, report: tape && report, preview, rewind: () => rewindable() ? { pics: tape.pics, end: tape.time, events: tape.events, back: mode === 'play' ? 2 : 0 } : null, freeze() { laid = mode === 'play' ? buttonList() : []; still = true; wasLive = mode === 'play' && !paused && !card; if (mode === 'play' && !paused && !tuning) hold(true); }, thaw() { still = false; if (!tuning && mode === 'play' && !paused && !card) { hold(false); if (wasLive) pause(true); } wasLive = false; } });
 const muteText = () => { for (const b of document.querySelectorAll('.mute')) { const t = audio.muted ? 'Sound off' : 'Sound on'; if (b.dataset.icon) { b.setAttribute('aria-label', t); b.classList.toggle('off', audio.muted); } else b.textContent = t; } }; muteText();
 for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => { audio.mute(!audio.muted); store.set('muted', audio.muted); muteText(); });
-input.on(k => { if (notes.on) return; if (tuning) { if (k === 'pause') tune(false); return; } if (card) { if (k === 'confirm') cardGo(); else if (k === 'pause') menu('learn'); return; } if (k === 'pause') pause(!paused); else if (k === 'blur' && mode === 'play' && !paused) pause(true); else if (k === 'confirm') { if (mode === 'result') next(); else if (mode === 'menu') { heat = []; play(); } else if (paused) pause(false); } });
+input.on(k => { if (notes.on) return; if (tuning) { if (k === 'pause') tune(false); return; } if (card) { if (k === 'confirm') cardGo(); else if (k === 'pause') menu('learn'); return; } if (k === 'pause' && mode === 'menu' && !$('spot').hidden) aboutSpot(''); else if (k === 'pause') pause(!paused); else if (k === 'blur' && mode === 'play' && !paused) pause(true); else if (k === 'confirm') { if (mode === 'result') next(); else if (mode === 'menu') { heat = []; play(); } else if (paused) pause(false); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !paused && !card && !notes.on) pause(true); });
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') body.classList.add('touch'); });
 
@@ -765,6 +779,6 @@ function useSaved(s) {      // the account knew better than this browser: take i
 }
 if (STYLES[FACE.style].real) await Promise.race([loadHead(who), new Promise(ok => setTimeout(ok, 5000))]);      // the surfer's own skin and hair before the curtain goes up
 { const kept = store.get('face', ''); if (kept && store.get('faceOf', '') === lookOf(who)) { $('face-' + who).src = kept; redraw.delete(who); } }      // their picture from last time, so the start stays smooth
-setSpot(spot, true); menu(); if (SPOTS[spot].real) $('spots').scrollLeft = $('go-' + spot).offsetLeft - $('go-pipeline').offsetLeft; connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); Object.keys(PEOPLE).forEach((id, i) => setTimeout(() => loadHead(id), 3500 + i * 1500));
-if (location.hash === '#debug') window.surf = { T, beat: g => Object.assign(beaten, g), goals: () => goals, sees, ripple, renderer, water, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
+setSpot(spot, true); menu(); connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); Object.keys(PEOPLE).forEach((id, i) => setTimeout(() => loadHead(id), 3500 + i * 1500));
+if (location.hash === '#debug') window.surf = { T, beat: g => Object.assign(beaten, g), goals: () => goals, sees, ripple, renderer, water, mist, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
 else requestAnimationFrame(frame);

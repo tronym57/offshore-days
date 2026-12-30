@@ -16,7 +16,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split(
       for (let i = 0; i < 6 && (await mode()).startsWith('play'); i++) { const k = i % 2 ? 'ArrowLeft' : 'ArrowRight'; await p.keyboard.down(k); await wait(500); await p.keyboard.up(k); await wait(500); if (i % 4 === 3) console.log('  ', await mode(), '| tip:', await p.evaluate(() => tip.textContent)); }
       await p.keyboard.down('ArrowLeft'); await p.waitForFunction(() => document.body.dataset.mode === 'result', null, { timeout: 90000 }); await p.keyboard.up('ArrowLeft');
       console.log(' end:', await p.evaluate(() => result.innerText.replace(/\n+/g, ' | '))); await p.keyboard.press('Enter'); await wait(300); console.log(' enter:', await mode(), await p.evaluate(() => waveNo.textContent));
-      await p.keyboard.press('KeyP'); await p.click('#quit'); console.log(' quit:', await mode(), await p.evaluate(() => document.getElementById('best-reef').textContent));
+      await p.keyboard.press('KeyP'); await p.click('#quit'); console.log(' quit:', await mode(), await p.evaluate(() => (document.getElementById('pin-reef').click(), document.getElementById('sBack').click(), document.getElementById('sFacts').textContent)));
     } else {
       const cdp = await c.newCDPSession(p), send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
       for (let i = 0; i < 90 && await p.evaluate(() => !ring.classList.contains('go')); i++) await wait(100);

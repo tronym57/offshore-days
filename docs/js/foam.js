@@ -28,7 +28,7 @@ export function makeFoam(nPuff, nDrop, shade) {
     puffs, drops, mat, puff, drop,
     clear() { armed = false; spit = 0; for (const a of [...A, ...B]) { a.life = 0; } },
     // s-frame: things at rest in the world slide back at the peel speed
-    update(wave, dt, cam) {
+    update(wave, dt, cam, inside) {
       const H = wave.H, peel = wave.peel, far = wave.far / H, two = wave.twin && far < 30; let side = false;      // side: at the second peak, whose foam runs the other way
       const XS = q => { if (two) q = Math.min(q, far / 2); return side ? far * H - q * H : wave.xs(q); }, hol = q => wave.hollowS(XS(q)), big = q => wave.size(wave.broke + XS(q));
       // Spit: as a tube pinches shut the trapped air blows out of the open end as mist
@@ -78,7 +78,7 @@ export function makeFoam(nPuff, nDrop, shade) {
             a.vy -= g * dt; a.x += (a.vx - peel) * dt; a.y += a.vy * dt; a.z += (a.vz - (stretch ? 0 : 2)) * dt;
             if (!stretch && a.y < 0) { a.y = 0; a.vy *= -.2; }
             const t = 1 - a.life / a.max; let r = a.r * Math.min(1, t * 7 + .25) * Math.min(1, (1 - t) * 2.4);
-            p.set(a.x, a.y, a.z); r *= smooth(stretch ? 1.2 : 2.4 + a.r, stretch ? 5 : 6 + a.r, p.distanceTo(cam));
+            p.set(a.x, a.y, a.z); if (inside && !stretch) r *= .4; r *= smooth(stretch ? 1.2 : 2.4 + a.r, stretch ? 5 : 6 + a.r, p.distanceTo(cam));
             if (stretch) { d.set(a.vx, a.vy, a.vz); const v = d.length(); q.setFromUnitVectors(X, d.normalize()); sc.set(r * (1 + v * .09), r, r); }
             else { q.setFromAxisAngle(AX[i & 15], i * 1.3 + a.life * 1.6); sc.setScalar(r); }
           }

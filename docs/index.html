@@ -35,10 +35,16 @@
   <p id="loading">Checking the surf…</p>
   <div class="row foot"><button id="toPlayers" class="plain" type="button"><b id="pName">P</b></button><button class="mute plain" data-icon="1" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" fill="currentColor"/><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button class="full plain" data-icon="1" type="button" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   <div class="dock">
-    <div><div class="spots" id="spots" role="group" aria-label="Choose a wave"></div></div>
+    <div id="map" role="group" aria-label="Choose a wave"></div>
     <div><fieldset id="who"><legend>Tap a surfer to see and dress them</legend></fieldset>
       <div class="row more"><button id="toLearn" type="button">Learn the moves</button><button id="toGoals" type="button">Goals</button></div></div>
   </div>
+  <section id="spot" aria-label="About this wave" hidden>
+    <header><h2 id="sName"></h2><p id="sWhere"></p><button id="sBack" class="shut" type="button" aria-label="Back to the map">✕</button></header>
+    <div class="about"><p id="sAbout"></p><div id="sLine"></div><dl id="sFacts"></dl></div>
+    <div class="todo"><b id="sGoalN"></b><ul id="sGoals" class="goals"></ul></div>
+    <div id="sGo"></div>
+  </section>
 </main>
 
 <section id="learn" class="panel wide" aria-label="Learn the moves">

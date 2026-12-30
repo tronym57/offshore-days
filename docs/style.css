@@ -11,20 +11,9 @@ h2,b,#act,.pop strong{font-family:"Kaisei Decol","Zen Maru Gothic",system-ui,san
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:4px solid var(--coral);outline-offset:3px}
 p{margin:0}
-
 main,#hud,.panel{position:fixed;visibility:hidden;opacity:0}
 [data-mode=menu] main,[data-mode=play] #hud,[data-mode=pause] #pause,[data-mode=result] #result,[data-mode=learn] #learn,[data-mode=goals] #goals,[data-mode=players] #players{visibility:visible;opacity:1}
-
-
-
-
-
-
-
-
 .plain{background:none;font-weight:700;min-height:44px;padding:0 6px;text-decoration:underline;text-underline-offset:4px}
-
-
 #hud{inset:0;pointer-events:none;color:var(--paper);text-shadow:0 1px 3px #22363dcc,0 0 14px #22363d99}
 .left{position:absolute;top:calc(12px + var(--t));left:var(--l)}#score{display:block;font-size:clamp(38px,7vw,60px);font-variant-numeric:tabular-nums}.left small{font-size:15px;font-weight:700}
 .right{position:absolute;top:calc(14px + var(--t));right:var(--r);text-align:right;font-weight:700;width:132px}
@@ -40,7 +29,6 @@ main,#hud,.panel{position:fixed;visibility:hidden;opacity:0}
 .touch #tip{bottom:auto;top:calc(152px + var(--t));font-size:14px;max-width:min(420px,calc(100% - 32px))}.touch #pops{top:calc(206px + var(--t))}
 #ring{position:absolute;left:50%;top:50%;width:132px;height:132px;margin:-66px;border:7px solid var(--paper);border-radius:50%;opacity:0;box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--ink)}#ring.on{opacity:1}#ring.go{border-color:var(--sun)}
 #ringIn{position:absolute;inset:0;border-radius:50%;background:#fbf5e666;transform:scale(0)}#ring.go #ringIn{background:#efcf7dcc}
-
 .panel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;touch-action:pan-y;background:var(--paper);border:var(--edge);border-radius:24px;box-shadow:var(--lift);padding:22px;display:grid;gap:14px}
 #pause{justify-items:center;width:min(320px,calc(100% - 24px))}
 .panel h2{font-size:26px}.panel button:not(.plain){background:var(--coral);color:#fff;font-weight:700;font-size:18px;border-radius:14px;min-height:52px;padding:0 24px;border:var(--edge)}.panel button:not(.plain):hover{background:#a34a34}
@@ -48,7 +36,6 @@ main,#hud,.panel{position:fixed;visibility:hidden;opacity:0}
 #rMoves{list-style:none;margin:0;padding:0;display:grid;gap:6px}#rMoves li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;font-weight:700;font-size:15px}#rMoves li:only-child:not(:has(b)){display:block;font-weight:500}#rMoves b{height:12px;background:#e7e6d0;border-radius:9px;overflow:hidden}#rMoves i{display:block;height:100%;background:var(--sea)}
 #rHeat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center;font-weight:700}#rHeat div{border:var(--edge);border-radius:12px;padding:8px 2px}#rHeat .counts{background:var(--sun)}#rHeat .todo{border-style:dashed;font-weight:500;font-size:14px;opacity:.75}
 #rTotal{font-weight:700}.row{display:flex;gap:12px;flex-wrap:wrap}
-
 #pad{position:fixed;inset:0;display:none}.touch[data-mode=play] #pad{display:block}
 #stick{position:absolute;width:116px;height:116px;margin:-58px;border-radius:50%;border:4px solid #fbf5e6aa;background:#34474e33;left:calc(var(--l) + 78px);top:calc(100% - 108px - var(--b));opacity:.6}#stick.on{opacity:1}
 #knob{position:absolute;inset:27px;border-radius:50%;background:var(--paper);border:var(--edge)}
@@ -58,18 +45,11 @@ main,#hud,.panel{position:fixed;visibility:hidden;opacity:0}
 @media(max-height:520px){.touch #tip{top:calc(12px + var(--t))}.touch #pops{top:calc(66px + var(--t))}.panel{padding:14px;gap:8px;width:min(620px,calc(100% - 24px))}#ring{top:44%}#tube{bottom:20px}#rMoves{grid-template-columns:1fr 1fr}#rScore{font-size:44px}}
 @media(max-width:480px){#rScore{font-size:46px}.panel{padding:18px}.touch #tube{bottom:calc(196px + var(--b))}}
 @media(prefers-reduced-motion:reduce){.pop{animation-duration:1.9s;animation-name:fade}@keyframes fade{0%,100%{opacity:0}10%,85%{opacity:1}}}
-
 @media(max-width:820px){#pops{top:calc(112px + var(--t))}}
 .touch #pops{top:calc(206px + var(--t))}
-
 /* choices on the menu */
 fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{padding:0;margin-bottom:6px;font-weight:700}
-
-
-
-
 .second{background:var(--paper);border:var(--edge);border-radius:14px;min-height:50px;padding:0 18px;font-weight:700}.panel button.second:hover{background:var(--sun)}.panel button.second{background:var(--paper);color:var(--ink)}
-
 /* settings: one button that is there on every screen, one drawer */
 #tuneBtn{position:fixed;z-index:6;top:calc(14px + var(--t));right:var(--r);background:var(--ink);color:var(--paper);border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
 [data-mode=play] #tuneBtn{top:calc(154px + var(--t))}#tuneBtn:hover,#pauseBtn:hover{background:#48606a}.tuning #tuneBtn{visibility:hidden}
@@ -84,14 +64,12 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 #tune footer{display:grid;gap:4px;border-top:3px solid var(--ink);padding-top:8px}#presets{gap:6px}#presets legend{font-size:14px;margin-bottom:4px}#presets button{flex:1;background:#e7e6d0;border-radius:10px;min-height:44px;padding:0 8px;font-weight:700;font-size:14px;white-space:nowrap}#presets button:hover{background:var(--sun)}
 #tune footer .plain{font-size:14px;padding:0}#code{width:100%;font:13px/1.4 ui-monospace,monospace;border:var(--edge);border-radius:10px;padding:6px;user-select:text;-webkit-user-select:text;resize:none}
 #presets button,#tabs button{color:var(--ink)}
-
 /* school */
 .wide{width:min(860px,calc(100% - 24px))}.wide header{margin:-4px 0 0}.wide{top:calc(50% + 30px + var(--t)/2);max-height:calc(100% - 84px - var(--t))}
 .split{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px}.list{display:grid;gap:4px;align-content:start}
 .panel .list button{background:none;color:var(--ink);border:0;border-radius:10px;min-height:44px;font-size:16px;text-align:left;padding:0 12px;display:flex;align-items:center;justify-content:space-between}.panel .list button:not([aria-current]):hover{background:#e7e6d0}.panel .list [aria-current=true]{background:var(--ink);color:var(--paper)}.list i{font-style:normal;color:#3f7452}.list [aria-current=true] i{color:var(--sun)}
 #move{display:grid;gap:10px;align-content:start}#move h3{font:400 24px/1.1 "Kaisei Decol",sans-serif;margin:0}#mArt{width:100%;height:auto;border-radius:14px;display:block}#mSteps{margin:0;padding-left:22px;display:grid;gap:4px}#mSteps li::marker{font-weight:700}#mWhere b,#mMiss b{font:800 16px/1.4 "Zen Maru Gothic",sans-serif}
 #gCount{font-size:18px}
-
 /* in the water: what you are working on */
 #task{position:absolute;left:var(--l);bottom:calc(20px + var(--b));width:min(380px,calc(100% - 32px));background:var(--paper);color:var(--ink);text-shadow:none;border:var(--edge);border-radius:16px;padding:12px 16px;display:none;gap:2px}.tasked #task{display:grid}.tasked #tip{display:none}
 #task small{font-weight:700;color:var(--sea)}#task strong{font-family:"Kaisei Decol",sans-serif;font-weight:400;font-size:18px}#tText{font-weight:700;font-size:17px;line-height:1.35}#tNote{font-weight:700;color:#9c4430;font-size:15px}#tNote.good{color:#3f7452}#tNote:empty,#tText:empty{display:none}
@@ -108,11 +86,9 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 .demo #pad{pointer-events:none}
 #gCount{white-space:nowrap}
 @media(prefers-reduced-motion:reduce){#tune{transition:none}}
-
 .panel .list [aria-current]:hover{background:var(--ink)}.touch.tasked #waveNo{display:none}
 @media(max-height:520px){.panel:not(.wide){width:min(620px,calc(100% - 270px))}#mArt{max-height:34vh}[data-mode=result] #rMoves{gap:2px 12px}}
 @media(max-height:520px) and (max-width:700px){#tune{height:100%;border-top:0}}
-
 /* one step at a time */
 .list h4{font:800 13px/1 "Zen Maru Gothic",sans-serif;color:#566765;margin:10px 12px 2px}.list h4:first-child{margin-top:0}.list i{font-size:13px;font-weight:700}
 #mSteps strong{font-weight:700}#mSteps .done{color:#3f7452}#mSteps .later{color:#566765}#mSteps .later strong{font-weight:500}#mSteps span{display:block}#mHint{color:#566765;font-size:15px}
@@ -120,17 +96,12 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 #brief small{font-weight:700;color:var(--sea);font-size:15px}#brief h2{font-size:26px}#bText{font-weight:700;font-size:19px;line-height:1.35}#bWhy{color:#566765}#bKeys kbd{background:var(--ink);border-color:var(--ink)}.touch #bKeys,#bKeys:empty{display:none}
 @media(max-width:700px){.list h4{display:none}}
 @media(max-height:520px){#brief{width:min(520px,calc(100% - 24px));bottom:calc(10px + var(--b));gap:4px}#brief h2{font-size:20px}#bText{font-size:16px}}
-
 .carded #ring,.carded #tube{display:none!important}
 @media(min-width:701px){#brief{left:var(--l);transform:none;width:min(440px,46%)}}
 @media(min-width:701px) and (max-height:520px){#brief{width:min(400px,50%)}}
 @media(min-width:701px) and (max-height:520px){.carded #hud>*{visibility:hidden}#brief .row{gap:6px}#brief button{padding:0 10px;font-size:15px;white-space:nowrap}}
-
-
 [hidden]{display:none!important}
 @media(max-height:420px) and (min-width:600px){
-
-
 .panel.wide,#result.panel{top:calc(6px + var(--t));transform:translateX(-50%);width:min(900px,calc(100% - 16px));height:calc(100% - 18px - var(--t) - var(--b));max-height:none;padding:10px 14px}
 .wide header{margin:0;padding-right:118px;min-height:44px}[data-mode=learn] #tuneBtn,[data-mode=goals] #tuneBtn,[data-mode=players] #tuneBtn,[data-mode=result] #tuneBtn{top:calc(16px + var(--t));right:26px;min-height:40px}
 #learn{grid-template-rows:auto minmax(0,1fr);overflow:hidden}#learn .split{grid-template-columns:170px minmax(0,1fr);min-height:0;gap:16px}#moveList,#move{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0}
@@ -141,12 +112,9 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 .touch #task{left:calc(var(--l) + 158px);top:calc(10px + var(--t));width:min(390px,calc(100% - 388px));padding:6px 12px;gap:0}.touch #task strong{font-size:16px}.touch.tasked #pops{top:calc(112px + var(--t))}
 #tune{display:block;overflow-y:auto;touch-action:pan-y}#tune header{position:sticky;top:calc(-12px - var(--t));background:var(--paper);z-index:1;padding:4px 0}#tune header{height:48px;top:calc(-12px - var(--t))}#tabs{position:sticky;top:calc(35px - var(--t));background:var(--paper);z-index:1}#knobs{overflow:visible}#tune footer{margin-top:10px}.touch #score{font-size:44px}
 }
-
-
 /* the stick and button teach by themselves */
 #stick.need::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:var(--sun);border:var(--edge);transform:translate(calc(var(--nx)*56px),calc(var(--ny)*56px));animation:nudge .8s infinite alternate}.demo #stick{opacity:1;border-color:var(--paper)}#act.need{box-shadow:0 0 0 7px var(--sun)}@keyframes nudge{to{transform:translate(calc(var(--nx)*66px),calc(var(--ny)*66px))}}
 @media(prefers-reduced-motion:reduce){#stick.need::after{animation:none}}
-
 /* comments */
 #note{position:fixed;z-index:8;right:6px;bottom:calc(5px + var(--b));width:46px;height:44px;border:2px solid var(--paper);display:grid;place-items:center;background:var(--ink);color:var(--paper);border-radius:12px;padding:0}#note:hover{background:#48606a}.picking #note{visibility:hidden}
 #pick{position:fixed;inset:0;z-index:9;display:none;cursor:crosshair;touch-action:none;background:#34474e33}.picking #pick{display:block}#pickHint{margin:0;line-height:1.3;background:var(--sun);border:var(--edge);border-radius:12px;padding:7px 14px;font-weight:700}
@@ -158,15 +126,12 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 #noteForm{position:absolute;left:50%;top:calc(14px + var(--t));transform:translateX(-50%);width:min(420px,calc(100% - 24px));background:var(--paper);border:var(--edge);border-radius:18px;padding:14px;display:grid;gap:8px;cursor:auto}#noteAbout{font-weight:700;padding-right:48px;min-height:36px;display:flex;align-items:center}#noteShut{position:absolute;right:10px;top:10px}#noteText{width:100%;font:500 16px/1.4 "Zen Maru Gothic",sans-serif;color:var(--ink);background:#fff;border:var(--edge);border-radius:10px;padding:8px;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto}#noteCopy{background:var(--coral);color:#fff;font-weight:700;border:var(--edge);border-radius:12px;min-height:46px}
 @media(max-height:420px) and (min-width:600px){
 .carded #tuneBtn{top:calc(14px + var(--t))!important;right:var(--r)!important}
-
 }
-
 #bTrail{list-style:none;display:flex;flex-wrap:wrap;gap:2px 0;font-size:14px;color:#566765;margin:0;padding:0}#bTrail:empty{display:none}#bTrail li+li::before{content:"→";margin:0 7px;color:#566765;font-weight:500}#bTrail .now{font-weight:700;color:var(--ink)}#bTrail .done{color:var(--sea)}
 @media(max-height:520px){#bTrail{font-size:13px}#bTrail li+li::before{margin:0 5px}}
 #brief button:focus-visible{outline-offset:1px}
 #tune footer,#goals{padding-bottom:52px!important}.touch #act{margin-bottom:12px}
 #mSteps{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:2px 0;font-weight:700;font-size:15px}#mSteps:empty{display:none}#mSteps li+li::before{content:"→";margin:0 7px;font-weight:500;color:#566765}
-
 /* light and outfit: pick from cards while the picture beside them changes */
 .choice{gap:8px;margin:4px 0 12px}.choice legend{font-size:15px;margin-bottom:6px}.choice button{flex:1 1 calc(50% - 8px);display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 10px;background:#f4eed9;color:var(--ink);border:2px solid #34474e44;border-radius:12px;font-weight:700;font-size:15px;line-height:1.2;text-align:left}.choice button:hover{border-color:var(--ink)}.choice button[aria-pressed=true]{background:var(--sun);border-color:var(--ink)}.choice button:focus-visible{outline-offset:0}
 .choice i{flex:none;width:36px;height:32px;border-radius:8px;border:var(--edge)}
@@ -174,16 +139,13 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 #tabs button{flex:none}
 @media(max-width:700px){#tune{opacity:.999}}      /* fully opaque, Chrome's compositor can drop the part of the canvas it does not cover */
 .looking #tune #knobs{padding-right:52px}.choice button{padding:5px 8px;font-size:14px}.choice i{width:32px}
-
 /* legs: the knees on the button bend with the surfer's, and the colour fills as you sink */
 #act{display:grid;place-content:center;justify-items:center;overflow:hidden;font-size:15px;line-height:1;background:linear-gradient(0deg,var(--sun) calc(var(--d,0)*100%),var(--coral) calc(var(--d,0)*100%))!important}#act svg{display:block;margin-bottom:-2px}#act.on{color:var(--ink);transform:none}
-
 /* the clip on a lesson page */
 #move #mClip{position:static;inset:auto;transform:none;box-sizing:border-box;display:block;width:100%;height:auto;aspect-ratio:16/10;border-radius:14px;border:var(--edge);background:#2f7080;cursor:pointer;touch-action:pan-y;grid-column:2;grid-row:1/8;align-self:start}
 #mSteps li::before{display:inline-block}#mSteps li.now{text-decoration:underline;text-decoration-color:var(--coral);text-decoration-thickness:3px;text-underline-offset:4px}
 #move{grid-template-columns:minmax(0,1fr) minmax(210px,46%)}#mArt{grid-column:2!important;grid-row:8/11}
 @media(max-width:700px){#move{grid-template-columns:minmax(0,1fr)}#move #mClip,#mArt{grid-column:1!important;grid-row:auto}}
-
 /* Every panel ends in the same row: what you most likely want on the left and filled, the other way out on the right and outlined, one size */
 .panel .cta{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;align-items:stretch}.panel .cta button,#brief .cta button,#move .cta button,#result .cta button{min-height:48px;width:100%;padding:0 10px;margin:0;font-size:16px;line-height:1.15;white-space:normal}.panel .cta button[hidden]{display:none}
 .panel .cta{grid-column:1/-1}#pause{justify-items:stretch;text-align:center}#pause .cta{margin-top:4px}
@@ -195,7 +157,6 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 body.touch[data-mode=play] #tuneBtn{top:calc(57px + var(--t));right:calc(var(--r) + 88px)}
 #learn header .back{position:relative;top:-5px}
 @media(max-height:520px),(max-width:700px){#move .row.cta,#result .row.cta{padding-right:52px}}
-
 /* the start screen: the wave itself, a title, and one quiet strip of paper with the choices */
 #loading{display:none}[data-mode=menu]:not(.ready) #loading{display:block;color:var(--paper);font-weight:700}
 #menu{inset:0;display:flex;flex-direction:column;gap:12px;padding:calc(16px + var(--t)) var(--r) calc(14px + var(--b)) var(--l);overflow-y:auto;touch-action:pan-y;z-index:1}
@@ -205,12 +166,6 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 #menu .foot .plain:hover,#tuneBtn:hover{background:#34474e}
 .dock{margin-top:auto;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:18px;align-items:end;padding-right:56px;width:100%;max-width:1180px}
 .dock fieldset{border:0;margin:0;padding:0;background:none;min-width:0}
-.spots{display:grid;grid-auto-flow:column;grid-auto-columns:46%;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;touch-action:pan-x pan-y;scrollbar-width:none;border-radius:16px;padding:0}.spots button{scroll-snap-align:start}.spots small{font-size:12.5px;line-height:1.2;font-weight:500;order:1}.spots em{order:2}
-@media(hover:hover){.spots{scrollbar-width:thin;scrollbar-color:#fbf5e6cc transparent;padding-bottom:4px}}
-.spots button{position:relative;display:block;padding:0;overflow:hidden;text-align:left;height:clamp(112px,25vh,230px);background:var(--paper);border:0;border-radius:16px;box-shadow:var(--lift)}
-.spots img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .5s}.spots button:hover img{transform:scale(1.04)}
-.spots .plate{position:absolute;inset:auto 0 0;display:grid;gap:1px;padding:7px 74px 8px 12px;background:#fbf5e6ee;color:var(--ink)}.spots strong{font:700 clamp(17px,1.7vw,23px)/1.15 "Kaisei Decol",serif}.spots em{font-style:normal;font-size:13px;line-height:1.25;font-weight:700;color:var(--sea)}.spots em:empty{display:none}
-.spots i{position:absolute;right:9px;bottom:8px;font:700 15px/1 "Zen Maru Gothic",sans-serif;background:var(--coral);color:#fff;border-radius:17px;padding:9px 14px}
 #side{display:flex;align-items:center;gap:10px;margin-top:9px!important}#side legend{float:left;color:var(--paper);font-weight:700;font-size:14px;text-shadow:0 1px 3px #22363dcc,0 0 12px #22363d;padding:0;white-space:nowrap}
 #side .two{flex:1;display:grid;grid-template-columns:1fr 1fr;background:#fbf5e6e6;border-radius:20px;padding:3px}#side label{display:block;cursor:pointer}#side span{display:grid;place-items:center;min-height:40px;border:0;border-radius:18px;background:none;color:var(--ink);font-weight:700;font-size:15px;padding:0}#side input:checked+span{background:var(--ink);color:var(--paper)}
 #who legend{color:var(--paper);font-weight:700;font-size:14px;line-height:1.3;margin-bottom:7px;padding:0;text-shadow:0 1px 3px #22363dcc,0 0 12px #22363d}
@@ -220,8 +175,8 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 #who input:checked+span{background:linear-gradient(#f3dc9c,#fbf0cf);box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--coral)}
 #who input,#side input{position:absolute;opacity:0;pointer-events:none}#who input:focus-visible+span,#side input:focus-visible+span{outline:3px solid var(--coral);outline-offset:3px}
 #menu .more{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:11px}#menu .more button{min-height:44px;border:0;border-radius:22px;background:var(--paper);color:var(--ink);font-weight:700;font-size:16px;box-shadow:var(--lift);padding:0 10px}#menu .more button:hover{background:var(--sun)}
-@media(max-height:520px){#menu{padding-top:calc(12px + var(--t));padding-bottom:calc(9px + var(--b))}#menu h1{font-size:40px}.spots button{height:104px}.spots .plate{padding:5px 58px 6px 10px}.spots em{font-size:12.5px}.spots i{padding:8px 11px!important;font-size:14px}.spots i{bottom:5px;right:6px;padding:8px 12px}#who label span{height:78px}#side{margin-top:7px!important}#menu .more{margin-top:9px}.dock{gap:14px}}
-@media(max-width:759px) and (min-height:521px){#menu .foot{position:static;order:0}#menu h1{font-size:36px;white-space:nowrap}.dock{grid-template-columns:minmax(0,1fr);gap:14px;padding-right:0}.spots .plate{padding:7px 66px 8px 10px}.spots strong{font-size:16px}.spots em{font-size:12.5px}.spots button{height:clamp(150px,22vh,220px)}.spots i{right:7px;padding:9px 12px}#who label span{height:104px}#menu .more{padding-right:54px}#menu .foot .plain{padding:0 14px}}
+@media(max-height:520px){#menu{padding-top:calc(12px + var(--t));padding-bottom:calc(9px + var(--b))}#menu h1{font-size:40px}#who label span{height:78px}#side{margin-top:7px!important}#menu .more{margin-top:9px}.dock{gap:14px}}
+@media(max-width:759px) and (min-height:521px){#menu .foot{position:static;order:0}#menu h1{font-size:36px;white-space:nowrap}.dock{grid-template-columns:minmax(0,1fr);gap:14px;padding-right:0}#who label span{height:104px}#menu .more{padding-right:54px}#menu .foot .plain{padding:0 14px}}
 /* the surfer up close: only their clothes beside them, nothing else */
 .dressing #tabs{justify-content:flex-start;gap:20px}
 #turnHint{position:fixed;z-index:3;left:50%;bottom:calc(16px + var(--b));transform:translateX(-50%);padding:8px 16px;border-radius:20px;background:#34474ecc;color:var(--paper);font-weight:700;font-size:14px;pointer-events:none;opacity:0;transition:opacity .4s;white-space:nowrap}.looking.posing #turnHint.on{opacity:1}
@@ -235,7 +190,6 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 @media(max-height:520px){.touch #tip{left:calc(var(--l) + 138px);right:calc(var(--r) + 190px);width:fit-content;max-width:none;margin:0 auto;transform:none;padding:8px 16px;line-height:1.35}.touch #pops{left:calc(var(--l) + 138px);right:calc(var(--r) + 190px);top:calc(74px + var(--t));text-align:center}.touch.tasked #pops{top:calc(122px + var(--t))}.touch #tube{left:170px;right:200px;bottom:calc(10px + var(--b))}}
 @media(max-width:700px) and (min-height:521px){.touch #task{left:var(--l);right:var(--r);width:auto;top:calc(112px + var(--t))}.touch #pops{top:calc(250px + var(--t))}.touch.tasked #pops{top:calc(268px + var(--t))}}
 @media(max-height:520px){#learn header .back{top:-3px}#goals header .back{position:relative;top:2px}}
-
 /* The turns you can ask for, round the Legs button: flick toward one or tap it */
 .touch #act{right:calc(var(--r) + 52px)}#picks{position:absolute;right:calc(var(--r) + 22px);bottom:calc(26px + var(--b));width:168px;height:168px;pointer-events:none}#picks svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #picks .tick{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;opacity:.75;transition:opacity .12s}#picks .seg{fill:#2d4f58d0}#picks .seg,#picks text{opacity:0;transition:opacity .12s}#picks text{fill:#fff;font:700 12.5px "Zen Maru Gothic",sans-serif}#picks.open .tick{opacity:0}#picks.open .seg,#picks.open text{opacity:1}#picks .on .seg{fill:var(--sun)}#picks .on text{fill:var(--ink)}
@@ -247,17 +201,12 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 .rack{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.rack legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.rack button{flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:6px 0 4px;text-align:center;line-height:1.15}.rack svg{height:62px;width:auto;flex:none}.rack span{font-size:12.5px}.saved strong{display:block;font-size:16px;color:var(--ink);margin-bottom:2px}
 .rack{margin-bottom:8px}.feel{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;font-size:12.5px;font-weight:600}.feel i{display:block;height:7px;margin-top:4px;border-radius:4px;background:linear-gradient(var(--sea),var(--sea)) 0/calc(var(--n)*20%) 100% no-repeat #dcd6bf}
 @media(max-height:400px){.rack svg{height:44px}.rack button{padding:4px 0 2px;gap:2px}.rack{margin:0 0 6px}#knobs:has(.rack) .saved{margin-bottom:4px}#knobs:has(.rack){padding-bottom:4px!important}}
-@media(max-height:520px){.spots small{display:none}}.spots em{white-space:nowrap}@media(max-width:759px){.spots strong{white-space:nowrap}}
-.spots{grid-auto-columns:42%}.spots img{position:absolute;inset:0 0 auto;height:calc(100% - 58px);object-position:40% 78%}@media(max-height:520px){.spots img{height:calc(100% - 44px)}}
-@media(max-width:900px){.spots i{padding:8px 9px!important;font-size:13px;right:6px}.spots .plate{padding-left:9px;padding-right:46px}.spots em{font-size:12px;letter-spacing:-.01em}}@media(max-width:700px) and (max-height:520px){.spots em{display:none}}
-
 #menu #fresh{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:calc(68px + var(--t));min-height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--coral);color:#fff;font-weight:700;font-size:15px;white-space:nowrap}
 #menu #fresh[hidden]{display:none}
 #noteWhat{margin:0;font-size:14px}#noteWhat:empty{display:none}#noteForm [hidden]{display:none!important}.sent #noteWhat{font-size:16px;font-weight:700}#postSetup{display:grid;gap:8px;font-size:15px;line-height:1.4}#postSetup b{font-size:19px}#postSetup ol{margin:0;padding-left:20px;display:grid;gap:4px}#postSetup a{color:var(--coral);font-weight:700}#postKey{width:100%;min-height:44px;padding:0 10px;font:500 16px/1.4 "Zen Maru Gothic",sans-serif;color:var(--ink);background:#fff;border:var(--edge);border-radius:10px;user-select:text;-webkit-user-select:text;touch-action:auto}#postMore{display:flex;justify-content:space-between;gap:8px}#postMore button{background:none;color:#566765;font-size:14px;font-weight:700;min-height:44px;padding:0;text-decoration:underline}
 @media(max-height:520px){#postSetup b{display:none}#noteForm{gap:5px;padding:10px 14px;max-height:calc(100% - 20px);overflow-y:auto}}
 /* Home Screen on an iPhone: everything hangs on a page as high as the screen, not on the shorter one the phone reports */
 .short,.short body{height:var(--full)}.short body{position:absolute;top:0;left:0;width:100%;contain:layout}
-
 /* players */
 #players{align-content:start;gap:12px}
 #toPlayers{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:170px}#toPlayers svg{flex:none}#pName{overflow:hidden;text-overflow:ellipsis}
@@ -271,7 +220,6 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 @media(max-height:520px) and (min-width:640px){#players.panel{gap:6px 22px}.panel #playerList button{min-height:112px}.panel #playerList img{height:62px;margin-bottom:4px}#pStats div{padding:3px 0;font-size:14px}#toPlayers{max-width:128px}#menu h1{font-size:35px}#pGone{min-height:40px}}
 @media(max-height:520px){#reelBar{height:46px}#rewind{gap:5px;bottom:calc(12px + var(--b))}}
 .sent #noteShut{display:none}
-
 /* the wave is closing out: a warning that runs down, and why you fell */
 .touch #hud:has(#tube.on) #tip.on{pointer-events:auto}
 #tip.warn{background:var(--coral);color:#fff;overflow:hidden;font-size:17px;padding:10px 18px 13px}.touch #tip.warn{font-size:16px}
@@ -282,7 +230,6 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 #result #rMoves{display:flex;flex-wrap:wrap;gap:2px 12px}#result #rMoves li{display:block;font-size:14px}#result #rMoves li:nth-child(n+5){display:none}#result #rMoves b{display:none}
 #result #rHeat{grid-column:1;gap:6px}#result #rHeat div{border-width:2px;border-radius:9px;padding:2px;font-size:13px}#result #rTotal{grid-column:2;font-size:14px;margin:0}#result #rHeat[hidden]+#rTotal{grid-column:1/-1}
 #result .row.cta{padding-right:0}#result .cta button{min-height:44px}}
-
 /* paddling for a peak: which side to take */
 #swap{pointer-events:none}
 #fork{position:absolute;left:calc(var(--l) + 0px);right:calc(var(--r) + 0px);top:31%;display:flex;justify-content:space-between;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;pointer-events:none}#fork.on{opacity:1;visibility:visible}
@@ -293,11 +240,9 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 .wide header #side u{text-decoration:none;white-space:pre}
 @media(max-width:700px){.wide header #side u{display:none}.wide header #side span{padding:0;width:36px;font-size:17px}#learn header{gap:8px}#learn header h2{font-size:20px;white-space:nowrap}.wide header #side~.back{padding:0 12px}}
 body:not([data-mode=play]) #fork{display:none}
-
 /* lessons: which way the body goes */
 #pose{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .2s}#pose.on{opacity:1}#pose svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#pose b{position:absolute;left:0;top:0;padding:4px 10px;border-radius:12px;background:var(--ink);color:var(--paper);font:700 14px/1.25 "Zen Maru Gothic",sans-serif;white-space:nowrap}#pose b[hidden]{display:none}
 @media(max-height:520px){.touch .pop strong{font-size:22px}.touch .pop.big strong{font-size:30px}}
-
 /* feedback: the screen shrinks, the last seconds lie below it, a finger draws on it */
 .marking{background:#22363d}html:has(.marking){background:#22363d}.marking #pick{background:none}.marking #marks{display:block;box-shadow:0 0 0 2px var(--paper)}
 #tray{position:absolute;left:var(--l);right:var(--r);top:calc(8px + var(--t));display:flex;align-items:center;gap:10px;cursor:auto}#pick:not(.done) #tray{z-index:1}
@@ -313,27 +258,22 @@ body:not([data-mode=play]) #fork{display:none}
 @media(max-width:759px) and (min-height:521px){#menu h1{font-size:clamp(18px,calc((100vw - 204px)/6.9),32px);line-height:44px;margin-top:-2px}#menu:has(.full:not([hidden])) h1{font-size:clamp(14px,calc((100vw - 256px)/6.9),32px)}.dock{gap:20px}#menu .more{margin-top:24px}}
 @media(max-width:345px){#menu:has(.full:not([hidden])) h1{font-size:28px;padding-top:50px}}
 @media(max-height:520px){#menu .more{margin-top:14px}}
-
 /* flow: fills with clean, varied moves; the number is how many are linked */
 #flow{display:flex;align-items:center;gap:7px;height:20px;margin-top:3px}#flow small{font-size:13px}#flow .bar{width:74px;height:9px;margin:0}#flow .bar i{transform:scaleX(0);background:var(--paper);transition:transform .2s}#flow b{font-size:17px;line-height:1;font-variant-numeric:tabular-nums}#flow.full .bar{box-shadow:0 0 12px var(--sun);border-color:var(--sun)}#flow.full .bar i{background:var(--sun)}#flow.thin b{animation:thin .35s infinite alternate}@keyframes thin{to{opacity:.25}}
 .tasked.lesson #flow,.forking #flow{display:none}#rLine{margin:0;font-size:14px;line-height:1.35}#rLine[hidden]{display:none}.pop span{max-width:min(330px,78vw)}.pop.chain{flex-direction:column-reverse;align-items:center;gap:0;text-align:center}
 @media(max-height:520px){#result #rLine{grid-column:1/-1;font-size:13px}}
-
 /* the surfer's own move, ready at full flow */
 #sign{position:absolute;right:calc(var(--r) + 106px);transform:translateX(50%);bottom:calc(208px + var(--b));min-height:44px;padding:0 20px;border-radius:22px;border:2px solid var(--ink);background:var(--sun);color:var(--ink);font:700 17px/1 "Zen Maru Gothic",sans-serif;white-space:nowrap;text-shadow:none;box-shadow:0 0 0 3px #efcf7d66,0 0 22px var(--sun);display:flex;align-items:center;gap:8px;opacity:0;visibility:hidden;pointer-events:none;touch-action:none}#sign.on{opacity:1;visibility:visible;pointer-events:auto;animation:signin .35s}#sign.busy{background:var(--paper);box-shadow:none}@keyframes signin{0%{scale:.6}60%{scale:1.1}100%{scale:1}}
 #sign kbd{font:700 14px/1 "Zen Maru Gothic",sans-serif;border:2px solid currentColor;border-radius:6px;padding:3px 6px}.touch #sign kbd{display:none}body:not(.touch) #sign{right:var(--r);transform:none;bottom:calc(64px + var(--b))}
 @media(max-height:520px){.touch #sign{transform:none;right:calc(var(--r) + 204px);bottom:calc(24px + var(--b))}}
 .carded #sign,body:not([data-mode=play]) #sign{display:none}
-
 /* goals: five at every spot, ticked off while you surf there */
 .goals{list-style:none;margin:0;padding:0;display:grid;gap:7px;text-align:left}.goals li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:9px;align-items:center;font-size:15px;line-height:1.3;font-weight:500}.goals i{width:20px;height:20px;border-radius:50%;border:2px solid #22363d66;display:grid;place-items:center;font:800 12px/1 "Zen Maru Gothic",sans-serif;box-sizing:border-box}.goals .done i{background:#3f7452;border-color:#3f7452;color:#fff}.goals small{font-weight:700;font-size:13px;color:var(--sea);white-space:nowrap}.goals .new span{font-weight:700}.goals .new i{background:var(--coral);border-color:var(--coral)}
 #goalList{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px 28px}#goalList article{display:grid;gap:10px;align-content:start}#goalList header{display:flex;align-items:center;gap:10px;margin:0;position:static;padding:0}#goalList h3{font:700 19px/1.2 "Kaisei Decol",serif;margin:0}#goalList header small{font-weight:700;color:var(--sea);margin-right:auto}#goalList button{min-height:44px;padding:0 18px;border-radius:22px;font-size:15px}
 #pGoals{margin:4px 0 6px}#pGoals[hidden]{display:none}#pause:has(#pGoals:not([hidden])){width:min(380px,calc(100% - 24px))}
 #rGoalBox{grid-column:1/-1;display:grid;gap:7px}#rGoalN{font-size:14px}
-.spots .dots{position:absolute;top:9px;left:10px;display:flex;gap:4px}.dots b{width:8px;height:8px;border-radius:50%;background:#22363d66;box-shadow:0 0 0 1.5px var(--paper)}.dots .on{background:var(--sun)}
 @media(max-height:520px){#rGoalBox{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline}#rGoals li:nth-child(n+2){display:none}#rGoals li{font-size:14px}.goals{gap:5px}#pause:has(#pGoals:not([hidden])){width:min(560px,calc(100% - 24px))}#pGoals{grid-template-columns:1fr 1fr;gap:5px 18px}#pGoals li{font-size:14px}}
 @media(max-width:759px) and (min-height:521px){#result #rMoves li:nth-child(n+5){display:none}}
-
 /* The buttons under the thumbs. --k is the size chosen in Settings, --m how far their middle is from the edge */
 body{--k:1;--m:calc(var(--r) + 106px)}body[data-buttons=small]{--k:.85;--m:calc(var(--r) + 92px)}body[data-buttons=large]{--k:1.15;--m:calc(var(--r) + 108px)}
 .touch #act{width:calc(108px*var(--k));height:calc(108px*var(--k));right:calc(var(--m) - 54px*var(--k));bottom:calc(var(--b) + 110px*var(--k) - 54px*var(--k));margin:0}#act svg{width:calc(58px*var(--k));height:auto}
@@ -373,3 +313,24 @@ body.touch[data-mode=play] #tuneBtn{width:44px;padding:0;border-radius:50%;displ
 #flow{flex-wrap:wrap;width:132px;height:auto;row-gap:2px}#flow #flowN{flex:0 0 100%;font-size:18px;color:var(--sun)}#flow #flowN:empty{display:none}#picks .fit text{font-weight:700}
 @media(max-width:520px){.touch:has(#picks.open) #tube{right:46%}.touch.lefty:has(#picks.open) #tube{right:0;left:46%}}
 @media(max-height:700px) and (min-height:521px) and (max-width:520px){#result #rScore{font-size:40px}#result #rHow{font-size:14px;line-height:1.3}#result:not(.done) #rMoves li:nth-child(n+4),#result:not(.done) #rGoals li:nth-child(n+3){display:none}}
+/* The start screen's map, and the sheet about one spot that takes its place */
+#map{position:relative;overflow:hidden;border-radius:16px;box-shadow:var(--lift);background:linear-gradient(#8fc9d6,#5fabc0);aspect-ratio:336/154;max-height:300px}
+.world{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%)}.world svg{position:absolute;inset:0;width:100%;height:100%}.world path{fill:#f6e9c8;stroke:#fbf5e6;stroke-width:.8;stroke-linejoin:round}
+#menu .pin{position:absolute;padding:8px 2px;border:0;background:none;min-height:42px;transform:translate(calc(var(--x) - 50%),calc(var(--y) - 50%))}
+.pin i{position:absolute;left:calc(50% - 6px - var(--x));top:calc(50% - 6px - var(--y));width:12px;height:12px;border-radius:50%;background:var(--coral);border:2px solid var(--paper);box-shadow:0 1px 3px #22363d66}
+.pin b{display:block;padding:4px 8px;border-radius:12px;background:var(--paper);color:var(--ink);font:700 13px/1.2 "Zen Maru Gothic",sans-serif;white-space:nowrap;box-shadow:0 1px 4px #22363d40}
+.pin.all i{background:var(--sun)}.pin.here{z-index:2}.pin.here b{background:var(--coral);color:#fff}.pin:focus-visible{outline:0}.pin:focus-visible b{outline:3px solid var(--ink);outline-offset:2px}@media(hover:hover){.pin:hover{z-index:3}.pin:hover b{background:var(--sun);color:var(--ink)}}
+#spot{margin-top:auto;display:grid;gap:10px 24px;padding:14px 16px;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:var(--lift);width:100%;max-width:1000px;max-height:82%;overflow-y:auto;touch-action:pan-y}#spot[hidden]{display:none}.reading .dock{display:none}
+#spot header{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding-right:44px;position:relative}#spot h2{margin:0;font:700 25px/1.2 "Kaisei Decol",serif}#spot p{margin:0;line-height:1.4}#sWhere{font-weight:700;color:var(--sea);font-size:15px}#sBack{position:absolute;right:-8px;top:-8px;width:44px;height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:18px}
+#spot .about,#spot .todo{display:grid;gap:10px;align-content:start;font-size:15px}#sFacts{margin:0;display:grid;gap:3px}#sFacts div{display:grid;grid-template-columns:112px 1fr;gap:8px;line-height:1.35}#sFacts dt{color:#34474ecc}#sFacts dd{margin:0;font-weight:700}
+#sGoals{margin:0}#sGo button{width:100%;min-height:50px;border:0;border-radius:25px;background:var(--coral);color:#fff;font:700 18px/1 "Zen Maru Gothic",sans-serif}#sGo button[hidden]{display:none}
+.bars{display:flex;gap:3px;height:12px}.bars i{flex:1 1 0;border-radius:4px;background:#9fcfd8}.bars .hollow{background:var(--sea)}.bars .fast{background:var(--sun)}.bars .shuts{background:repeating-linear-gradient(135deg,var(--coral) 0 3px,#fbf5e6 3px 6px)}.lineup small{display:block;margin-top:4px;font-size:12px;line-height:1.3;color:#34474ecc}.names{display:flex;gap:3px;margin-top:3px;font-size:12px;line-height:1.3}.names span{flex:1 1 0;white-space:nowrap;overflow:hidden}
+@media(min-width:640px){#spot{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);width:calc(100% - 60px)}#spot header{grid-column:1/-1}#sGo{grid-column:2}#spot .about{grid-row:2/4}}
+@media(max-height:520px){#map{max-height:52vh}#spot{padding:10px 14px;gap:6px 22px}#spot h2{font-size:21px}#spot .about,#spot .todo{gap:6px;font-size:14px}#spot .goals{gap:2px;font-size:13.5px}#sGo button{min-height:44px}}
+@media(max-width:759px) and (min-height:521px){#sGo{padding-right:52px}}
+#sGo{position:sticky;bottom:-1px;background:var(--paper)}
+@media(max-width:360px){.pin b{font-size:11px;padding:4px 6px}}
+@media(max-height:320px){.pin b{font-size:11.5px;padding:3px 6px}#spot{max-height:80%}}
+#sGo{box-shadow:0 14px 0 var(--paper)}
+@media(max-width:380px),(max-height:350px){.lineup small{display:none}#spot{gap:6px 18px}#spot .about,#spot .todo{gap:6px;font-size:14px}#spot .goals{gap:3px}}
+@media(max-height:350px){#spot{max-height:84%;padding-top:8px}#spot .goals{gap:1px}}
