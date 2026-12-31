@@ -135,7 +135,7 @@ fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}legend{
 /* light and outfit: pick from cards while the picture beside them changes */
 .choice{gap:8px;margin:4px 0 12px}.choice legend{font-size:15px;margin-bottom:6px}.choice button{flex:1 1 calc(50% - 8px);display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 10px;background:#f4eed9;color:var(--ink);border:2px solid #34474e44;border-radius:12px;font-weight:700;font-size:15px;line-height:1.2;text-align:left}.choice button:hover{border-color:var(--ink)}.choice button[aria-pressed=true]{background:var(--sun);border-color:var(--ink)}.choice button:focus-visible{outline-offset:0}
 .choice i{flex:none;width:36px;height:32px;border-radius:8px;border:var(--edge)}
-.looking.tuning #hud{visibility:hidden}.looking.tuning #hud *{visibility:hidden}.looking #tune footer{display:none}.looking #tune{grid-template-rows:auto auto minmax(0,1fr)}.looking #knobs{padding-bottom:56px}
+.looking.tuning #hud{visibility:hidden}.looking.tuning #hud *{visibility:hidden}.looking #tune footer{display:none}.looking #tune{grid-template-rows:auto auto auto minmax(0,1fr)}.looking #knobs{padding-bottom:56px}
 #tabs button{flex:none}
 @media(max-width:700px){#tune{opacity:.999}}      /* fully opaque, Chrome's compositor can drop the part of the canvas it does not cover */
 .looking #tune #knobs{padding-right:52px}.choice button{padding:5px 8px;font-size:14px}.choice i{width:32px}
@@ -168,8 +168,7 @@ h1{margin:0}#menu h1{font-family:"Kaisei Decol",serif;font-weight:700;font-size:
 .dock fieldset{border:0;margin:0;padding:0;background:none;min-width:0}
 #side{display:flex;align-items:center;gap:10px;margin-top:9px!important}#side legend{float:left;color:var(--paper);font-weight:700;font-size:14px;text-shadow:0 1px 3px #22363dcc,0 0 12px #22363d;padding:0;white-space:nowrap}
 #side .two{flex:1;display:grid;grid-template-columns:1fr 1fr;background:#fbf5e6e6;border-radius:20px;padding:3px}#side label{display:block;cursor:pointer}#side span{display:grid;place-items:center;min-height:40px;border:0;border-radius:18px;background:none;color:var(--ink);font-weight:700;font-size:15px;padding:0}#side input:checked+span{background:var(--ink);color:var(--paper)}
-#who legend{color:var(--paper);font-weight:700;font-size:14px;line-height:1.3;margin-bottom:7px;padding:0;text-shadow:0 1px 3px #22363dcc,0 0 12px #22363d}
-#who{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}#who legend{grid-column:1/-1}#who label{cursor:pointer;display:block}
+#tune:not([data-tab=Surfer]) #who{display:none}#who{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}#who legend{grid-column:1/-1}#who label{cursor:pointer;display:block}
 #who label span{position:relative;display:block;height:clamp(78px,20vh,176px);padding:0;overflow:hidden;border:0;border-radius:14px;background:linear-gradient(#a9cfdc,#dfe9d8);box-shadow:var(--lift)}#who img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 10%}
 #who b{position:absolute;inset:auto 0 0;padding:4px 2px 5px;text-align:center;font:700 14px/1 "Zen Maru Gothic",sans-serif;background:#fbf5e6ee;color:var(--ink)}
 #who input:checked+span{background:linear-gradient(#f3dc9c,#fbf0cf);box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--coral)}
@@ -341,3 +340,12 @@ body.touch[data-mode=play] #tuneBtn{width:44px;padding:0;border-radius:50%;displ
 #poise b{position:absolute;left:68px;top:-34px;font-size:22px;line-height:1;color:var(--sun)}#poise[data-mood=off] .rim{stroke:var(--coral)}#poise[data-mood=off] svg{animation:wobble .16s linear infinite alternate}@keyframes wobble{from{margin-left:-2px}to{margin-left:2px}}@media(prefers-reduced-motion:reduce){#poise[data-mood=off] svg{animation:none}}
 .carded #poise{display:none}
 #result.done #onward:empty{display:none}
+/* you: the card on the start screen, and the board line on a spot's sheet */
+#you{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;height:118px;padding:0 14px 0 0;border:0;border-radius:16px;overflow:hidden;background:var(--paper);color:var(--ink);box-shadow:var(--lift);text-align:left}
+#youPic{display:block;height:118px;width:118px;overflow:hidden;background:linear-gradient(#a9cfdc,#dfe9d8)}#youImg{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%}#youImg:not([src]){visibility:hidden}
+#youSay{display:grid;gap:3px;min-width:0;font-size:14px;line-height:1.3}#youSay small{font-size:13px;font-weight:700;color:var(--sea)}#youSay strong{font:700 22px/1.1 "Kaisei Decol",serif}
+#youGo{font-family:"Zen Maru Gothic",sans-serif;font-weight:700;min-height:36px;padding:0 14px;border-radius:18px;background:var(--sun);font-size:15px;display:grid;place-items:center}
+#tune #who{border:0;margin:0 0 14px;padding:4px 6px 0 4px;min-width:0}#who legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#tune #who label span{height:96px}
+#sBoard{display:flex;align-items:center;gap:10px}#sBoard svg{height:40px;width:auto;flex:none}#sBoard p{margin:0;flex:1;display:grid;line-height:1.3}#sBoard strong{font-weight:700}#sBoard button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--sun);color:var(--ink);font-weight:700;font-size:15px}#sBoard i{flex:none;font-style:normal;font-weight:700;color:var(--sea);font-size:18px;padding-right:8px}
+@media(max-height:520px){#you,#youPic{height:92px}#youPic{width:92px}#tune #who label span{height:84px}#sBoard svg{height:32px}#sBoard button{min-height:40px}}
+@media(max-height:520px) and (max-width:700px){.looking #tune{left:auto;width:54%;border-left:3px solid var(--ink)}#tune #who{gap:6px}#tune #who b{font-size:12.5px}.looking #turnHint{left:23%}}

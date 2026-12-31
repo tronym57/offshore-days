@@ -3,15 +3,15 @@ import { LAND } from './world.js';
 import { SECTION } from './section.js';
 
 export const PLACES = {
-  pipeline: { at: [-158, 21.7], to: [30, 17], short: 'Pipeline', when: 'November to February', about: 'The north shore of Oahu. Shallow reef, very close to the beach. Ridden to the right, the same peak is called Backdoor.' },
-  teahupoo: { at: [-149.3, -17.8], to: [22, 21], short: 'Teahupo\'o', when: 'April to October', about: 'The end of the road on Tahiti. Swell comes out of deep water straight onto shallow reef, so the lip is as thick as it gets.' },
-  jbay: { at: [24.9, -34], to: [-52, 12], short: 'Jeffreys Bay', when: 'June to August', about: 'One of the longest right-hand points there is. Its sections have names, and on a good day they join up.' },
-  uluwatu: { at: [115.1, -8.8], to: [-8, 21], short: 'Uluwatu', when: 'May to September', about: 'Below a temple on the cliffs of Bali. You paddle out through a cave. The Racetrack is the fast part.' },
-  trestles: { at: [-117.6, 33.4], to: [8, -21], short: 'Trestles', when: 'July to September', about: 'A soft, even peak over cobblestones in southern California. The place for turns and airs.' },
-  supertubos: { at: [-9.4, 39.3], to: [-28, 17], short: 'Supertubos', when: 'September to November', about: 'A beach south of Peniche, Portugal. Sandbars close to shore make it short, fast and hollow.' },
-  graviere: { at: [-1.4, 43.7], to: [44, -12], short: 'La Gravière', when: 'September to November', about: 'Heavy sand barrels right on the beach at Hossegor, France. Many close out, so choose your moment.' },
-  reef: { at: [73, 0], to: [0, -20], short: 'Coral Pass', when: '', about: 'Made up for practice. One hollow section after another, and no close-outs.' },
-  point: { at: [-76, -13], to: [47, 0], short: 'Aloe Point', when: '', about: 'Made up for practice. A long, friendly wall with room for every turn.' },
+  pipeline: { at: [-158, 21.7], to: [30, 17], short: 'Pipeline', when: 'November to February', board: ['ghost', 'Holds in big barrels'], about: 'The north shore of Oahu. Shallow reef, very close to the beach. Ridden to the right, the same peak is called Backdoor.' },
+  teahupoo: { at: [-149.3, -17.8], to: [22, 21], short: 'Teahupo\'o', when: 'April to October', board: ['hypto', 'Fast and steady'], about: 'The end of the road on Tahiti. Swell comes out of deep water straight onto shallow reef, so the lip is as thick as it gets.' },
+  jbay: { at: [24.9, -34], to: [-52, 12], short: 'Jeffreys Bay', when: 'June to August', board: ['driver', 'Quick between sections'], about: 'One of the longest right-hand points there is. Its sections have names, and on a good day they join up.' },
+  uluwatu: { at: [115.1, -8.8], to: [-8, 21], short: 'Uluwatu', when: 'May to September', board: ['ghost', 'Holds at full speed'], about: 'Below a temple on the cliffs of Bali. You paddle out through a cave. The Racetrack is the fast part.' },
+  trestles: { at: [-117.6, 33.4], to: [8, -21], short: 'Trestles', when: 'July to September', board: ['driver', 'Tight turns and airs'], about: 'A soft, even peak over cobblestones in southern California. The place for turns and airs.' },
+  supertubos: { at: [-9.4, 39.3], to: [-28, 17], short: 'Supertubos', when: 'September to November', board: ['ghost', 'Holds in fast barrels'], about: 'A beach south of Peniche, Portugal. Sandbars close to shore make it short, fast and hollow.' },
+  graviere: { at: [-1.4, 43.7], to: [44, -12], short: 'La Gravière', when: 'September to November', board: ['driver', 'Turns before it shuts'], about: 'Heavy sand barrels right on the beach at Hossegor, France. Many close out, so choose your moment.' },
+  reef: { at: [73, 0], to: [0, -20], short: 'Coral Pass', when: '', board: ['ghost', 'Holds in long barrels'], about: 'Made up for practice. One hollow section after another, and no close-outs.' },
+  point: { at: [-76, -13], to: [47, 0], short: 'Aloe Point', when: '', board: ['driver', 'Turns on open walls'], about: 'Made up for practice. A long, friendly wall with room for every turn.' },
 };
 const W0 = -178, E0 = 158, TOP = -88, LOW = 66, merc = la => -Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI;      // Mercator, y down
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };

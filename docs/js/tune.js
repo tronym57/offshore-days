@@ -32,7 +32,7 @@ export const GROUPS = {
     ['patience', 'Waits for you', 0, 1.8, 1, 'How much the wave slows when you fall behind'],
     ['length', 'Ride length', .5, 2.5, 1, 'Starts with your next wave'],
   ],
-  Surfer: [
+  Riding: [
     ['turn', 'Turn sharpness', .5, 1.8, 1, 'How tight an arc the board can draw'],
     ['react', 'Rail response', .4, 2.5, 1, 'How quickly a turn starts'],
     ['grip', 'Grip', .3, 2.5, 1, 'Low slides, high holds the line'],

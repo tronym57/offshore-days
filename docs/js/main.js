@@ -101,10 +101,12 @@ function setLight(id) {      // 'own' is the light each spot was drawn in
 }
 function dress() { wax(wear[who]?.board); if (STYLES[FACE.style].real && !loaded(who) && rider) { const w = who; return void loadHead(w).then(() => who === w && dress()); } if (rider) { scene.remove(rider.group); rider.dispose(); } rider = makeRider(who, spot === 'point', wear[who]); rider.group.traverse(o => { o.renderOrder = 7; }); scene.add(rider.group); if (ride && posing()) for (let i = 0; i < 60; i++) rider.update(ride, .03); }
 // A cut-out of a surfer for the start screen, in whatever they are wearing: only the figure is drawn, on nothing
-function portrait(id, w = 300, h = 330) {
-  const on = new Wave(SPOTS.reef, () => .5), r = new Ride(on, () => {}), b = new Bot(); while (r.state === 'paddle' || r.state === 'popup') r.step(1 / 60, b.input(r)); for (let i = 0; i < 60; i++) r.step(1 / 60, b.input(r));
-  const p = makeRider(id, false, wear[id]), only = new THREE.Scene(), eye = new THREE.PerspectiveCamera(13.5, w / h, .1, 50), W = w * 2, H = h * 2; for (let i = 0; i < 60; i++) p.update(r, .03); only.add(p.group);
-  const c = p.J.chest, hd = p.J.head; eye.position.set(hd.x + 1.9, hd.y + .12, hd.z - 1.55); eye.lookAt(lerp(hd.x, c.x, .10), lerp(hd.y, c.y, .10), lerp(hd.z, c.z, .10)); const sun = SUN.value.clone(); SUN.value.set(.75, .6, .15).normalize();
+// tall: standing beside their board instead of riding it
+const LAND = { state: 'stand', stateT: 9, s: 0, u: 0, v: 0, head: 0, course: 0, lean: 0, foot: 0, stance: 0, want: 0, turn: 0, crouch: 0, grab: 0, pos: [0, 0], tan: [1, 0], normal: [0, 1], metric: 1, point: s => [0, 0], wave: { H: 3, peel: 0, sn: () => 5, hollowS: () => 0 } };
+function portrait(id, w = 300, h = 330, tall) {
+  const on = new Wave(SPOTS.reef, () => .5), r = new Ride(on, () => {}), b = new Bot(); if (!tall) { while (r.state === 'paddle' || r.state === 'popup') r.step(1 / 60, b.input(r)); for (let i = 0; i < 60; i++) r.step(1 / 60, b.input(r)); }
+  const p = makeRider(id, false, wear[id]), only = new THREE.Scene(), eye = new THREE.PerspectiveCamera(13.5, w / h, .1, 50), W = w * 2, H = h * 2; for (let i = 0; i < 60; i++) p.update(tall ? LAND : r, .03); only.add(p.group);
+  const c = p.J.chest, hd = p.J.head; eye.position.set(hd.x + 1.9, hd.y + .12, hd.z - 1.55); eye.lookAt(lerp(hd.x, c.x, .10), lerp(hd.y, c.y, .10), lerp(hd.z, c.z, .10)); if (tall) { eye.fov = 27; eye.updateProjectionMatrix(); eye.position.set(hd.x - .16, hd.y - .1, hd.z - 3.1); eye.lookAt(hd.x - .23, hd.y - .28, hd.z); } const sun = SUN.value.clone(); SUN.value.set(...tall ? [.5, .6, -.75] : [.75, .6, .15]).normalize();
   const t = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), px = new Uint8Array(W * H * 4), lit = env.uLit.value.clone(), at = env.uCam.value.clone(), glow = env.uGlow.value.clone(), k = renderer.getClearColor(new THREE.Color()), ka = renderer.getClearAlpha();
   env.uLit.value.set('#ffffff'); env.uGlow.value.set('#fffbe0'); env.uCam.value.copy(eye.position); renderer.setClearColor(0, 0); renderer.setRenderTarget(t); renderer.clear(); renderer.render(only, eye); renderer.readRenderTargetPixels(t, 0, 0, W, H, px); renderer.setRenderTarget(null); renderer.setClearColor(k, ka); env.uLit.value.copy(lit); env.uGlow.value.copy(glow); env.uCam.value.copy(at); SUN.value.copy(sun); t.dispose(); p.dispose(); wave?.use();
   const big = Object.assign(document.createElement('canvas'), { width: W, height: H }), out = Object.assign(document.createElement('canvas'), { width: w, height: h }), im = new ImageData(W, H);
@@ -112,8 +114,14 @@ function portrait(id, w = 300, h = 330) {
 }
 const redraw = new Set(FACE.style === 'natural' ? Object.keys(wear).filter(id => PEOPLE[id]) : Object.keys(PEOPLE));      // surfers whose picture no longer matches their clothes
 const lookOf = id => JSON.stringify([id, wear[id] || 0, FACE.style, 2]);      // the last number goes up when the heads change, so no kept picture stays old
-function faces() { for (const id of redraw) { redraw.delete(id); (STYLES[FACE.style].real ? loadHead(id) : Promise.resolve()).then(() => setTimeout(() => { try { const p = $('face-' + id).src = portrait(id); if (id === who) { store.set('face', p); store.set('faceOf', lookOf(id)); if (mode === 'players') drawPlayers(true); } } catch {} }, 30)); return void setTimeout(faces, 250); } }
-function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id).src; store.set('face', p.startsWith('data:') ? p : ''); store.set('faceOf', ''); } who = id; store.set('who', id); dress(); for (const r of document.querySelectorAll('[name=who]')) r.checked = r.value === id; }
+function faces() { for (const id of redraw) { redraw.delete(id); (STYLES[FACE.style].real ? loadHead(id) : Promise.resolve()).then(() => setTimeout(() => { try { const p = $('face-' + id).src = portrait(id); if (id === who) { drawYou(true); store.set('face', p); store.set('faceOf', lookOf(id)); if (mode === 'players') drawPlayers(true); } } catch {} }, 30)); return void setTimeout(faces, 250); } }
+// The card on the start screen: who you are and what you ride
+function drawYou(anew) {
+  const b = boardOf(wear[who]?.board); $('youName').textContent = PEOPLE[who].name; $('youBoard').textContent = `${b.by} ${b.name}`; $('you').setAttribute('aria-label', `You: ${PEOPLE[who].name}, ${b.by} ${b.name}. Change surfer, outfit or board`);
+  const is = lookOf(who), w = wear[who] || {}, plain = FACE.style === 'natural' && (w.cut || 'own') === 'own' && (w.col || 'own') === 'own' && (w.pat || 'plain') === 'plain' && (w.board || 'phantom') === 'phantom', kept = plain ? `img/you-${who}.webp` : store.get('youOf', '') === is && store.get('you', '');      // as they come, a picture is ready
+  if (kept) $('youImg').src = kept; else if (anew) { const p = $('youImg').src = portrait(who, 300, 340, true); store.set('you', p); store.set('youOf', is); } else redraw.add(who);
+}
+function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id).src; store.set('face', p.startsWith('data:') ? p : ''); store.set('faceOf', ''); } who = id; store.set('who', id); dress(); for (const r of document.querySelectorAll('[name=who]')) r.checked = r.value === id; drawYou(); if (tuning) drawTune(); }
 let shutLast = false;
 function newWave() {
   const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], chop: 0, poise: !!l.poise, sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); if (!l && mode === 'play') { for (let n = 0; shutLast && wave.shutAt < Infinity && n < 9; n++) wave = new Wave(going(SPOTS[spot], flip), Math.random, bothWays(SPOTS[spot]) ? LEAD : 0); shutLast = wave.shutAt < Infinity; }      // never two close-outs in a row
@@ -367,7 +375,7 @@ const want2 = new THREE.Vector3();
 
 // --- settings drawer ---
 let over = 0, above = 0; let tab = 'Light', poseT = 0, near = 0, nearer = 0, solo = false;      // solo: just the surfer and their clothes, opened by tapping on them
-const TABS = ['Light', 'Controls', 'Outfit', 'Board', ...Object.keys(GROUPS)], looking = () => tuning && ['Light', 'Outfit', 'Board'].includes(tab), posing = () => tuning && (tab === 'Outfit' || tab === 'Board');
+const YOU = ['Surfer', 'Outfit', 'Board'], tabsNow = () => solo ? YOU : ['Light', 'Controls', ...mode === 'menu' ? [] : YOU, ...Object.keys(GROUPS)], looking = () => tuning && (tab === 'Light' || YOU.includes(tab)), posing = () => tuning && YOU.includes(tab);      // on the start screen the surfer has their own card, so Settings leaves them out
 function choices(label, list, now, pick) {       // list: [id, name, colours to show]
   const f = document.createElement('fieldset'); f.className = 'choice'; f.append(Object.assign(document.createElement('legend'), { textContent: label }));
   for (const [id, name, dots] of list) {
@@ -377,20 +385,21 @@ function choices(label, list, now, pick) {       // list: [id, name, colours to 
   return f;
 }
 const bands = c => `linear-gradient(90deg,${c.map((x, i) => `${x} ${i / c.length * 100}% ${(i + 1) / c.length * 100}%`).join(',')})`;
+const wearing = (k, v) => { wear[who] = { ...wear[who], [k]: v }; store.set('wear', wear); dress(); redraw.add(who); };
 function drawLooks() {
   if (tab === 'Light') return [choices('Light and weather', [['own', 'As the spot has it'], ...Object.entries(LIGHTS).map(([id, l]) => [id, l.name, `linear-gradient(${l.sky[0]},${l.sky[1]} 45%,${l.sky[2]} 60%,${l.water.uMid} 61%,${l.water.uDeep})`])], light, setLight)];
   if (tab === 'Controls') return [choices('Legs button', [['right', 'On the right'], ['left', 'On the left']], store.get('hand', 'right'), v => { store.set('hand', v); layOut(); }), choices('Button size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']], store.get('buttons', 'normal'), v => { store.set('buttons', v); layOut(); }),
     Object.assign(document.createElement('p'), { className: 'saved', textContent: 'For playing with your thumbs. The steering appears wherever your other thumb lands.' })];
-  const w = wear[who] || {}, put = k => v => { wear[who] = { ...wear[who], [k]: v }; store.set('wear', wear); dress(); redraw.add(who); }, P = PEOPLE[who];
+  const w = wear[who] || {}, put = k => v => { wearing(k, v); }, P = PEOPLE[who];
   if (tab === 'Board') {      // the rack: a drawing, a name, and what it is good for
     const say = Object.assign(document.createElement('p'), { className: 'saved' }), tell = id => { const b = boardOf(id); say.replaceChildren(Object.assign(document.createElement('strong'), { textContent: `${b.by} ${b.name}, ${b.size}` }), b.text); bars.replaceChildren(...BARS.map((n, i) => { const d = document.createElement('div'), m = document.createElement('i'); m.style.setProperty('--n', b.bars[i]); m.role = 'img'; m.setAttribute('aria-label', `${b.bars[i]} of 5`); d.append(n, m); return d; })); }, bars = Object.assign(document.createElement('div'), { className: 'feel' }), f = choices(`Board for ${P.name}`, Object.entries(BOARDS).map(([id, b]) => [id, b.name]), w.board || 'phantom', id => { put('board')(id); tell(id); over = 7; });
     f.classList.add('rack'); Object.values(BOARDS).forEach((b, i) => { const q = f.querySelectorAll('button')[i], n = Object.assign(document.createElement('span'), { textContent: b.name }); q.setAttribute('aria-label', `${b.by} ${b.name}`); q.innerHTML = drawing(b); q.append(n); }); tell(w.board); say.setAttribute('aria-live', 'polite'); return [say, f, bars];
   }
-  return [
-    Object.assign(document.createElement('p'), { className: 'saved', textContent: 'Every choice is saved for next time' }),
-    ...solo ? [] : [choices('Surfer', Object.entries(PEOPLE).map(([id, p]) => [id, p.name]), who, id => { setWho(id); drawTune(); $('knobs').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); })],
+  if (tab === 'Surfer') return [
     (s => { const p = Object.assign(document.createElement('p'), { className: 'saved' }); p.append(el('strong', `Signature move: ${s.name}`), `${s.text}. Ready at full flow.`); return p; })(SIGNS[signOf(who)]),
     choices('Face, for all surfers', ['natural', 'story', 'dots', 'poster'].map(id => [id, STYLES[id].name]), FACE.style, id => { FACE.style = id; store.set('look', id); dress(); near = 9; for (const k in PEOPLE) redraw.add(k); }),
+  ];
+  return [
     choices('What to wear', Object.entries(CUTS).map(([id, c]) => [id, c.name]), w.cut || 'own', put('cut')),
     choices('Colours', Object.entries(COLOURS).map(([id, c]) => [id, c.name, bands([(c.top ? c : P).top, (c.top ? c : P).short, (c.top ? c : P).trim])]), w.col || 'own', put('col')),
     choices('Print', Object.entries(PATTERNS), w.pat || 'plain', put('pat')),
@@ -404,8 +413,8 @@ function layOut() { input.layout.lefty = store.get('hand', 'right') === 'left'; 
 layOut();
 function strike() { body.classList.toggle('looking', looking()); body.classList.toggle('posing', posing()); body.classList.toggle('dressing', solo); $('turnHint').classList.toggle('on', !store.get('turned', false)); if (posing() && mode !== 'play') { newWave(); skipPaddle(); stand(); } if (tuning) camInit = true; }
 function drawTune() {
-  $('tuneName').textContent = solo ? PEOPLE[who].name : 'Settings'; $('tuneClose').textContent = 'Done';
-  $('tabs').replaceChildren(...(solo ? ['Outfit', 'Board'] : TABS).map(n => { const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.textContent = n; b.setAttribute('aria-selected', n === tab); b.onclick = () => { tab = n; drawTune(); strike(); $('knobs').scrollTop = $('tune').scrollTop = 0; }; return b; }));
+  if (!tabsNow().includes(tab)) tab = tabsNow()[0]; $('tuneName').textContent = solo ? 'You' : 'Settings'; $('tune').dataset.tab = tab; $('tuneClose').textContent = 'Done';
+  $('tabs').replaceChildren(...tabsNow().map(n => { const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.textContent = n; b.setAttribute('aria-selected', n === tab); b.onclick = () => { tab = n; drawTune(); strike(); $('knobs').scrollTop = $('tune').scrollTop = 0; }; return b; }));
   const save = () => { store.set('tune', changed()); $('code').value = JSON.stringify(changed()); };
   if (!GROUPS[tab]) { $('knobs').replaceChildren(...drawLooks()); return; }
   $('knobs').replaceChildren(...GROUPS[tab].map(([k, label, lo, hi, def, hint]) => {
@@ -421,7 +430,7 @@ function drawTune() {
   $('presets').replaceChildren($('presets').firstElementChild, ...Object.entries(PRESETS).map(([n, p]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { load(p); save(); drawTune(); }; return b; }));
   save();
 }
-function dressUp() { solo = true; tune(true, 'Outfit'); }
+function dressUp(to = 'Surfer') { solo = true; tune(true, to); }
 function tune(open, to) {
   if (open === tuning) return; tuning = open; if (to) tab = to; if (!open) { solo = false; near = nearer = over = 0; } else spin.yaw = spin.pitch = poseT = 0; body.classList.toggle('tuning', open); $('tune').inert = !open; $('tuneBtn').setAttribute('aria-expanded', open); $('liveRow').hidden = mode !== 'play';
   if (open) { drawTune(); $('tuneClose').focus({ preventScroll: true }); if (mode === 'play') hold(!!card || !$('live').checked); }
@@ -635,7 +644,7 @@ function moveCamera(dt) {
   // However narrow the screen, the surfer stays in the picture: past a third of the way to the edge, the camera turns with them
   if (!down) { const C = mid.copy(rider.C).lerp(rider.J.head, .55), p = camera.position, ax = look.x - p.x, az = look.z - p.z, a0 = Math.atan2(az, ax), d = Math.atan2(Math.sin(Math.atan2(C.z - p.z, C.x - p.x) - a0), Math.cos(Math.atan2(C.z - p.z, C.x - p.x) - a0)), half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), lim = half * .3, over = Math.sign(d) * Math.max(0, Math.abs(d) - lim) * smooth(1.1, .8, camera.aspect); if (over) { const L = Math.hypot(ax, az), a = a0 + over; seen.set(p.x + Math.cos(a) * L, look.y, p.z + Math.sin(a) * L); } else seen.copy(look); } else seen.copy(look);
   camera.up.set(0, 1, 0); camera.lookAt(seen); camera.rotateZ(film ? 0 : clamp(ride.turn * .012 * T.camTilt, -.05 * T.camTilt, .05 * T.camTilt));
-  const small = innerWidth <= 700, front = mode === 'menu' && !tuning, lift = front ? (small ? .2 : viewH < 520 ? .19 : .12) : small && tuning ? .2 : small && card ? .17 : 0, shift = looking() && !small ? $('tune').offsetWidth / innerWidth / 2 * (flip ? -1 : 1) : (idle() && !front && innerWidth > 760 || card && !small) ? (flip ? .16 : -.16) : 0;      // slide the surfer out from behind whatever panel is open
+  const small = innerWidth <= 700, front = mode === 'menu' && !tuning, lift = front ? (small ? .2 : viewH < 520 ? .19 : .12) : small && tuning && viewH > 520 ? .2 : small && card ? .17 : 0, shift = looking() && (!small || viewH <= 520) ? $('tune').offsetWidth / innerWidth / 2 * (flip ? -1 : 1) : (idle() && !front && innerWidth > 760 || card && !small) ? (flip ? .16 : -.16) : 0;      // slide the surfer out from behind whatever panel is open
   if (shift || lift) camera.setViewOffset(innerWidth, viewH, innerWidth * shift, viewH * lift, innerWidth, viewH); else if (camera.view) camera.clearViewOffset();
   env.uCam.value.copy(camera.position);
 }
@@ -713,12 +722,18 @@ $('sGo').append(...Object.keys(SPOTS).map(id => { const b = Object.assign(el('bu
 // The map above which the wave goes on breaking: a tap shows the spot up there and opens what there is to know about it
 const visit = id => { if (mode === 'menu' && !tuning && id !== spot) { setSpot(id); newWave(); skipPaddle(); map.mark(spot, spotDone); } }, spotDone = id => goalsDone(id) === GOALS[id].length;
 map = makeMap($('map'), id => { visit(id); aboutSpot(id); }, visit);
+// The board that rides this wave best, one tap away
+function drawAdvice(id) {
+  const [best, why] = PLACES[id].board, b = boardOf(best), has = boardOf(wear[who]?.board) === b, t = el('p'), go = el('button', 'Use it'); t.append(el('strong', has ? `Your ${b.name} suits this wave` : `The ${b.name} suits this wave`), el('span', why)); go.type = 'button'; go.setAttribute('aria-label', `Use the ${b.by} ${b.name}`); go.onclick = () => { wearing('board', best); drawAdvice(id); drawYou(); faces(); $('go-' + id).focus({ preventScroll: true }); };
+  $('sBoard').innerHTML = drawing(b); $('sBoard').append(t, has ? el('i', '✓') : go);
+}
 function aboutSpot(id) {
   const box = $('spot'); box.hidden = !id; body.classList.toggle('reading', !!id); if (!id) return map.mark(spot, spotDone);
   const s = SPOTS[id], o = s.other, p = PLACES[id];
   const b = best[id], fact = (k, v) => { const d = el('div'); d.append(el('dt', k), el('dd', v)); return d; }, way = s.side === 'left' ? '→' : '←';
   $('sName').textContent = s.name; $('sWhere').textContent = `${s.where}. ${s.kind}.`; $('sAbout').textContent = p.about; $('sLine').replaceChildren(lineUp(s.sections));
   $('sFacts').replaceChildren(fact('Breaks', bothWays(s) && !o ? `← or →, ${s.line[0].toLowerCase() + s.line.slice(1)}` : bothWays(s) ? `← ${s.side === 'left' ? o.call : s.call}, → ${s.side === 'left' ? s.call : o.call}` : `${s.side ? way + ' ' : ''}${s.line}`), ...(p.when ? [fact('Best season', p.when)] : []), ...(b?.total ? [fact('High score', many(b.total))] : []), ...(b?.cash ? [fact('Best wave', many(b.cash))] : []));
+  drawAdvice(id);
   $('sGoalN').textContent = `Goals, ${goalsDone(id)} of ${GOALS[id].length}`; $('sGoals').replaceChildren(...goalRows(id)); for (const k in SPOTS) $('go-' + k).hidden = k !== id; box.scrollTop = 0; $('go-' + id).focus({ preventScroll: true });
 }
 $('sBack').addEventListener('click', () => { aboutSpot(''); $('pin-' + spot).focus({ preventScroll: true }); });
@@ -736,7 +751,7 @@ for (const r of document.querySelectorAll('[name=side]')) { r.addEventListener('
 $('tip').addEventListener('pointerdown', e => { if (ride.tubed && mode === 'play') { e.preventDefault(); ride.handT = 1.6; } });      // the words about the hand work as a button too
 $('sign').addEventListener('pointerdown', e => { e.preventDefault(); input.sign(); });
 for (const b of $('fork').children) b.addEventListener('pointerdown', e => { e.preventDefault(); wantWay = b.dataset.way === 'right'; });
-$('who').append(...Object.entries(PEOPLE).map(([id, p]) => { const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'radio', name: 'who', value: id, checked: id === who }), s = document.createElement('span'), pic = Object.assign(new Image(), { src: `img/${id}.webp`, alt: '', id: 'face-' + id }); s.append(pic, Object.assign(document.createElement('b'), { textContent: p.name })); l.append(i, s); i.addEventListener('change', () => setWho(id)); l.addEventListener('click', e => { if (e.target !== i && !spin.moved) { e.preventDefault(); setWho(id); dressUp(); } }); i.addEventListener('keydown', e => { if (e.code === 'Enter') { e.stopPropagation(); dressUp(); } }); return l; })); $('resume').addEventListener('click', () => pause(false)); $('pauseBtn').addEventListener('click', () => pause(true));
+$('who').append(...Object.entries(PEOPLE).map(([id, p]) => { const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'radio', name: 'who', value: id, checked: id === who }), s = document.createElement('span'), pic = Object.assign(new Image(), { src: `img/${id}.webp`, alt: '', id: 'face-' + id }); s.append(pic, Object.assign(document.createElement('b'), { textContent: p.name })); l.append(i, s); i.addEventListener('change', () => setWho(id)); return l; })); $('you').addEventListener('click', () => dressUp()); $('you').addEventListener('keydown', e => { if (/Enter|Space/.test(e.code)) e.stopPropagation(); }); $('resume').addEventListener('click', () => pause(false)); $('pauseBtn').addEventListener('click', () => pause(true));
 // Full screen, where the browser has it. iPhones only allow it for video, so there the button never shows.
 const fullOn = () => document.fullscreenElement || document.webkitFullscreenElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen;
 if (goFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) for (const b of document.querySelectorAll('.full')) { b.hidden = false; b.addEventListener('click', async () => { try { await (fullOn() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : goFull.call(page, { navigationUI: 'hide' })); if (fullOn() && phone) await screen.orientation?.lock?.('landscape').catch(() => {}); } catch { b.hidden = true; } }); }
@@ -801,7 +816,7 @@ function useSaved(s) {      // the account knew better than this browser: take i
   if (typeof s.muted === 'boolean') { audio.mute(s.muted); muteText(); } setWho(who); if (s.sides) store.set('sides', s.sides); store.set('flip', flip); setSpot(SPOTS[s.spot] ? s.spot : spot, true); store.set('spot', spot); menu(); setTimeout(faces, 300);
 }
 if (STYLES[FACE.style].real) await Promise.race([loadHead(who), new Promise(ok => setTimeout(ok, 5000))]);      // the surfer's own skin and hair before the curtain goes up
-{ const kept = store.get('face', ''); if (kept && store.get('faceOf', '') === lookOf(who)) { $('face-' + who).src = kept; redraw.delete(who); } }      // their picture from last time, so the start stays smooth
+{ const kept = store.get('face', ''); if (kept && store.get('faceOf', '') === lookOf(who)) { $('face-' + who).src = kept; redraw.delete(who); } drawYou(); }      // their picture from last time, so the start stays smooth
 setSpot(spot, true); menu(); connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); Object.keys(PEOPLE).forEach((id, i) => setTimeout(() => loadHead(id), 3500 + i * 1500));
 if (location.hash === '#debug') window.surf = { T, tape, picture, run: () => frame(performance.now()), beat: g => Object.assign(beaten, g), goals: () => goals, sees, ripple, renderer, water, mist, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
 else requestAnimationFrame(frame);

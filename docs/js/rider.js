@@ -270,7 +270,7 @@ export function makeRider(who, cold, wear = {}) {
   if (!real) { const h = BP.hair({ crop: .007, mop: .010, pony: .006, long: .008 }[L.hair]); own.push(h); skinned(h, 2, { spec: 0, rim: .25 }); }
   const strap = add(new THREE.CylinderGeometry(.047, .043, .045, 16), L.trim, group, { ink: thin });
   // A 6 ft leash: a thick end at the cuff, thin cord, and the flat rail saver at the plug
-  const cord = loft(Array.from({ length: 34 }, (_, i) => { const k = i / 33; return [k, k < .05 ? .009 : k > .88 ? .010 : .0062, k < .05 ? .009 : k > .88 ? .0035 : .0062, 0, k < .05 || k > .88 ? '#20252d' : L.trim]; }), 1.83, 5), rope = leash(1.83 * S); add(cord.g, null, group, { rim: 0, ink: null });
+  const cord = loft(Array.from({ length: 34 }, (_, i) => { const k = i / 33; return [k, k < .05 ? .009 : k > .88 ? .010 : .0062, k < .05 ? .009 : k > .88 ? .0035 : .0062, 0, k < .05 || k > .88 ? '#20252d' : L.trim]; }), 1.83, 5), rope = leash(1.83 * S); cord.mesh = add(cord.g, null, group, { rim: 0, ink: null });
 
   // Eyes sit in the sockets of the mesh. Local axes here: x forward, y up, z to the surfer's right.
   const head = new THREE.Group(); group.add(head); const hl = (x, y, z) => [z - rig.head[2], y - rig.head[1], -x], er = rig.eyeRad[0];
@@ -446,6 +446,13 @@ export function makeRider(who, cold, wear = {}) {
         P('hip', -.28, .2, 0); P('chest', .2, .3, 0); P('head', .42, .46, 0); P('ff', -1.05, .14, .08); P('fb', -1.05, .14, -.08); P('sf', .2, .3, .17); P('sb', .2, .3, -.17);
         const w = time * 6.5; P('hf', .2 + Math.cos(w) * .42, .12 - Math.sin(w) * .32, .34); P('hb', .2 - Math.cos(w) * .42, .12 + Math.sin(w) * .32, -.34);
       }
+      const tall = st === 'stand'; if (tall) {      // on dry land for a portrait: weight on one leg, an arm round the board standing next to them
+        const P = (k, f, u, s) => J[k].copy(C).addScaledVector(F, f).addScaledVector(N, u).addScaledVector(R, s), hip = rig.hip[1] - .035, up = hip + .5 * scale, w = SHW;
+        P('ff', .15, rig.anR[1], -.03); P('fb', -.10, rig.anL[1], .04); P('hip', -.02, hip, 0); P('chest', .01, up, .02); P('head', .02, up + .2, 0); P('sf', w, up - .05, .02); P('sb', -w, up - .03, .02);
+        P('hf', w + .13, hip - .03, -.02); P('hb', -.50 * scale - .02, up - .20, -.13); B.copy(UP); hf.set(0, -.3, 0); hb.set(0, -.3, 0); hfV.set(0, 0, 0); hbV.set(0, 0, 0);
+        q.setFromRotationMatrix(m.makeBasis(t1.set(-.05, 1, .05).normalize(), t2.set(0, .05, -1).normalize(), V().crossVectors(t1, t2))); board.quaternion.copy(q); board.position.set(C.x - .46, C.y + LEN * S * .5, C.z + .10);
+      }
+      strap.visible = cord.mesh.visible = !tall;
       if (wipeAt) {                                                         // tumble: loose arms and legs, each on its own time
         const k = smooth(0, .3, wipeAt.t), w = wipeAt.t, calm = 1 - smooth(1.5, 2.2, wipeAt.wet) * .75; for (const [j, f, u, s, p] of [['hf', .55, .75, -.25, 0], ['hb', -.60, .65, .2, 1.7], ['ff', .30, -.62, .12, .8], ['fb', -.34, -.55, -.16, 2.6]]) { t1.copy(J.chest).addScaledVector(F, f + Math.sin(w * 7 + p) * .16 * calm).addScaledVector(UP, u + Math.sin(w * 5.3 + p * 2) * .20 * calm - (j[0] === 'f' ? .25 : (1 - calm) * .55)).addScaledVector(D, s + Math.cos(w * 6.1 + p) * .20 * calm); J[j].lerp(t1, k); }
         { const mid = J.chest.y - C.y - .12; for (const j in J) J[j].y -= mid * k; }
@@ -459,10 +466,10 @@ export function makeRider(who, cold, wear = {}) {
       const poleF = a.clone(), poleB = b.clone(), prone = lie > .5;
       // Which way the hips and the chest face, and the spine between them
       const trunk = V().subVectors(J.chest, J.hip).normalize(), across = V().subVectors(J.sf, J.sb).normalize(), chestF = V().crossVectors(trunk, across).normalize();
-      const ha = .55 - hipTurn * .6, hipF = prone || kick > .5 ? N.clone().negate() : wipeAt ? chestF.clone() : V().copy(D).multiplyScalar(Math.cos(ha)).addScaledVector(F, Math.sin(ha)); if (prone || kick > .5) chestF.copy(N).negate();
+      const ha = tall ? 0 : .55 - hipTurn * .6, hipF = prone || kick > .5 ? N.clone().negate() : wipeAt ? chestF.clone() : V().copy(D).multiplyScalar(Math.cos(ha)).addScaledVector(F, Math.sin(ha)); if (prone || kick > .5) chestF.copy(N).negate();
       const pel = V().copy(trunk).lerp(B, prone || wipeAt || kick > .5 ? 0 : .45).normalize();
       frame(Q.pelvis, pel, hipF); frame(Q.hi, prone ? V().copy(trunk).addScaledVector(N, .35) : V().copy(trunk).addScaledVector(chestF, .12), chestF); Q.lo.slerpQuaternions(Q.pelvis, Q.hi, .33); Q.mid.slerpQuaternions(Q.pelvis, Q.hi, .7);
-      { const look = .2 + eyes * 1.15 + wav(.55, 6) * .10; gaze = up1; b.copy(F).multiplyScalar(Math.cos(look)).addScaledVector(D, Math.sin(look)).addScaledVector(UP, gaze); } a.subVectors(J.head, J.chest).normalize().add(B).addScaledVector(UP, .5); if (prone) a.copy(N).addScaledVector(F, .25); if (wipeAt) { a.copy(trunk); b.copy(chestF); }
+      { const look = tall ? 1.42 : .2 + eyes * 1.15 + wav(.55, 6) * .10; gaze = up1; b.copy(F).multiplyScalar(Math.cos(look)).addScaledVector(D, Math.sin(look)).addScaledVector(UP, gaze); } a.subVectors(J.head, J.chest).normalize().add(B).addScaledVector(UP, .5); if (prone) a.copy(N).addScaledVector(F, .25); if (wipeAt) { a.copy(trunk); b.copy(chestF); }
       frame(Q.head, a, b); Q.neck.slerpQuaternions(Q.hi, Q.head, .5);
       const go = (out, from, bone, k0, k1) => out.copy(RJ[k1]).sub(RJ[k0]).applyQuaternion(Q[bone]).add(from), was = [J.sf.clone(), J.sb.clone()];
       X.pelvis.copy(J.hip); go(X.lo, X.pelvis, 'pelvis', 'hip', 'lo'); go(X.mid, X.lo, 'lo', 'lo', 'mid'); go(X.hi, X.mid, 'mid', 'mid', 'hi'); go(X.neck, X.hi, 'hi', 'hi', 'neck'); go(X.head, X.neck, 'neck', 'neck', 'head');
@@ -472,7 +479,7 @@ export function makeRider(who, cold, wear = {}) {
         const clav = 'clav' + s, UA = RJ['el' + s].distanceTo(RJ['sh' + s]), FA = RJ['wr' + s].distanceTo(RJ['el' + s]);
         go(X[clav], X.hi, 'hi', 'hi', clav); Q[clav].copy(Q.hi); go(sh, X[clav], clav, clav, 'sh' + s);
         t1.subVectors(hd, was[i]).normalize(); t2.copy(RJ['wr' + s]).sub(RJ['sh' + s]).normalize().applyQuaternion(Q.hi); q2.setFromUnitVectors(t2, t1); q1.identity().slerp(q2, .16); Q[clav].premultiply(q1); go(sh, X[clav], clav, clav, 'sh' + s);      // the shoulder blade follows the arm
-        if (!(kick > .3 || i === 1 && r.hand > .3 || holds && gr > .4 && (G.hand === 'f') === (i === 0))) hd.add(t1.subVectors(sh, was[i])); if (prone) hd.sub(t1.multiplyScalar(.5));
+        if (!(tall || kick > .3 || i === 1 && r.hand > .3 || holds && gr > .4 && (G.hand === 'f') === (i === 0))) hd.add(t1.subVectors(sh, was[i])); if (prone) hd.sub(t1.multiplyScalar(.5));
         const raise = clamp((i ? hb : hf).y / .3), pole = V().copy(B).multiplyScalar(-1 + raise * 1.1).addScaledVector(chestF, -.35 - raise * .4).addScaledVector(across, (i ? -1 : 1) * (.25 + raise * .5)); if (prone) pole.copy(N).addScaledVector(across, i ? -.6 : .6);
         ik(el, sh, hd, UA, FA, pole);
         limb('ua1' + s, 'ua2' + s, 'la1' + s, clav, sh, el, hd, pole, 'sh' + s, 'el' + s, 'wr' + s, s === 'R' ? armN.R : armN.L); Q['la2' + s].copy(Q['la1' + s]); X['la2' + s].copy(el);

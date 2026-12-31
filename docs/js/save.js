@@ -1,6 +1,6 @@
 // What a player chose and earned, kept in two places: in this browser at once, and with their own account when the page
 // can reach it, so that it is still there after the app has cleared its storage or on another device.
-const NAME = 'offshore-', KEEP = ['spot', 'flip', 'sides', 'who', 'wear', 'look', 'light', 'tune', 'muted', 'learned', 'beaten', 'best', 'waves', 'stats'], OWN = [...KEEP, 'at', 'face', 'faceOf'];
+const NAME = 'offshore-', KEEP = ['spot', 'flip', 'sides', 'who', 'wear', 'look', 'light', 'tune', 'muted', 'learned', 'beaten', 'best', 'waves', 'stats'], OWN = [...KEEP, 'at', 'face', 'faceOf', 'you', 'youOf'];
 let cloud = null, timer = 0, open = false;
 // Several people can share one phone. Everyone has their own copy of OWN; the rest belongs to the phone. The first player's
 // things keep the names they had before there were players, and only that player is kept with a Claude account.
