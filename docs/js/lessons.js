@@ -6,7 +6,7 @@
 // (Coach can also stop after step k, which the tests use to check every step on its own.) after: the lesson it builds on. marks: where each step sits on the drawn path.
 // Once you are riding the whole move, steps only guide: a lesson is won whenever the manoeuvre itself is judged, however you got there.
 import { Wave, clamp } from './wave.js';
-import { Ride } from './ride.js';
+import { Ride, steady } from './ride.js';
 import { place, passing, moved } from './things.js'; import { moveOf } from './section.js';
 
 const to = (r, h, k = 3) => clamp((r.head - h) * k, -1, 1);          // steer toward a heading
@@ -86,6 +86,15 @@ export const LESSONS = [
       { name: 'Slow down', why: 'The lip has to catch up and pass over you.', text: 'When the wall turns hollow, stay mid-face and hold {stall}', need: ['stall'], at: [.2, .42], limit: 30, done: r => r.tubed, input: (r, c) => { const h = r.wave.hollowS(r.s), sn = r.s / r.wave.H; return { x: clamp((r.head - clamp((.42 - r.u) * 2, -.5, .5)) * 3, -1, 1), y: h > .5 ? -1 : sn > 1.6 ? -.5 : sn < 1 ? 1 : 0, act: false }; } },
       { name: 'Hold your line', why: 'Any turn in here touches the wall and costs you the ride.', text: 'Inside. Let go and hold your line', need: [], pass: (r, c) => c.tube > .9, miss: 'You came out early. Stall a little longer before it covers you.', done: r => r.tubeT > 1.8 || !r.tubed, input: r => ({ x: 0, y: r.s / r.wave.H < -1.6 ? 1 : 0, act: false }) },
       { name: 'Drive out', why: 'You have to come out for it to count.', text: 'Hold {pump} to drive out into the light', need: ['pump'], done: r => !r.tubed, input: () => ({ x: 0, y: 1, act: false }) }],
+  },
+  {
+    id: 'poise', level: 'Riding the lip', after: 'tube', name: 'Hold the line', what: 'Keeping your balance in a long barrel. The needle over your head shows which way you are tipping.', where: 'In every barrel that lasts longer than a moment.',
+    mistake: 'Big pushes. They throw you from one side to the other. Push a little, early, and let go.', path: [[.8, .42], [.6, .4], [.4, .38], [.25, .36], [.45, .4], [.7, .45]], marks: [1, 3, 5], sections: [[3, 'wall'], [3, 'bowl'], [9, 'barrel'], [4, 'wall']], spot: 'reef', patience: 1.1, poise: true,
+    goal: (kind, e) => kind === 'move' && e.sure > .3,
+    steps: [
+      { name: 'Slow down', why: 'The lip has to catch up and pass over you.', text: 'When the wall turns hollow, stay mid-face and hold {stall}', need: ['stall'], at: [.2, .42], limit: 30, done: r => r.tubed, input: (r, c) => { const h = r.wave.hollowS(r.s), sn = r.s / r.wave.H; return { x: clamp((r.head - clamp((.42 - r.u) * 2, -.5, .5)) * 3, -1, 1), y: h > .5 ? -1 : sn > 1.6 ? -.5 : sn < 1 ? 1 : 0, act: false }; } },
+      { name: 'Keep the needle in the gold', why: 'In the gold your points count double, then triple. At the ends you fall.', text: 'Small pushes on the stick, against the needle', need: r => r.bal > .25 ? ['up'] : r.bal < -.25 ? ['down'] : [], limit: 9, pass: (r, c) => c.gold > 1.4, miss: 'Push the other way sooner, and only a little.', done: (r, c) => { c.gold = r.tubed ? (r.held2 || 0) * 1.6 : c.gold || 0; return c.gold > 1.5 || !r.tubed; }, input: r => ({ x: steady(r), y: r.s / r.wave.H < -2 ? 1 : 0, act: false }) },
+      { name: 'Drive out', why: 'You have to come out for it to count.', text: 'Hold {pump} to drive out into the light', need: ['pump'], done: r => !r.tubed, input: r => ({ x: steady(r), y: 1, act: false }) }],
   },
   {
     id: 'inside', level: 'Riding the lip', after: 'tube', name: 'Tricks in the barrel', what: 'Four things to do while the wave is over you: arms up, no hands, both hands in the wall, or a hand on the rail.', where: 'As soon as you are inside, with your line held steady.',
@@ -204,25 +213,24 @@ export class Coach {
 // Five at every spot, about what that wave is good for: people to pose for and to spray, things to fly over and to collect, a local to beat. All of them count at once while you surf there, one wave at a time.
 // value(r, log) counts toward goal; log collects what happened on this wave. learn: the lesson that teaches it.
 const n = (log, names) => log.moves.filter(m => names.includes(m.air || m.name)).length, TUBES = ['Barrel', 'Deep barrel', 'Double barrel'], SPINS = AIRS.filter(a => /reverse|rotation|540|oop|Rodeo/.test(a));
-const score = (id, goal) => ({ id, text: `Score ${goal} or better without falling`, goal, unit: 'points', value: r => r.state === 'wipe' ? 0 : r.state === 'out' ? r.score : Math.min(goal - .01, r.score) });
 const tube = (id, goal) => ({ id, text: `Spend ${goal} seconds in one barrel`, goal, unit: 's', learn: 'tube', value: (r, l) => l.tube }), hand = (id, goal) => ({ id, text: `Drag a hand in the barrel for ${goal === 1 ? 'a second' : goal + ' seconds'}`, goal, unit: 's', learn: 'tube', value: (r, l) => l.hand });
 const twice = id => ({ id, text: 'Come out of a barrel and go back in', goal: 1, learn: 'tube', value: (r, l) => n(l, ['Double barrel']) });
 const tops = (l, from = 0) => l.moves.filter((m, i) => i >= from && TOPS.includes(m.name)).length;
 // thing: something that floats on the wave for this one (things.js)
-const hits = (r, l) => l.hits, rival = (id, goal, who) => ({ ...score(id, goal), text: `Beat ${who}: score ${goal}` });
+const hits = (r, l) => l.hits, rival = (id, goal, who) => ({ id, text: `Beat ${who}: ${goal.toLocaleString('en-US')} points`, goal, unit: 'pts', value: r => r.cash });      // in one wave
 const cover = (id, text = 'Get barrelled for the photographer') => ({ id, text, goal: 1, thing: 'tube', learn: 'tube', value: hits });
 const pose = (id, text, more = {}) => ({ id, text, goal: 1, thing: 'photo', learn: 'snap', value: hits, ...more });
 const spray = (id, n = 1) => ({ id, text: n > 1 ? `Spray ${n} friends on one wave` : 'Spray your friend with a hard turn', goal: n, thing: 'spray', learn: 'snap', value: hits });
 const buoy = id => ({ id, text: 'Fly over the buoy', goal: 1, thing: 'buoy', learn: 'air', value: hits }), word = id => ({ id, text: 'Collect S, U, R and F on one wave', goal: 4, thing: 'word', value: hits });
 const smash = id => ({ id, text: 'Smash the end section as it closes out', goal: 1, value: (r, l) => n(l, ['Close-out hit']) });
 export const GOALS = {
-  pipeline: [cover('pipe-photo'), tube('pipe-tube', 3), { id: 'pipe-deep', text: 'Ride deep in the barrel for 1 second', goal: 1, unit: 's', learn: 'tube', value: (r, l) => l.deep }, { id: 'pipe-after', text: 'Come out of the barrel and hit the lip', goal: 1, learn: 'snap', value: (r, l) => { const i = l.moves.findIndex(m => TUBES.includes(m.name)); return i < 0 ? 0 : tops(l, i); } }, rival('pipe-rival', 7.5, 'the Pipeline local')],
-  teahupoo: [cover('chopes-photo'), tube('chopes-tube', 3), hand('chopes-hand', 1.5), { id: 'chopes-end', text: 'Get barrelled and ride it out to the end', goal: 1, value: (r, l) => +(r.state === 'out' && n(l, TUBES) > 0) }, rival('chopes-rival', 7, 'the Tahitian')],
-  jbay: [word('jbay-word'), spray('jbay-spray', 2), { id: 'jbay-fast', text: 'Outrun the section: reach 55 km/h', goal: 55, unit: 'km/h', learn: 'pump', value: r => r.maxV * 3.6 }, tube('jbay-tube', 2), rival('jbay-rival', 8, 'the J-Bay local')],
-  uluwatu: [spray('ulu-spray'), pose('ulu-photo', 'A big move for the photographer', { least: 1.4 }), { id: 'ulu-line', text: 'Floater, cutback and lip in one line', goal: 3, value: (r, l) => l.trio }, { id: 'ulu-sign', text: 'Fill your flow and land your signature move', goal: 1, value: (r, l) => l.moves.filter(m => m.sign).length }, rival('ulu-rival', 7.5, 'the Bukit crew')],
+  pipeline: [cover('pipe-photo'), tube('pipe-tube', 3), { id: 'pipe-deep', text: 'Ride deep in the barrel for 1 second', goal: 1, unit: 's', learn: 'tube', value: (r, l) => l.deep }, { id: 'pipe-after', text: 'Come out of the barrel and hit the lip', goal: 1, learn: 'snap', value: (r, l) => { const i = l.moves.findIndex(m => TUBES.includes(m.name)); return i < 0 ? 0 : tops(l, i); } }, rival('pipe-rival', 12000, 'the Pipeline local')],
+  teahupoo: [cover('chopes-photo'), tube('chopes-tube', 3), hand('chopes-hand', 1.5), { id: 'chopes-end', text: 'Get barrelled and ride it out to the end', goal: 1, value: (r, l) => +(r.state === 'out' && n(l, TUBES) > 0) }, rival('chopes-rival', 12000, 'the Tahitian')],
+  jbay: [word('jbay-word'), spray('jbay-spray', 2), { id: 'jbay-fast', text: 'Outrun the section: reach 55 km/h', goal: 55, unit: 'km/h', learn: 'pump', value: r => r.maxV * 3.6 }, tube('jbay-tube', 2), rival('jbay-rival', 40000, 'the J-Bay local')],
+  uluwatu: [spray('ulu-spray'), pose('ulu-photo', 'A big move for the photographer', { least: 1.4 }), { id: 'ulu-line', text: 'Floater, cutback and lip in one line', goal: 3, value: (r, l) => l.trio }, { id: 'ulu-sign', text: 'Fill your flow and land your signature move', goal: 1, value: (r, l) => l.moves.filter(m => m.sign).length }, rival('ulu-rival', 35000, 'the Bukit crew')],
   trestles: [buoy('tres-buoy'), pose('tres-photo', 'Grab an air for the photographer', { learn: 'grab', only: e => !!e.grab }), word('tres-word'), { id: 'tres-flip', text: 'Land a flip', goal: 1, learn: 'flip', value: (r, l) => n(l, ['Backflip', 'Rodeo flip']) }, { id: 'tres-mix', text: 'Land 6 different moves on one wave', goal: 6, value: (r, l) => new Set(l.moves.map(m => m.name)).size }],
-  supertubos: [cover('tubos-photo'), twice('tubos-twice'), smash('tubos-smash'), tube('tubos-tube', 2.5), rival('tubos-rival', 7, 'the Peniche local')],
-  graviere: [smash('grav-smash'), spray('grav-spray'), buoy('grav-buoy'), { id: 'grav-tube', text: 'Make it out of a barrel', goal: 1, learn: 'tube', value: (r, l) => n(l, TUBES) }, rival('grav-rival', 6.5, 'the Hossegor crew')],
+  supertubos: [cover('tubos-photo'), twice('tubos-twice'), smash('tubos-smash'), tube('tubos-tube', 2.5), rival('tubos-rival', 20000, 'the Peniche local')],
+  graviere: [smash('grav-smash'), spray('grav-spray'), buoy('grav-buoy'), { id: 'grav-tube', text: 'Make it out of a barrel', goal: 1, learn: 'tube', value: (r, l) => n(l, TUBES) }, rival('grav-rival', 8000, 'the Hossegor crew')],
   reef: [word('reef-word'), cover('reef-photo'), { id: 'fast', text: 'Reach 45 km/h by pumping', goal: 45, unit: 'km/h', learn: 'pump', value: r => r.maxV * 3.6 }, { id: 'days', text: 'Spend 8 seconds in barrels on one wave', goal: 8, unit: 's', learn: 'tube', value: (r, l) => l.tubes }, twice('reef-twice')],
   point: [word('point-word'), spray('point-spray', 2), buoy('point-buoy'), { id: 'round', text: 'Land 2 roundhouse cutbacks', goal: 2, learn: 'cutback', value: (r, l) => n(l, ['Roundhouse cutback']) }, { id: 'link', text: 'Link 8 moves without a pause', goal: 8, value: (r, l) => l.link }],
 };

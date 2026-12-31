@@ -24,6 +24,9 @@ const T_FIT = [.55, 1.35];
 const partOf = n => /arrel|Cover-up|Arms up|No hands|Both hands|^Rail grab$/.test(n) ? 'tube' : /\bair\b|oop|540|flip|rotation|rodeo|superman/i.test(n) ? 'air' : /Cutback|cutback|Carv/.test(n) ? 'face' : /Floater|Doggy/.test(n) ? 'over' : 'lip';
 // What there is to do inside the barrel, on the same four fields as the grabs. crouch: how low, sink: how fast it lets the foam ball catch up
 export const TRICKS = { arms: { name: 'Arms up', pts: 2, crouch: .3, sink: -.75 }, both: { name: 'Both hands', pts: 2.3, crouch: .5, sink: -3.4 }, free: { name: 'No hands', pts: 2, crouch: .34, sink: -.55 }, rail: { name: 'Rail grab', pts: 1.7, crouch: .95, sink: .5 } };
+// Holding the line in the barrel. bal: -1 the roof has you .. 1 slipping down the wall. steady() is what a calm thumb would do about it.
+const POISE = { arms: 1.15, free: 1.3, both: .8, rail: .6 }, GOLD = .32, FALLS = 1, PULL = .75;
+export const steady = r => clamp(-(r.bal || 0) * 1.3 - (r.balV || 0) * .45, -.6, .6);
 export const TUBES = { lip: 'arms', snap: 'both', air: 'rail', carve: 'free' };
 export class Ride {
   constructor(wave, onEvent = () => {}) {
@@ -35,7 +38,7 @@ export class Ride {
     this.crouch = 0; this.lean = 0; this.act = false; this.spray = 0; this.bumps = new Bumps(); this.bob = this.tip = this.rock = this.jolt = this.give = 0; this.gusts = 1;
     this.points = 0; this.moves = []; this.combo = 0; this.vibe = 0; this.line = null; this.best = null; this.quiet = 9;
     this.sign ??= ''; this.ready = false; this.wishT = 0; this.sig = ''; this.laid = 0; this.laidT = 0; this.arch = 0; this.archT = 0; this.archTube = 0;
-    this.tubeT = 0; this.tubed = false; this.tubeDepth = 0; this.foamT = 0; this.bestTube = 0; this.hand = 0; this.deepT = 0; this.inside = 0; this.handT = 0; this.coverT = 0; this.exitT = 0; this.lastTube = 0; this.outT = 0;
+    this.tubeT = 0; this.tubed = false; this.tubeDepth = 0; this.foamT = 0; this.bestTube = 0; this.hand = 0; this.deepT = 0; this.inside = 0; this.handT = 0; this.coverT = 0; this.exitT = 0; this.lastTube = 0; this.outT = 0; this.bal = 0; this.balV = 0; this.edge = 0; this.sure = 0; this.held2 = 0; this.sway = null;
     this.cash = 0; this.trick = ''; this.trickT = 0; this.trickMin = 0; this.armsUp = 0; this.calm = 0; this.both = 0; this.dare = null; this.markX = null;
     this.kickT = 0; this.comp = 1; this.compV = 0; this.held = 0; this.sprung = 9; this.popT = 0; this.dip = 0; this.stance = 0; this.flow = 0; this.coil = 0; this.drive = 0; this.driveSum = 0; this.want = 0; this.foot = 0; this.weave = 0; this.crit = 0; this.arc = null; this.back = -9; this.call = null; this.clear = 9; this.sling = 0; this.tail = 0; this.pump = 0; this.y3 = 0; this.maxV = 0; this.beat = 0; this.beatT = 9; this.beats = 0;
     wave.broke = 0; wave.amp = .62;
@@ -182,13 +185,13 @@ export class Ride {
   uncover() { const t = this.coverT; this.coverT = 0; if (t > .6 && !this.tubed) this.award('Cover-up', 1 + 1.1 * Math.min(t, 2.5), 1); }
   closeTube(clean) {
     if (!this.tubed) return;
-    if (clean) this.endTrick(true); this.trick = ''; this.tubed = false; const t = this.tubeT, twice = this.inside > 1 && t > .5;
+    if (clean) this.endTrick(true); this.trick = ''; this.tubed = false; const t = this.tubeT, twice = this.inside > 1 && t > .5, sure = this.held2 / Math.max(1, t);
     if (clean && t > .5) {
       this.bestTube = Math.max(this.bestTube, t);
-      this.award(twice ? 'Double barrel' : t > 4 || this.deepT > 2 ? 'Deep barrel' : t > 1.6 ? 'Barrel' : 'Cover-up', 1.2 + 2.3 * t + .8 * this.deepT + (twice ? 1.5 : 0), 1 + .35 * smooth(.3, .9, this.tubeDepth), twice ? 'Out and back in' : this.deepT > 1 ? 'From way back' : '');
+      this.award(twice ? 'Double barrel' : t > 4 || this.deepT > 2 ? 'Deep barrel' : t > 1.6 ? 'Barrel' : 'Cover-up', 1.2 + 2.3 * t + .8 * this.deepT + (twice ? 1.5 : 0), (1 + .35 * smooth(.3, .9, this.tubeDepth)) * (1 + .3 * sure), twice ? 'Out and back in' : sure > .5 ? 'Held the line' : this.deepT > 1 ? 'From way back' : '', { sure });
       if (t > 1.6) this.emit('spit', {});
     }
-    this.lastTube = clean ? t : 0; this.tubeT = 0; this.tubeDepth = 0; this.deepT = 0; this.clear = 0; this.arc = null;
+    this.lastTube = clean ? t : 0; this.tubeT = 0; this.tubeDepth = 0; this.deepT = 0; this.clear = 0; this.arc = null; this.sure = this.held2 = 0; this.sway = null;
   }
 
   // --- in the barrel -------------------------------------------------------
@@ -200,6 +203,18 @@ export class Ride {
     const on = k => clamp(this.trick === k ? 1 : 0); this.armsUp += clamp(on('arms') - this.armsUp, -dt * 4.5, dt * 5); this.calm += clamp(on('free') - this.calm, -dt * 4.5, dt * 5);
     this.both += clamp(on('both') - this.both, -dt * 4.5, dt * 5);
     if (on('rail')) { this.grabKind = 'Rail'; this.grab = Math.min(1, this.grab + dt * 12); }
+  }
+  // The pull grows the longer you are inside. Hands off is fine for a short barrel; in a long one the stick has to answer. A hand in the wall or on the rail steadies you.
+  get poised() { return this.state === 'ride' && this.tubed && this.tubeT > .5 && this.archT <= 0 && !this.spat && !this.wave.closing && !this.leaving && (this.wave.spot.poise ?? this.wave.spot.chop > 0); }
+  poise(dt, x) {
+    if (!this.poised) { this.bal -= this.bal * Math.min(1, dt * 4); this.balV = this.edge = 0; return false; }
+    const t = this.tubeT - .5; this.sway ??= (this.wave.broke + this.s) * 1.3;      // may start late: after a soul arch, or when you change your mind about leaving
+    const hard = lerp(.4, 1, smooth(0, 5, t)) * (this.trick ? POISE[this.trick] ?? 1 : 1 - .4 * this.hand), push = (Math.sin(t * 1.5 + this.sway) + .6 * Math.sin(t * 2.7 + this.sway * 2)) * PULL;
+    this.balV += ((push + 1.5 * this.bal) * hard + x * 2.4 - this.balV) * Math.min(1, dt * 7); this.bal = clamp(this.bal + this.balV * dt, -1, 1); if (Math.abs(this.bal) === 1) this.balV = 0;
+    this.edge = Math.abs(this.bal) > .97 ? this.edge + dt : Math.max(0, this.edge - dt * 2);
+    this.sure = clamp(this.sure + (Math.abs(this.bal) < GOLD ? .5 : -1.1) * dt); this.held2 += this.sure * dt;
+    if (this.edge > FALLS) { this.wipe(this.bal < 0 ? 'Too high, and the lip took you' : 'You slipped off your line'); return true; }
+    return false;
   }
   endTrick(light) {
     const k = this.trick, t = this.trickT, T0 = TRICKS[k]; if (!k) return; this.trick = ''; if (t < .5) return;
@@ -381,7 +396,7 @@ export class Ride {
     let x = clamp(input.x, -1, 1), y = clamp(input.y, -1, 1); if (input.call) this.ask(input.call); if (this.archT > 0) { this.call = null; this.popT = 0; x *= .3; input = { ...input, x, call: '' }; released = false; } const pull = !this.call && y < -.5 && !w.closing && (this.tubed || sn > -.5 && (h > .45 || w.hollowS(this.s + H * 2.5) > .6)); if (pull && Math.abs(x) < .4) x = 0;      // a thumb pulling down is never quite straight
     this.again = pull && !this.tubed && this.lastTube > .7 && this.clear > .12 && this.clear < 4 && h > .6;      // out of the barrel, and the wall is still hollow: hold back and it covers you again
     // Out of the barrel through the side, under the lip: hold the stick toward the beach. From deep inside you race forward first.
-    this.exitT = this.tubed && x > .55 ? this.exitT + dt : 0; const exit = this.tubed && x > .25 && (w.gone(this.s) < w.spot.peel * 3 || this.exitT > .7), near = sn > -1.1; this.leaving = exit && near;
+    this.exitT = this.tubed && x > .55 && this.bal > -.3 ? this.exitT + dt : 0; const exit = this.tubed && x > .25 && (w.gone(this.s) < w.spot.peel * 3 || this.exitT > .7), near = sn > -1.1; this.leaving = exit && near;
     if (exit) { if (near && this.infront()) { this.award('Doggy door', 1.8, clamp(this.v / 9, .7, 1.3)); this.foamy = true; return this.finish('Out through the doggy door'); } if (!near) y = 1; }
     { const on = this.tubed && this.tubeT > .25 && (input.act || this.handT > 0) && this.archT <= 0 && !exit && !this.spat && !w.closing && !(TUBES[input.call] || this.trick) || this.trick === 'both'; this.hand += clamp((on ? 1 : 0) - this.hand, -dt * 5, dt * 4); }      // a hand in the wall
     this.tubing(dt, input, exit);
@@ -411,7 +426,7 @@ export class Ride {
     const hard = !this.tubed && T.feet && (this.call && !this.call.low || Math.abs(want) > 2 && Math.abs(x) > .5 && (this.u > .5 || this.head < -1) || this.head < -1.6); this.tail += clamp((hard ? 1 : 0) - this.tail, -dt * 2.6, dt * 6.5);
     want *= (this.stance > 0 ? lerp(1.03, .86, this.stance) : 1.03 - this.stance * .1) * T.turn * FEEL.turn;
     if (this.tubed) {
-      const line = .43 + this.hand * .09 - x * .33 + Math.sin(this.t * 1.9) * .03;      // inside, steering picks a line
+      const line = .43 + this.hand * .09 - x * .33 - this.bal * .05 + Math.sin(this.t * 1.9) * .03;      // inside, steering picks a line
       want = exit && near ? clamp((-1.25 - this.head) * 6, -4.5, 3) : clamp((clamp(((exit ? .43 : line) - this.u) * 2.2, -.5, .5) - this.head) * 6, -4, 4);
     } else if (Math.abs(x) < .12) {                                   // hands off: the board finds its trim
       this.weave = y > 0 ? this.weave + dt * 6.1 : 0;                  // pumping: a small S-line high on the wall, about one pump a second
@@ -476,7 +491,8 @@ export class Ride {
     this.u += (vp + draw) * dt / this.metric; if (!this.tubed && this.u < .45) this.v += draw * .35 * dt * (Math.cos(this.course) > 0 ? 1 : .3);
 
     if (this.tubed) {
-      this.tubeT += dt; this.tubeDepth = Math.max(this.tubeDepth, clamp(-sn / 4.2)); this.points += dt * .25; { const c = dt * 120 * (1 + this.tubeDepth); if (this.line) this.line.cash += c; else this.cash += c; } this.deepT += dt * smooth(-1.3, -2.4, sn);
+      this.tubeT += dt; this.tubeDepth = Math.max(this.tubeDepth, clamp(-sn / 4.2)); this.points += dt * .25; { const c = dt * 120 * (1 + this.tubeDepth) * (1 + 2 * this.sure); if (this.line) this.line.cash += c; else this.cash += c; } this.deepT += dt * smooth(-1.3, -2.4, sn);
+      if (this.poise(dt, x)) return;
       if (this.u > .84) { if (this.tubeT > .9) return this.wipe('Over the falls'); this.u = .84; }
       if (sn < TUBE_LIMIT) return this.wipe('The foam ball got you');
     }
@@ -624,7 +640,7 @@ export class Bot {
     if (r.state !== 'ride') return i;
     if (r.ready && r.sign && !r.wishT && (r.sign === 'arch' ? r.tubed || r.s / H < 2 && r.head > -.6 : !r.tubed && this.phase === 'up' && r.s / H < 2.6)) i.sign = true;
     const h = w.hollowS(r.s), ahead = w.hollowS(r.s + H * 2.5);
-    if (r.tubed) { i.y = ahead > .8 && sn > -1.8 && r.tubeT < 4 ? 0 : 1; i.act = i.y === 0 && r.tubeT > .7; return i; }
+    if (r.tubed) { i.y = ahead > .8 && sn > -1.8 && r.tubeT < 4 ? 0 : 1; i.act = i.y === 0 && r.tubeT > .7; i.x = steady(r); return i; }
     if (h > .6 && ahead > .6) {                       // hollow water: sit mid-face and stall into the tube
       i.y = h > .85 || sn > .4 ? -1 : .2; i.x = steer(clamp((.45 - r.u) * 1.5, -.5, .5)); this.phase = 'down'; return i;
     }

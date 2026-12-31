@@ -27,7 +27,7 @@ async function push() { try { await cloud.set(all()); } catch {} }
 export function merge(mine, theirs) {
   const out = { ...(theirs.at > mine.at ? { ...mine, ...theirs } : { ...theirs, ...mine }) };
   for (const k of ['learned', 'beaten']) out[k] = { ...theirs[k], ...mine[k] };
-  out.best = {}; for (const id of new Set([...Object.keys(theirs.best || {}), ...Object.keys(mine.best || {})])) { const a = theirs.best?.[id] || {}, b = mine.best?.[id] || {}; out.best[id] = { wave: Math.max(a.wave || 0, b.wave || 0), heat: Math.max(a.heat || 0, b.heat || 0) }; }
+  out.best = {}; for (const id of new Set([...Object.keys(theirs.best || {}), ...Object.keys(mine.best || {})])) { const a = theirs.best?.[id] || {}, b = mine.best?.[id] || {}; out.best[id] = { wave: Math.max(a.wave || 0, b.wave || 0), heat: Math.max(a.heat || 0, b.heat || 0), cash: Math.max(a.cash || 0, b.cash || 0), total: Math.max(a.total || 0, b.total || 0) }; }
   out.waves = Math.max(theirs.waves || 0, mine.waves || 0); const [a, b] = [theirs.stats, mine.stats]; if (a || b) out.stats = (a?.time || 0) > (b?.time || 0) ? a : b; return out;
 }
 const same = (a, b) => { const flat = v => v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => k + ':' + flat(v[k])) + '}' : JSON.stringify(v); return flat(a) === flat(b); };

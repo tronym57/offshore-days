@@ -42,7 +42,7 @@ const GRAB = {
   Mute: { hand: 'f', x: -.10, side: -1, roll: .30, yaw: .12, pitch: .10, up: [-.30, .30, .12] },
   Indy: { hand: 'b', x: -.30, side: -1, roll: .34, yaw: -.10, pitch: .16, up: [.32, .24, .14] },
   Method: { hand: 'f', x: -.14, side: 1, roll: -.62, yaw: -.34, pitch: .22, up: [-.22, .36, -.10] },
-  Rail: { hand: 'f', x: -.04, side: 1, roll: 0, yaw: 0, pitch: 0, up: [-.26, .04, -.36], curl: .3 },      // the one that is held in the barrel: always the outer rail, on the side of the beach, never the one in the wall. Sitting down to it, the other hand toward the wall
+  Rail: { hand: 'f', x: -.04, side: 1, roll: 0, yaw: 0, pitch: 0, up: [-.22, .14, -.36], curl: .3, over: 1 },      // the one that is held in the barrel: always the outer rail, on the side of the beach, never the one in the wall. Sitting down to it, the other hand toward the wall
   Stalefish: { hand: 'b', x: -.32, side: 1, roll: -.40, yaw: .22, pitch: .05, up: [.34, .22, -.16] },
 };
 const FRONT = .05;
@@ -401,10 +401,10 @@ export function makeRider(who, cold, wear = {}) {
       const pivot = soft('tail', st === 'ride' ? r.tail || 0 : 0, 24), back = lerp(Math.max(Bd.foot, -.64 * LEN / 1.82 + (stance > 0 ? stance * .24 : stance * .13)), Bd.foot, pivot), moved = Math.abs(back - lastBack) / Math.max(dt, .004); lastBack = back; hop += (clamp(moved * .5) - hop) * Math.min(1, dt * 14);
       J.ff.copy(C).addScaledVector(F, FRONT).addScaledVector(N, deckAt(FRONT / LEN + .485) + rig.anR[1] - .004); J.fb.copy(C).addScaledVector(F, back).addScaledVector(N, deckAt(back / LEN + .485) + rig.anL[1] + .004 + hop * .05);
       loc(J.hip, C, (FRONT + back) / 2 + wf * .32, lerp(.735, .34, cr) * scale + (stance > 0 ? stance * .015 : 0), .03 + cr * .17 - roll + .11 * (r.arch || 0));      // the hips slide into the turn, the shoulders stay over the board
-      a.copy(B).addScaledVector(D, (.12 + cr * .55) * (.55 + fold) - roll * .8).addScaledVector(F, .08 + cr * .28 + wf * .3 + hipTurn * .10 + wav(1.3, 4) * .02).normalize(); J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
+      a.copy(B).addScaledVector(D, (.12 + cr * .55) * (.55 + fold) - roll * .8).addScaledVector(F, .08 + cr * .28 + wf * .3 + hipTurn * .10 + wav(1.3, 4) * .02).addScaledVector(R, (r.bal || 0) * .34).normalize(); J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
       b.copy(a).multiplyScalar(.4).addScaledVector(B, .7).addScaledVector(F, .28).normalize(); J.head.copy(J.chest).addScaledVector(b, .208 * scale);
       if (gr > 0) {      // curl over the rail that is being held
-        J.hip.addScaledVector(N, .05 * gr).addScaledVector(R, -G.side * .10 * gr).addScaledVector(F, (G.hand === 'f' ? -.08 : .06) * gr); a.lerp(t1.copy(B).multiplyScalar(.34).addScaledVector(R, G.side * .92 * (G.curl ?? 1)).addScaledVector(F, G.hand === 'f' ? .22 : -.12).normalize(), gr * .85).normalize(); J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
+        J.hip.addScaledVector(N, .05 * gr).addScaledVector(R, -G.side * .10 * gr).addScaledVector(F, (G.hand === 'f' ? -.08 : .06) * gr); a.lerp(t1.copy(B).multiplyScalar(.34).addScaledVector(R, G.side * .92 * (G.curl ?? 1)).addScaledVector(F, G.hand === 'f' ? .22 : -.12).normalize(), gr * .85).normalize(); if (G.over) { J.hip.addScaledVector(R, -G.side * .15 * gr); a.lerp(t1.copy(B).multiplyScalar(.52).addScaledVector(F, .62).addScaledVector(R, -G.side * .04).normalize(), gr).normalize(); } J.chest.copy(J.hip).addScaledVector(a, .5 * scale);
         b.copy(a).multiplyScalar(.5).addScaledVector(UP, .7).addScaledVector(F, .3).normalize(); J.head.copy(J.chest).addScaledVector(b, .208 * scale);
       }
       const open = turnOut + twist * .45; t2.copy(F).multiplyScalar(Math.cos(open)).addScaledVector(D, Math.sin(open)).addScaledVector(a, -a.dot(F) * .8).normalize();

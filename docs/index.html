@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Offshore days</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
-<meta name="claude:search" content="A 3D surfing game with soft, hand-painted looking graphics. Ride a hollow tropical reef barrel or a long peeling point break, link bottom turns, snaps, cutbacks, floaters, airs and tube rides, and get scored out of ten over a four-wave heat. Four surfers with outfits to choose, seven kinds of light and weather, left and right waves, a calm start screen, step-by-step lessons, challenges and a full settings drawer. Plays with keyboard, gamepad or touch. Similar in spirit to classic pro surfing video games.">
+<meta name="claude:search" content="A 3D surfing game with soft, hand-painted looking graphics. Ride a hollow tropical reef barrel or a long peeling point break, link bottom turns, snaps, cutbacks, floaters, airs and tube rides, and chase a high score over three waves. Four surfers with outfits to choose, seven kinds of light and weather, left and right waves, a calm start screen, step-by-step lessons, challenges and a full settings drawer. Plays with keyboard, gamepad or touch. Similar in spirit to classic pro surfing video games.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -79,10 +79,11 @@
 
 <div id="flash" aria-hidden="true"></div>
 <section id="hud" aria-live="off">
-  <div class="left"><b id="score">0</b><small id="judge">Judges 0.00</small><small id="waveNo">Wave 1 of 4</small><div id="flow"><small>Flow</small><div class="bar"><i id="flowIn"></i></div><b id="flowN"></b></div></div>
+  <div class="left"><b id="score">0</b><small id="waveNo">Wave 1 of 3</small><div id="flow"><small>Flow</small><div class="bar"><i id="flowIn"></i></div><b id="flowN"></b></div></div>
   <div class="right"><span id="speed">0 km/h</span><div class="bar"><i id="meter"></i></div><span class="keysOnly">Legs</span><div class="bar keysOnly" id="legs"><i id="legsIn"></i></div><button id="pauseBtn" type="button">Pause</button></div>
   <div id="ahead" aria-hidden="true"><b></b><span></span></div>
   <div id="pops"></div>
+  <div id="poise" aria-hidden="true"><svg viewBox="-84 -84 168 60"><path d="M-56.6 -56.6A80 80 0 0 1 56.6 -56.6" class="rim"/><path d="M-56.6 -56.6A80 80 0 0 1 -48.1 -63.9M56.6 -56.6A80 80 0 0 0 48.1 -63.9" class="ends"/><path d="M-20.4 -77.4A80 80 0 0 1 20.4 -77.4" class="mid"/><g id="needle"><path d="M0 -84V-62"/></g></svg><b id="poiseX"></b></div>
   <div id="tube"><small>In the barrel</small><b id="tubeT">0.0 s</b></div>
   <div id="fork"><button type="button" data-way="right" tabindex="-1"><strong aria-label="Towards the left of the screen">←</strong><small></small></button><button type="button" data-way="left" tabindex="-1"><strong aria-label="Towards the right of the screen">→</strong><small></small></button></div>
   <button id="sign" type="button" tabindex="-1"><kbd>E</kbd><span id="signSay"></span></button>

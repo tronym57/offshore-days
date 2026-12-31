@@ -31,7 +31,7 @@ import { makeProps } from './props.js';
 import { away } from './things.js';
 
 const $ = id => document.getElementById(id), body = document.body;
-const phone = matchMedia('(pointer: coarse)').matches, HEAT = 4;
+const phone = matchMedia('(pointer: coarse)').matches, HEAT = 3;
 if (phone) body.classList.add('touch');
 
 // --- renderer ---
@@ -45,7 +45,7 @@ let ratio = known ?? most;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .12, 4200);
 const water = makeWater(phone ? .75 : 1), wake = makeWake(phone ? 60 : 84), spray = makeSpray(phone ? 36 : 44, phone ? 8 : 11), mist = makeMist(phone ? 260 : 340); scene.add(spray.mesh, mist.mesh); scene.add(water.mesh, wake.mesh);
 const ripple = makeRipple(renderer, water), draw = () => { ripple.run(); renderer.render(scene, camera); if (snap) { snap = false; takeShot(); } };
-const foam = makeFoam(phone ? 150 : 300, phone ? 130 : 260, '#a9dff0'); scene.add(foam.puffs, foam.drops); const way = makeWay(); scene.add(way.mesh); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
+const foam = makeFoam(phone ? 150 : 300, phone ? 200 : 320, '#a9dff0'); scene.add(foam.puffs, foam.drops); const way = makeWay(); scene.add(way.mesh); const rain = makeRain(phone ? 450 : 900); scene.add(rain.mesh);
 // Started from an iPhone's Home Screen, the page is told a height that leaves out the status bar it is drawn behind, which
 // left an empty strip at the bottom. There the screen itself says how high the picture is.
 let viewH = innerHeight; const tape = window.claude ? null : makeTape(canvas);
@@ -116,8 +116,8 @@ function faces() { for (const id of redraw) { redraw.delete(id); (STYLES[FACE.st
 function setWho(id, same) { if (id !== who && !same) { const p = $('face-' + id).src; store.set('face', p.startsWith('data:') ? p : ''); store.set('faceOf', ''); } who = id; store.set('who', id); dress(); for (const r of document.querySelectorAll('[name=who]')) r.checked = r.value === id; }
 let shutLast = false;
 function newWave() {
-  const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], chop: 0, sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); if (!l && mode === 'play') { for (let n = 0; shutLast && wave.shutAt < Infinity && n < 9; n++) wave = new Wave(going(SPOTS[spot], flip), Math.random, bothWays(SPOTS[spot]) ? LEAD : 0); shutLast = wave.shutAt < Infinity; }      // never two close-outs in a row
-  ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); mist.clear(); rider.reset(); camInit = true; endT = 0; goals = l || mode !== 'play' ? [] : GOALS[spot].filter(g => !beaten[g.id]).map(g => new Goal(g)); if (mode === 'play') news = [];
+  const l = task?.lesson; wave = new Wave(l ? { ...SPOTS[spot], chop: 0, poise: !!l.poise, sections: l.sections, patience: l.patience ?? 1.4 } : going(SPOTS[spot], flip), Math.random, !l && mode === 'play' && bothWays(SPOTS[spot]) ? LEAD : 0); if (!l && mode === 'play') { for (let n = 0; shutLast && wave.shutAt < Infinity && n < 9; n++) wave = new Wave(going(SPOTS[spot], flip), Math.random, bothWays(SPOTS[spot]) ? LEAD : 0); shutLast = wave.shutAt < Infinity; }      // never two close-outs in a row
+  ride = new Ride(wave, onEvent); bot = new Bot(); foam.clear(); wake.clear(); spray.clear(); mist.clear(); rider.reset(); camInit = true; endT = 0; goals = l || mode !== 'play' ? [] : GOALS[spot].filter(g => !beaten[g.id]).map(g => new Goal(g)); if (mode === 'play') news = []; later = [];
   $('pops').replaceChildren(); shown = {}; props.clear(); dares = l || mode !== 'play' ? null : new Dares(ride); shot = null; snap = false;
 }
 function menu(to = 'menu') { mode = typeof to === 'string' ? to : 'menu'; task = null; closeCard(); frozen = false; tasked(); paused = false; body.dataset.mode = mode; input.active = false; audio.quiet(); heat = []; sums = []; reel = null; { const home = store.get('spot', spot); if (mode !== 'learn' && SPOTS[home] && home !== spot) setSpot(home, true); } setSide(mode === 'learn' ? lessonSide() : sideFor(spot)); newWave(); skipPaddle(); drawBest(); spin.yaw = spin.pitch = 0; if (mode === 'menu' && arrived) return useSaved(arrived); if (mode === 'learn') drawLesson(); if (mode === 'goals') drawGoals(); if (mode === 'players') drawPlayers(); drawPlayer(); }
@@ -128,13 +128,22 @@ function play() { if (idle() && tape?.idle > 9e4) tape.clear(); mode = 'play'; t
   if (task?.lesson && !task.demo && (!task.told || task.help)) showCard('step'); }
 function pause(v) { if (mode !== 'play') return; paused = v; body.dataset.mode = v ? 'pause' : 'play'; input.active = !v; if (v) { audio.quiet(); $('pGoals').hidden = !!task; $('pGoals').replaceChildren(...(task ? [] : goalRows(spot, true))); $('resume').focus(); } else { audio.start(); slow = .15; } }
 
-const many = n => (Math.round(n / 10) * 10).toLocaleString('en-US'), fmt = n => n.toFixed(2), top2 = l => [...l].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
+const many = n => (Math.round(n / 10) * 10).toLocaleString('en-US'), fmt = n => n.toFixed(2), sum = l => l.reduce((a, b) => a + b, 0);
 let map = null;
+// The balance in the barrel, over the surfer's head. The needle goes the way the thumb pushes it.
+function gauge() {
+  const on = ride.poised && ride.tubeT > .55, g = $('poise'); if (on !== shown.poise) g.classList.toggle('on', shown.poise = on); if (!on) return;
+  const p = rider.J.head.clone().project(camera), w = 84, card = lesson && $('task').getBoundingClientRect(), x = clamp((p.x * (flip ? -1 : 1) + 1) / 2 * innerWidth, w + 10, innerWidth - w - 10), tip = $('tip').classList.contains('on') && body.classList.contains('touch') ? $('tip').getBoundingClientRect() : null, side = tip && (x + w < tip.left || x - w > tip.right), y = Math.max((1 - p.y) / 2 * viewH - 16, tip && !side ? tip.bottom + 60 : 60, card && card.width && card.bottom < viewH / 2 && x + w > card.left && x - w < card.right ? card.bottom + 72 : 0);
+  g.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; $('needle').style.transform = `rotate(${(ride.bal * (flip ? -1 : 1) * 46).toFixed(1)}deg)`;
+  const mood = Math.abs(ride.bal) > .72 ? 'off' : Math.abs(ride.bal) < .32 ? 'gold' : '', pay = 1 + Math.floor(ride.sure * 2 + .02), say = pay > 1 ? '×' + pay : ''; if (mood !== shown.mood) g.dataset.mood = shown.mood = mood; if (say !== shown.pay) { $('poiseX').textContent = shown.pay = say; if (say) audio.tick(true); }
+  if (mood === 'off' && !shown.wob) { shown.wob = true; audio.tick(); } else if (mood !== 'off') shown.wob = false;
+}
 function drawBest() { if (map) aboutSpot(''); }
 // Five goals at every spot. All of them count while you surf there; there is nothing to switch on.
-let goals = [], news = [], dares = null, sums = []; const goalsDone = id => GOALS[id].filter(g => beaten[g.id]).length, allDone = () => Object.keys(GOALS).reduce((a, id) => a + goalsDone(id), 0), ALL = Object.values(GOALS).flat().length;
+let goals = [], news = [], later = [], dares = null, sums = []; const goalsDone = id => GOALS[id].filter(g => beaten[g.id]).length, allDone = () => Object.keys(GOALS).reduce((a, id) => a + goalsDone(id), 0), ALL = Object.values(GOALS).flat().length;
 function reached(dt) {
-  dares?.update(); for (const g of goals) if (g.update(ride, dt)) { beaten[g.c.id] = 1; store.set('beaten', beaten); news.push(g.c.id); pop(goalsDone(spot) === GOALS[spot].length ? 'All goals done here' : 'Goal done', g.c.text, true); audio.chime(6); }
+  dares?.update(); for (const g of goals) if (g.update(ride, dt)) { beaten[g.c.id] = 1; store.set('beaten', beaten); news.push(g.c.id); later.push([goalsDone(spot) === GOALS[spot].length ? 'All goals done here' : 'Goal done', g.c.text, true]); audio.chime(6); }
+  if (later.length && !ride.poised) { if (ride.state === 'wipe') later.length = 0; else pop(...later.shift()); }      // not over the balance gauge: the words wait until you are out
 }
 // How far this wave got, for the ones that are still open and more than a yes or no
 function goalRows(id, live) { return GOALS[id].map(c => { const li = el('li', '', beaten[c.id] ? news.includes(c.id) && live ? 'done new' : 'done' : ''), g = live && goals.find(g => g.c === c); li.append(el('span', c.text)); if (g && !g.done && c.goal > 1 && g.best > 0) li.append(el('small', amount(c, Math.min(g.best, c.goal)))); li.prepend(el('i', beaten[c.id] ? '✓' : '')); if (beaten[c.id]) li.firstChild.setAttribute('aria-label', 'Done'); return li; }); }
@@ -153,7 +162,7 @@ function result() {
   if (task?.lesson) { if (!task.demo && ride.state === 'wipe') task.coach.fails++; struggling(); play(); return; }                          // practice never stops: straight onto the next wave
   mode = 'result'; body.dataset.mode = 'result'; input.active = false; audio.quiet();
   const s = ride.score; reached(0); heat.push(s); store.set('waves', ++taught);
-  tally(); const done = heat.length >= HEAT, b = best[spot] ||= { wave: 0, heat: 0 }, cash = ride.cash, record = cash > (b.cash || 0), before = b.heat || 0; b.wave = Math.max(b.wave, s); b.cash = Math.max(b.cash || 0, cash); sums.push(cash); if (done) b.heat = Math.max(b.heat || 0, top2(heat)); store.set('best', best);
+  tally(); const done = heat.length >= HEAT, b = best[spot] ||= { wave: 0, heat: 0 }, cash = ride.cash, record = cash > (b.cash || 0), before = b.total || 0; b.wave = Math.max(b.wave, s); b.cash = Math.max(b.cash || 0, cash); sums.push(cash); if (done) b.total = Math.max(before, sum(sums)); store.set('best', best); cardT = 0;
   $('rScore').textContent = many(cash);
   $('rWord').textContent = s >= 9 ? 'Near perfect' : s >= 8 ? 'Excellent' : s >= 6 ? 'Good wave' : s >= 4 ? 'Solid' : s >= 2 ? 'Fair' : 'Paddle back out';
   $('rHow').textContent = `${ending}${record && s > 1 ? ' New personal best.' : ''}`;
@@ -161,23 +170,23 @@ function result() {
   const rows = Object.entries(group).sort((a, b) => b[1].p - a[1].p).slice(0, 6), max = rows[0]?.[1].p || 1;
   $('rMoves').replaceChildren(...(rows.length ? rows.map(([n, g]) => { const li = document.createElement('li'), a = document.createElement('span'), i = document.createElement('i'); a.textContent = n + (g.n > 1 ? ` ×${g.n}` : ''); i.style.width = Math.max(4, g.p / max * 100) + '%'; const w = document.createElement('b'); w.append(i); li.append(a, w); return li; }) : [Object.assign(document.createElement('li'), { textContent: 'No scoring manoeuvres on that one.' })]));
   { const L = ride.best, on = L && L.n > 1; $('rLine').hidden = !on; if (on) { const l = L.names.slice(-4); $('rLine').replaceChildren(el('b', 'Best line:'), ` ${L.names.length > 4 ? '… ' : ''}${l.join(' + ')} `, el('b', `${many(L.cash)}`)); } }
-  const order = heat.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(e => e[1]);
-  $('rHeat').replaceChildren(...Array.from({ length: HEAT }, (_, i) => { const d = document.createElement('div'); d.textContent = i < heat.length ? fmt(heat[i]) : 'Wave ' + (i + 1); d.className = i >= heat.length ? 'todo' : order.includes(i) ? 'counts' : ''; return d; }));
-  const left = HEAT - heat.length; $('rTotal').textContent = `Judges: ${fmt(top2(heat))} of 20. Best two count, ${left} to go.`; $('result').classList.toggle('done', done); $('result').classList.toggle('shot', !!shot); if (done) heatDone(before);
-  { const L = goalRows(spot, true), won = L.filter(li => li.classList.contains('new')), open = L.filter(li => !li.className); $('rGoals').replaceChildren(...won, ...open.slice(0, Math.max(1, 3 - won.length))); } $('rGoalN').textContent = `Goals here, ${goalsDone(spot)} of ${GOALS[spot].length}`; $('next').textContent = done ? `Surf ${SPOTS[onward()].name}` : 'Next wave'; $('toMenu').textContent = done ? 'All spots' : 'Change spot'; $('again').hidden = !done;
+  $('rHeat').replaceChildren(...Array.from({ length: HEAT }, (_, i) => { const d = document.createElement('div'); d.textContent = i < sums.length ? many(sums[i]) : 'Wave ' + (i + 1); d.className = i >= sums.length ? 'todo' : sums[i] > 0 && sums[i] === Math.max(...sums) ? 'counts' : ''; return d; }));
+  const left = HEAT - heat.length; $('rTotal').textContent = `${many(sum(sums))} so far, ${left} ${left === 1 ? 'wave' : 'waves'} to go.${before ? ` High score ${many(before)}.` : ''}`; $('result').classList.toggle('done', done); $('result').classList.toggle('shot', !!shot); if (done) heatDone(before);
+  { const L = goalRows(spot, true), won = L.filter(li => li.classList.contains('new')), open = L.filter(li => !li.className); $('rGoals').replaceChildren(...won, ...open.slice(0, Math.max(1, 3 - won.length))); } $('rGoalN').textContent = `Goals here, ${goalsDone(spot)} of ${GOALS[spot].length}`; $('next').textContent = done ? openHere() ? 'Try again' : `Surf ${SPOTS[onward()].name}` : 'Next wave'; $('toMenu').textContent = done ? 'All spots' : 'Change spot'; $('again').hidden = !done; $('again').textContent = openHere() ? `Surf ${SPOTS[onward()].name}` : 'Surf again';
   $('next').focus();
 }
-function next() { if (heat.length >= HEAT) surfAt(onward()); else play(); }
-// Four waves make a heat. Then the card is about the heat, and the way on is the next spot that still has goals open.
+function next() { if (heat.length >= HEAT) surfAt(openHere() ? spot : onward()); else play(); }
+// Three waves to get everything done and make a high score. Then the card is about the three together: goals still open here mean another go, else on to the next spot that has some.
+const openHere = () => goalsDone(spot) < GOALS[spot].length;
 const onward = () => { const L = Object.keys(SPOTS), i = L.indexOf(spot), rest = [...L.slice(i + 1), ...L.slice(0, i)]; return rest.find(id => goalsDone(id) < GOALS[id].length) || rest[0]; };
 function heatDone(before) {
-  const t = top2(heat), id = onward(), S = SPOTS[id], open = GOALS[id].find(g => !beaten[g.id]);
-  $('rScore').textContent = fmt(t); $('rWord').textContent = t > before && before ? 'Your best heat here' : t >= 17 ? 'Outstanding heat' : t >= 13 ? 'Strong heat' : t >= 8 ? 'Solid heat' : 'Heat finished';
-  $('rHow').textContent = `Out of 20, your best two waves. ${t > before ? before ? `Best before: ${fmt(before)}.` : 'Your first heat here.' : `Best heat here: ${fmt(before)}.`} ${many(sums.reduce((a, b) => a + b, 0))} points.`;
+  const t = sum(sums), id = onward(), S = SPOTS[id], open = GOALS[id].find(g => !beaten[g.id]), here = openHere();
+  $('rScore').textContent = many(t); $('rWord').textContent = t > before && before ? 'New high score' : t > before * .85 && before ? 'So close' : 'Three waves done';
+  $('rHow').textContent = t > before ? before ? `The old one was ${many(before)}.` : 'Your first high score here.' : `Your high score here is ${many(before)}.`;
   $('rTotal').textContent = `Last wave: ${ending.replace(/\.$/, '').replace(/^./, c => c.toLowerCase())}.`;
-  $('onward').replaceChildren(el('b', `Next: ${S.name}, ${S.where || S.kind}`), el('span', open ? `Goal there: ${open.text.replace(/^./, c => c.toLowerCase())}` : 'All goals done there. Beat your best heat.'));
+  $('onward').replaceChildren(...(here ? [] : [el('b', `Next: ${S.name}, ${S.where || S.kind}`), el('span', open ? `Goal there: ${open.text.replace(/^./, c => c.toLowerCase())}` : 'All goals done there. Beat your high score.')]));
 }
-const amount = (c, v) => (c.unit === 's' || c.unit === 'points' ? v.toFixed(1) : Math.floor(v)) + ` of ${c.goal}` + (c.unit ? ' ' + c.unit : '');
+const amount = (c, v) => (c.unit === 's' ? v.toFixed(1) : c.unit === 'pts' ? many(v) : Math.floor(v)) + ` of ${c.unit === 'pts' ? many(c.goal) : c.goal}` + (c.unit && c.unit !== 'pts' ? ' ' + c.unit : '');
 
 // --- surf school ---
 const keysFor = () => { const u = flip ? 'right' : 'left', d = flip ? 'left' : 'right', arrow = { left: '←', right: '→' }, tch = body.classList.contains('touch'); return tch ? { up: `the stick ${u}`, down: `the stick ${d}`, pump: 'the stick up', stall: 'the stick down', act: 'Legs', askarms: 'Slide Legs up', asksnap: `slide Legs ${d}`, asklip: 'slide Legs to Re-entry', askcarve: `slide Legs ${u}` } : { up: arrow[u], down: arrow[d], pump: '↑', stall: '↓', act: 'Space', askarms: 'Press X', asksnap: 'press Z', asklip: 'press X', askcarve: 'press C' }; };
@@ -282,7 +291,7 @@ function drawPlayers(same) {      // same: only a face has been drawn anew, so a
   if (players.list.length < 8) { const add = P('button'); add.type = 'button'; add.id = 'pAdd'; add.textContent = 'New player'; add.onclick = () => { players.add(); swap(); $('pEdit').focus(); $('pEdit').select(); }; cards.push(add); }
   $('playerList').replaceChildren(...cards); $('pEdit').value = players.now.name;
   const s = store.get('stats', {}), fav = Object.entries(s.moves || {}).filter(m => !/take-off|Bottom turn/.test(m[0])).sort((a, b) => b[1] - a[1])[0];
-  const rows = [['Waves', taught], ['Best wave', top(best) ? fmt(top(best)) : '–'], ['Most points', Math.max(0, ...Object.values(best).map(b => b.cash || 0)) ? many(Math.max(...Object.values(best).map(b => b.cash || 0))) : '–'], ['Best heat', Math.max(0, ...Object.values(best).map(b => b.heat || 0)) ? fmt(Math.max(...Object.values(best).map(b => b.heat || 0))) : '–'], ['Longest barrel', s.tube ? s.tube.toFixed(1) + ' s' : '–'], ['Top speed', s.fast ? s.fast + ' km/h' : '–'], ['Airs landed', s.airs || 0], ['Moves learned', `${LESSONS.filter(l => learned[l.id]).length} of ${LESSONS.length}`], ['Goals', `${allDone()} of ${ALL}`]]; if (fav) rows.push(['Favourite move', fav[0]]);
+  const rows = [['Waves', taught], ['Best wave', Math.max(0, ...Object.values(best).map(b => b.cash || 0)) ? many(Math.max(...Object.values(best).map(b => b.cash || 0))) : '–'], ['High score', Math.max(0, ...Object.values(best).map(b => b.total || 0)) ? many(Math.max(...Object.values(best).map(b => b.total || 0))) : '–'], ['Longest barrel', s.tube ? s.tube.toFixed(1) + ' s' : '–'], ['Top speed', s.fast ? s.fast + ' km/h' : '–'], ['Airs landed', s.airs || 0], ['Moves learned', `${LESSONS.filter(l => learned[l.id]).length} of ${LESSONS.length}`], ['Goals', `${allDone()} of ${ALL}`]]; if (fav) rows.push(['Favourite move', fav[0]]);
   $('pStats').replaceChildren(...rows.map(([k, v]) => { const d = P('div'); d.append(Object.assign(P('dt'), { textContent: k }), Object.assign(P('dd'), { textContent: v })); return d; }));
   const gone = $('pGone'); gone.hidden = players.list.length < 2; if (!same) { gone.textContent = `Remove ${players.now.name}`; delete gone.dataset.sure; }
 }
@@ -495,6 +504,7 @@ function coach() {
   else if (input.resting > 140 && ride.state === 'ride' && !ride.tubed && store.get('gold', 0) < 4) { t = 'Gold marks the moves that fit here'; if (!shown.gold) { shown.gold = 1; store.set('gold', store.get('gold', 0) + 1); } }
   else if (ride.state === 'paddle') t = `${key.act} to stand up when the ring fills`;
   else if (ride.tubed && !ride.trick && ride.fits.length && ride.tubeT > .3 && sn > -3.1) t = `Bonus: ${DEEDS[ride.dare.move]}. ${body.classList.contains('touch') ? 'Slide Legs there and hold' : `Hold ${{ arms: 'X', both: 'Z', rail: 'V', free: 'C' }[ride.dare.move]}`}`;
+  else if (ride.poised && Math.abs(ride.bal) > .5 && store.get('poised', 0) < 5) { t = body.classList.contains('touch') ? 'Keep the needle in the gold: small pushes on the stick' : 'Keep the needle in the gold: tap ← and →'; if (shown.poisedAt !== ride) { shown.poisedAt = ride; store.set('poised', store.get('poised', 0) + 1); } }
   else if (ride.tubed) t = ride.tubeT < 1.4 || sn > -3.1 ? (taught < 9 && ride.tubeT > .4 && lastIn.y < -.5 ? 'You are in. Let go of the stick' : ride.tubeT > .7 && !ride.spat && ride.hand < .5 && !ride.trick && store.get('handed', 0) < 2 ? `${body.classList.contains('touch') ? 'Hold Hand' : 'Hold Space'} to drag a hand and go deeper` : ride.hand > .6 && !ride.trick && sn < -2.1 && store.get('drove', 0) < 4 ? `The hand slows you down. Let go, then ${key.pump} to drive out` : ride.tubeT > .5 && !ride.trick && sn > -2.6 && store.get('tricked', 0) < 4 ? body.classList.contains('touch') ? 'Slide Legs and hold: tricks in the barrel' : 'Hold Z, X, C or V: tricks in the barrel' : ride.tubeT > 2.6 && sn > -2 && store.get('doored', 0) < 2 ? `Want out? Hold ${off}, under the lip` : '') : `Too deep. ${key.pump[0].toUpperCase() + key.pump.slice(1)} to drive out`;
   else if (ride.state === 'ride' && ride.lastTube > .7 && ride.clear < 2 && ahead > .7 && h > .7 && sn > -.2) t = `Still hollow. ${key.stall[0].toUpperCase() + key.stall.slice(1)} to go back in`;
   else if (ride.state === 'ride' && ahead > .6 && h < .95 && sn > .1 && sn < 5) t = `Hollow section: ${key.stall} and let the lip come over you`;
@@ -522,7 +532,7 @@ function coach() {
 }
 let legsUp = 0, pushT = 0;
 function hud() {
-  const s = many(ride.cash); if (s !== shown.s) $('score').textContent = shown.s = s; const j = `Judges ${fmt(ride.score)}`; if (j !== shown.j) $('judge').textContent = shown.j = j;
+  const s = many(ride.cash); if (s !== shown.s) $('score').textContent = shown.s = s;
   if (!task && wave.spot.real) { const n = wave.name(wave.broke + ride.s), t = `Wave ${heat.length + 1} of ${HEAT}` + (n ? `, ${n}` : ''); if (t !== shown.w) $('waveNo').textContent = shown.w = t; }
   const v = Math.round(ride.v * 3.6) + ' km/h'; if (v !== shown.v) $('speed').textContent = shown.v = v;
   $('meter').style.transform = `scaleX(${clamp((ride.v - 3) / 11)})`;
@@ -533,6 +543,7 @@ function hud() {
     const say = ride.tubed ? ride.trick ? 'Hold' : 'Hand' : (ride.call && !(ride.call.sign && ride.call.turning) || ride.state === 'float') && !ride.act ? 'Cancel' : clock < pushT ? 'Push!' : ripe && (ride.beat || ride.course > .1) ? 'Let go!' : ride.state === 'air' ? ride.grab > .1 ? ride.grabKind : 'Grab' : ride.act ? 'Hold' : 'Legs'; if (say !== shown.say) { $('actSay').textContent = shown.say = say; $('act').classList.toggle('ripe', say === 'Let go!'); } }
   $('legsIn').style.transform = `scaleX(${full})`; $('legs').classList.toggle('load', ripe);
   const under = ride.coverT > .35, tube = under || ride.tubed && ride.tubeT > .3; $('tube').classList.toggle('on', tube); if (tube) { $('tubeT').textContent = (under ? ride.coverT : ride.tubeT).toFixed(1) + ' s'; const say = under ? 'Under the lip' : wave.sn(ride.s) < -1.9 ? 'Deep in the barrel' : 'In the barrel'; if (say !== shown.tubeSay) $('tube').firstElementChild.textContent = shown.tubeSay = say; }
+  gauge();
   const up = ride.state === 'paddle'; $('ring').classList.toggle('on', up);
   if (up) { const [a, b] = Ride.WINDOW, k = clamp((15 - ride.s) / (15 - (a + b) / 2), 0, 1.4); $('ringIn').style.transform = `scale(${k})`; $('ring').classList.toggle('go', ride.s <= a && ride.s >= b); }
   const deep = ride.state === 'ride' && ride.tubed, up2 = ride.state === 'air' || deep; body.classList.toggle('airing', up2);
@@ -629,9 +640,16 @@ function moveCamera(dt) {
   env.uCam.value.copy(camera.position);
 }
 const railAt = new THREE.Vector3(), railV = new THREE.Vector3();
+// The fingers cut the wall: a furrow with white edges in the water itself, a fan of drops thrown up and back, and a little mist
+let dragT = 0;
+function trailHand(h, v, dt) {
+  const k = clamp(v / 8, .6, 1.3), deep = ride.trick === 'both' ? 1.3 : 1, R = Math.random; if ((dragT += dt) > .018) { dragT = 0; ripple.drop(h.x - .08, h.y, h.z, .3 * deep, -1.7 * k, 1); }
+  for (let n = dt * (phone ? 170 : 260) * k * deep; n > R(); n--) { const up = R(); foam.drop(h.x - R() * .12, h.y + .02, h.z + .05, .014 + R() * R() * .04, v * (.3 + R() * .5), .7 + up * 2.6 * k, R() * 1.5 * k, .3 + R() * .4); }      // slower over the ground than the hand, so they fall behind it
+  if (dt * 26 * k > R()) foam.puff(h.x - .08, h.y + .04, h.z + .08, .08 + R() * .1, v * (.45 + R() * .3), .5 + R() * .9, .2 + R() * .6, .3 + R() * .3);
+}
 function sprayFromRail(dt) {
   mist.U.uPx.value = viewH * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); if (mist.update(ride, wave, dt) && mode === 'play') audio.whoosh(.4);
-  if (ride.hand > .6 && rider.handOn && dt > 0) { if (!handT) store.set('handed', store.get('handed', 0) + 1); handT = 1; const h = rider.hand(), v = ride.v; for (let i = 0; i < (phone ? 1 : 2); i++) foam.drop(h.x - .05, h.y + .02, h.z + .05, .010 + Math.random() * .026, wave.peel * 0 - v * (.15 + Math.random() * .3), .6 + Math.random() * 1.6, .5 + Math.random() * 1.4, .3 + Math.random() * .4); } else if (ride.hand < .1) handT = 0;      // the wall peels off the fingers
+  if (ride.hand > .6 && rider.handOn && dt > 0) { if (!handT) store.set('handed', store.get('handed', 0) + 1); handT = 1; const h = rider.hand(), v = ride.v; trailHand(h, v, dt); } else if (ride.hand < .1) handT = 0;      // the wall peels off the fingers
   const r = ride, on = r.state === 'ride' && !r.tubed || r.state === 'float', dirn = Math.sign(r.turn), hard = clamp((Math.abs(r.turn) * r.v - 9) / 26), top = r.turn < 0 && r.u > .6 ? 1 : 0;
   const p = on ? clamp(hard * (top ? .75 + r.crit * .5 : .62)) : 0, { F, R, N, C } = rider;
   // Water leaves the buried rail near the tail and flies to the outside of the turn: over the lip off the top, low and flat off the bottom.
@@ -677,6 +695,7 @@ function advance(dt, control) {
   water.U.uRider.value.set(ride.s, ride.state === 'air' ? ride.point(ride.s, .6)[1] : ride.pos[1], ride.state === 'air' ? ride.point(ride.s, .6)[0] : ride.pos[0]); water.U.uShadowR.value = ride.state === 'wipe' ? .01 : ride.state === 'air' ? .6 : .85;
   { const on = ride.state === 'ride' || ride.state === 'popup', sh = Math.sin(ride.head);      // the board shoves water aside: harder with speed and rail
     if (on) { water.U.uFwd.value.set(Math.cos(ride.head), sh * ride.tan[1], sh * ride.tan[0]); water.U.uUp.value.set(0, ride.normal[1], ride.normal[0]); } water.U.uPush.value += ((on ? clamp(ride.v / 11) * (.8 + .2 * clamp(Math.abs(ride.turn) * .5)) : 0) - water.U.uPush.value) * Math.min(1, dt * 8); }
+  if (onCard()) { cardT += dt; tape?.wait(dt); } else if (mode !== 'result') photo = null;
   if (mode === 'play') { hud(); audio.update(ride); } pose();
 }
 function frame(now) {
@@ -686,7 +705,7 @@ function frame(now) {
   if (raw < .2 && now - (born ||= now) > 1600) { spent += raw; if (raw > .024) slowFrames++; frames++; }
   if (frames >= (trial || known !== null ? 90 : 45)) { const avg = spent / frames; if (trial) { if (avg > trial.avg * .88) { ratio = trial.ratio; settled = true; resize(); } else try { localStorage.setItem(PIXELS, JSON.stringify({ ratio, at: Date.now() })); } catch {} trial = null; } else if (!settled && slowFrames > frames / 2 && ratio > .9) { trial = { avg, ratio }; ratio = Math.max(.9, ratio * .68); resize(); } frames = slowFrames = spent = 0; }
   if (still) { /* a comment is being placed: nothing moves */ } else if (frozen || paused || posing() && mode !== 'play') { const d = clamp(raw, .001, .05); if (looking()) { env.uTime.value += d; rain.update(scenery.look.rain || 0, d, 0, inside); scenery.update(wave, env.uTime.value, camera.position); } moveCamera(d); rider.update(ride, 0); water.update(wave, d); } else advance(clamp(raw, .001, .05));      // while tuning mid-ride the wave holds still but still shows every change
-  draw(); if (reeling()) drawReel(); if (taped() && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH, boxes: mode === 'play' ? screenNow(viewH, '#pad *,#hud *').boxes : [] }));
+  draw(); if (reeling()) drawReel(); if (taped() && !still && !frozen && !paused) tape.look(flip, () => ({ spots: spotList(), about: sceneNow(), w: innerWidth, h: viewH, boxes: mode === 'play' ? screenNow(viewH, '#pad *,#hud *').boxes : mode === 'result' ? cardNow() : [] }));
 }
 
 // --- wiring ---
@@ -699,11 +718,11 @@ function aboutSpot(id) {
   const s = SPOTS[id], o = s.other, p = PLACES[id];
   const b = best[id], fact = (k, v) => { const d = el('div'); d.append(el('dt', k), el('dd', v)); return d; }, way = s.side === 'left' ? '→' : '←';
   $('sName').textContent = s.name; $('sWhere').textContent = `${s.where}. ${s.kind}.`; $('sAbout').textContent = p.about; $('sLine').replaceChildren(lineUp(s.sections));
-  $('sFacts').replaceChildren(fact('Breaks', bothWays(s) && !o ? `← or →, ${s.line[0].toLowerCase() + s.line.slice(1)}` : bothWays(s) ? `← ${s.side === 'left' ? o.call : s.call}, → ${s.side === 'left' ? s.call : o.call}` : `${s.side ? way + ' ' : ''}${s.line}`), ...(p.when ? [fact('Best season', p.when)] : []), ...(b?.wave ? [fact('Your best wave', b.cash ? `${many(b.cash)} points` : fmt(b.wave))] : []));
+  $('sFacts').replaceChildren(fact('Breaks', bothWays(s) && !o ? `← or →, ${s.line[0].toLowerCase() + s.line.slice(1)}` : bothWays(s) ? `← ${s.side === 'left' ? o.call : s.call}, → ${s.side === 'left' ? s.call : o.call}` : `${s.side ? way + ' ' : ''}${s.line}`), ...(p.when ? [fact('Best season', p.when)] : []), ...(b?.total ? [fact('High score', many(b.total))] : []), ...(b?.cash ? [fact('Best wave', many(b.cash))] : []));
   $('sGoalN').textContent = `Goals, ${goalsDone(id)} of ${GOALS[id].length}`; $('sGoals').replaceChildren(...goalRows(id)); for (const k in SPOTS) $('go-' + k).hidden = k !== id; box.scrollTop = 0; $('go-' + id).focus({ preventScroll: true });
 }
 $('sBack').addEventListener('click', () => { aboutSpot(''); $('pin-' + spot).focus({ preventScroll: true }); });
-$('next').addEventListener('click', next); $('toMenu').addEventListener('click', () => menu()); $('again').addEventListener('click', () => surfAt(spot)); $('quit').addEventListener('click', () => menu(task ? 'learn' : 'menu'));
+$('next').addEventListener('click', next); $('toMenu').addEventListener('click', () => menu()); $('again').addEventListener('click', () => surfAt(openHere() ? onward() : spot)); $('quit').addEventListener('click', () => menu(task ? 'learn' : 'menu'));
 $('toLearn').addEventListener('click', () => menu('learn')); $('toGoals').addEventListener('click', () => menu('goals')); $('toPlayers').addEventListener('click', () => menu('players'));
 $('pEdit').addEventListener('input', () => { players.rename($('pEdit').value); $('playerList').querySelector('[aria-current] strong').textContent = players.now.name; $('pGone').textContent = `Remove ${players.now.name}`; drawPlayer(); }); $('pEdit').addEventListener('blur', () => { $('pEdit').value = players.now.name; }); $('pEdit').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('pEdit').blur(); });
 $('pGone').addEventListener('click', () => { const b = $('pGone'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Tap again to erase ${players.now.name}’s waves`; return; } players.remove(); swap(); });
@@ -735,6 +754,8 @@ function spotList() {
 const buttonList = () => { const B = [];
   for (const [id, n] of [['act', 'legs button'], ['stick', 'stick'], ['sign', 'signature move button'], ['pauseBtn', 'pause button'], ['tip', 'tip'], ['flow', 'flow bar'], ['score', 'score']]) { const e = $(id), r = e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect(); if (r && r.width) B.push([n, r.left + r.width / 2, r.top + r.height / 2, 1, r.width / 2, r.height / 2]); }
   return B; };
+// The card with the photo on it. The photo's canvas is used again for the next one, so the tape gets its own.
+function cardNow() { return screenNow(viewH, '#result,#result *').boxes.map(b => { if (b.img !== $('shot')) return b; if (!photo) { photo = document.createElement('canvas'); photo.width = b.img.width; photo.height = b.img.height; photo.getContext('2d').drawImage(b.img, 0, 0); } return { ...b, img: photo }; }); }
 let laid = [];      // where the buttons lay just before the comment view made everything smaller
 function spotAt(px, py, L = spotList()) {
   let name = '', d = 1e9; for (const [n, x, y, w, rw, rh] of L) { if (rw) { if (Math.abs(px - x) < rw + 6 && Math.abs(py - y) < rh + 6) return n; continue; } const e = Math.hypot(x - px, y - py) / w; if (e < d) { d = e; name = n; } } return d < 70 ? name : py < viewH * .45 ? 'sky and scenery' : 'water';
@@ -747,7 +768,9 @@ function sceneNow() {
 }
 let wasLive = false;
 // Everything Claude needs to see what the player saw. The game is drawn once more, so that its picture can be copied.
-const taped = () => tape && (mode === 'play' || mode === 'menu' && !posing());      // the wave behind the start screen is remembered too
+let cardT = 9, photo = null;
+const onCard = () => mode === 'result' && cardT < .8;      // the result card belongs to the story as well: its first moments are kept
+const taped = () => tape && (mode === 'play' || mode === 'menu' && !posing() || onCard());      // the wave behind the start screen is remembered too
 function report(words, about, marks, i) {      // whatever goes wrong with the picture, the words still go out
   try { const r = picture(words, about, marks, i), jpg = r.image.toDataURL('image/jpeg', .8).split(',')[1]; if (!jpg) throw Error('empty picture'); return { log: r.log, jpg }; }
   catch (e) { let what = ''; try { const a = sceneNow(); what = `${a.title}. ${a.detail}`; } catch {} return { jpg: '', log: `${words}\n\nAbout: ${about}\n${what}\n\nNo picture: ${e?.message || e}\n${String(e?.stack || '').slice(0, 600)}` }; }
@@ -780,5 +803,5 @@ function useSaved(s) {      // the account knew better than this browser: take i
 if (STYLES[FACE.style].real) await Promise.race([loadHead(who), new Promise(ok => setTimeout(ok, 5000))]);      // the surfer's own skin and hair before the curtain goes up
 { const kept = store.get('face', ''); if (kept && store.get('faceOf', '') === lookOf(who)) { $('face-' + who).src = kept; redraw.delete(who); } }      // their picture from last time, so the start stays smooth
 setSpot(spot, true); menu(); connect(useSaved); body.classList.add('ready'); setTimeout(faces, 600); Object.keys(PEOPLE).forEach((id, i) => setTimeout(() => loadHead(id), 3500 + i * 1500));
-if (location.hash === '#debug') window.surf = { T, beat: g => Object.assign(beaten, g), goals: () => goals, sees, ripple, renderer, water, mist, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
+if (location.hash === '#debug') window.surf = { T, tape, picture, run: () => frame(performance.now()), beat: g => Object.assign(beaten, g), goals: () => goals, sees, ripple, renderer, water, mist, way, spotAt, advance, play, menu, setSpot, setLight, portrait, foam, spray, rider: () => rider, tune, dress, wear, frame: d => { env.uTime.value += d; scenery.update(wave, env.uTime.value, camera.position); rain.update(scenery.look.rain || 0, d, 0, inside); moveCamera(d); rider.update(ride, 0); water.update(wave, d); draw(); }, result, render: () => { draw(); if (reeling()) drawReel(); }, reel: () => reel, eye: () => ({ swung, blind, inside, tucked, leaving, cam, want }), get ride() { return ride; }, get wave() { return wave; }, bot: () => bot, info: () => renderer.info.render, camera, foam, water, T, rider: () => rider, setWho, setSide, school: (id, demo) => { lesson = LESSONS.find(l => l.id === id); school(demo); }, challenge: id => challenge(CHALLENGES.find(c => c.id === id)), get task() { return task; }, get card() { return card; }, get frozen() { return frozen; } };
 else requestAnimationFrame(frame);

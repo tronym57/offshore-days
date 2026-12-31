@@ -12,6 +12,7 @@ export function makeTape(view) {
     clear() { rows = []; events = []; spare.push(...pics.map(p => p.c)); pics = []; t = due = n = 0; },
     step(dt, r, i) { t += dt; ended = Date.now(); if (n++ % 6) return; rows.push([t, r.state + (r.tubed ? '*' : ''), r.s / r.wave.H, r.u, r.v, r.head, r.turn, r.comp, r.wave.hollowS(r.s), r.wave.up || 0, `${(i.x || 0).toFixed(1)}/${(i.y || 0).toFixed(1)}`, i.act ? 1 : 0]); if (rows.length > ROWS) rows.shift(); },
     event(name, detail) { events.push([t, name, detail]); if (events.length > 60) events.shift(); },
+    wait(dt) { t += dt; ended = Date.now(); },      // time that passes without a wave: the card
     // straight after the game has drawn, while its picture is still there to copy. more() tells what is where in it.
     look(flip, more) {
       const now = performance.now(); pace += (Math.min(60, now - last) - pace) * .05; last = now; if (t < due) return; due = t + (pace > 27 ? GAP * 2 : GAP);      // a phone that struggles takes fewer pictures
